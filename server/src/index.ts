@@ -7,7 +7,9 @@ const PORT = Number(process.env.PORT ?? 3001);
 const HOST = process.env.HOST ?? '0.0.0.0';
 
 function getLanIps(): string[] {
-  const nets = os.networkInterfaces();
+  // IP discovery is informational; restricted network environments may deny it.
+  let nets: ReturnType<typeof os.networkInterfaces>;
+  try { nets = os.networkInterfaces(); } catch { return []; }
   const ips: string[] = [];
   for (const name of Object.keys(nets)) {
     for (const info of nets[name] ?? []) {

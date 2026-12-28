@@ -107,7 +107,8 @@ export function computeStats(p: PlayerEntity, room?: GameRoomContext): void {
   if (p.viQCharging) {
     ms *= 1 - 0.15; // Vi Q -15% self MS while charging
   }
-  ms = Math.max(110, ms);
+  // Smaller arena: preserve the relative speed of champions and buffs.
+  ms = Math.max(82.5, ms * 0.75);
 
   let range = def.range;
   if (p.championId === 'malphite' && p.malphiteWActiveTimer > 0) {

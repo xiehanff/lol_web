@@ -338,19 +338,16 @@ export function executeCast(
         dirY: dy,
         maxDist: VAYNE_Q.dashDist,
         traveled: 0,
-        speed: 820,
+        speed: VAYNE_Q.dashSpeed,
         elapsed: 0,
-        maxDuration: VAYNE_Q.dashDist / 820 + 0.05,
+        maxDuration: VAYNE_Q.dashDist / VAYNE_Q.dashSpeed + 0.05,
       };
       // Empower next AA & reset AA timer immediately!
       p.aaCooldown = 0;
       p.vayneQEmpowered = true;
       p.vayneQEmpowerTimer = VAYNE_Q.empowerDuration;
-      p.vayneQWaitingCd = true; // CD starts AFTER empowered AA lands or 7s expires
+      p.vayneQWaitingCd = true; // CD starts after empowered AA fires or its window expires
 
-      if (p.vayneRRemaining > 0) {
-        p.invisibleRemaining = VAYNE_Q.invisDuration;
-      }
       const trail = sweepTerrain(room,p.x,p.y,dx,dy,VAYNE_Q.dashDist,p.radius);
       room.emitEffect({
         kind: 'vayne_tumble',
@@ -820,6 +817,7 @@ export function updatePlayerDash(
     if (step < requested - 0.0001 || d.traveled >= d.maxDist - 0.0001 || d.elapsed >= d.maxDuration) {
       p.dash = null;
       p.anim = 'idle';
+      if (p.vayneRRemaining > 0) p.invisibleRemaining = VAYNE_Q.invisDuration;
     }
     return;
   }

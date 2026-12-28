@@ -73,6 +73,11 @@ export class InputController {
           this.cb.onCameraLockChange(false);
           return;
         }
+        // Explicit aimed cast: Shift+skill, then left click to confirm.
+        if (this.renderer.aimedSkill) {
+          const skill=this.renderer.aimedSkill;this.renderer.aimedSkill=null;
+          this.triggerSkill(skill);return;
+        }
         // Release Vi Q if charging (tap-twice support)
         const me = this.renderer.getLocalPlayer();
         if (me && me.viQCharge && me.viQCharge.active) {
@@ -95,6 +100,7 @@ export class InputController {
       }
 
       if (e.button === 2) {
+        if(this.renderer.aimedSkill){this.renderer.aimedSkill=null;return;}
         const r=this.renderer.minimapRect;
         if(e.clientX>=r.x&&e.clientX<=r.x+r.w&&e.clientY>=r.y&&e.clientY<=r.y+r.h)return;
         this.renderer.attackMoveMode = false;
@@ -149,6 +155,7 @@ export class InputController {
       }
 
       if (key === 'escape') {
+        this.renderer.aimedSkill=null;
         this.renderer.attackMoveMode = false;
         return;
       }
@@ -161,6 +168,15 @@ export class InputController {
           this.net.send({ type: 'level_up', skill });
           return;
         }
+        if(e.shiftKey){
+          const me=this.renderer.getLocalPlayer();
+          if(me?.alive&&me.skills[skill].geometry&&me.skills[skill].rank>0) {
+            this.renderer.aimedSkill=this.renderer.aimedSkill===skill?null:skill;
+            this.renderer.attackMoveMode=false;
+          }
+          return;
+        }
+        this.renderer.aimedSkill=null;
         this.triggerSkill(skill);
       }
     });
@@ -183,7 +199,7 @@ export class InputController {
         this.viQHoldActive = false;
       }
     });
-    window.addEventListener('blur',()=>{this.keysDown.clear();this.viQHoldActive=false;this.draggingMinimap=false;this.renderer.attackMoveMode=false;this.cb.onToggleScoreboard(false);});
+    window.addEventListener('blur',()=>{this.keysDown.clear();this.viQHoldActive=false;this.draggingMinimap=false;this.renderer.attackMoveMode=false;this.renderer.aimedSkill=null;this.cb.onToggleScoreboard(false);});
   }
 
   triggerSkill(skill: SkillKey): void {

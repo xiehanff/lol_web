@@ -120,13 +120,14 @@ export const XP_TO_NEXT: Record<number, number> = {
   18: 0,
 };
 
-// 1:1 skill tables
+// League-inspired skill tables, tuned to this bridge scale.
 export const VAYNE_Q = {
   mana: 30,
   cd: [6, 5, 4, 3, 2],
   bonusAdRatio: [0.75, 0.85, 0.95, 1.05, 1.15],
-  dashDist: 300,
-  empowerDuration: 7.0,
+  dashDist: 180, // Compact bridge: short tactical roll, not a long gap closer.
+  dashSpeed: 720,
+  empowerDuration: 3.0,
   invisDuration: 1.0,
 };
 

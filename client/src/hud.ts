@@ -11,6 +11,7 @@ import {
 } from './protocol';
 import { getChampionSprite } from './sprites';
 import { updateHudDom } from './hudDom';
+import { skillIcon } from './skillIcons';
 
 export interface HudCallbacks {
   onConnectUrl: (url: string) => void;
@@ -86,7 +87,10 @@ export class HudManager {
         ? event.target.closest<HTMLElement>('[data-lvl], [data-skill], #btn-cam, #btn-mute, #btn-help')
         : null;
       if (!target) return;
-      if (target.dataset.lvl) this.cb.onLevelUp(target.dataset.lvl as SkillKey);
+      if (target.dataset.lvl) {
+        if (target.getAttribute('aria-disabled') !== 'true') this.cb.onLevelUp(target.dataset.lvl as SkillKey);
+        return;
+      }
       else if (target.dataset.skill) this.cb.onSkillClick(target.dataset.skill as SkillKey);
       else if (target.id === 'btn-cam') this.cb.onToggleCamLock();
       else if (target.id === 'btn-mute') this.cb.onToggleMute();
@@ -401,9 +405,11 @@ export class HudManager {
             </div>
 
             <div class="skill-row">
+              <div class="skill-point-label">点数 <strong>${localPlayer.skillPoints}</strong></div>
               <div class="skill-slot passive" data-tip="P">
                 <div class="skill-key">P</div>
-                <div class="skill-name-mini" style="font-size:10px">${meta.skills.P.name.slice(0, 2)}</div>
+                ${skillIcon(localPlayer.championId, 'P')}
+                <div class="skill-name-mini">${meta.skills.P.name.slice(0, 2)}</div>
                 ${
                   localPlayer.skills.passiveCd > 0 && !localPlayer.skills.passiveActive
                     ? `<div class="skill-cd-overlay" style="font-size:12px">${Math.ceil(localPlayer.skills.passiveCd)}</div>`
@@ -420,11 +426,12 @@ export class HudManager {
                   const glow = st.active ? 'active-glow' : '';
                   return `
                     <div class="skill-slot ${locked ? 'locked' : ''} ${noMana ? 'nomana' : ''} ${glow}" data-skill="${sk}" data-tip="${sk}">
-                      ${st.canLevelUp ? `<button class="lvl-up-btn" data-lvl="${sk}" aria-label="升级 ${sk}" type="button">+</button>` : ''}
+                      <button class="lvl-up-btn" data-lvl="${sk}" aria-label="升级 ${sk}" aria-disabled="${!st.canLevelUp}" type="button" ${st.canLevelUp ? '' : 'disabled'}>＋</button>
                       <div class="skill-key">${sk}</div>
+                      ${skillIcon(localPlayer.championId, sk)}
                       <div class="skill-name-mini">${sm.name.slice(0, 2)}</div>
                       ${st.maxCharges ? `<div class="skill-charges">${st.charges ?? 0}</div>` : ''}
-                      ${onCd ? `<div class="skill-cd-overlay">${st.cd > 1 ? Math.ceil(st.cd) : st.cd.toFixed(1)}</div>` : ''}
+                      ${onCd ? `<div class="skill-cd-overlay">${st.cd > 1 ? Math.ceil(st.cd) : st.cd.toFixed(1)}</div>` : st.waitingConsume ? '<div class="skill-empower-tag">强化</div>' : ''}
                       <div class="skill-pips">
                         ${Array.from({ length: sk === 'R' ? 3 : 5 })
                           .map((_, i) => `<span class="skill-pip ${i < st.rank ? 'filled' : ''}"></span>`)
@@ -466,6 +473,7 @@ export class HudManager {
           <div><strong>A + 左键</strong>：攻击移动</div>
           <div><strong>S</strong>：停止当前动作</div>
           <div><strong>Q / W / E / R</strong>：快速施放技能</div>
+          <div><strong>Shift + Q/W/E/R</strong>：预瞄，左键确认，右键取消</div>
           <div><strong>蔚 Q</strong>：按住蓄力松开 / 点按两次</div>
           <div><strong>Ctrl + Q/W/E/R</strong>：升级技能</div>
           <div><strong>Space</strong>：居中视角 · <strong>Y</strong>：锁定/解锁</div>

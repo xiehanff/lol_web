@@ -745,3 +745,51 @@ input {
 }
 #game-canvas[data-cursor="map"] { cursor: grab; }
 .tooltip-box { pointer-events: none; }
+
+/* Fixed-footprint combat HUD: no moving hit targets as stats/cooldowns change. */
+.top-bar, .top-right-tools .mini-btn {
+  background: #111e2c; border-color: #72859c; box-shadow: 0 2px 0 #07101a;
+}
+.top-bar { border-bottom-color: #bd985b; font-variant-numeric: tabular-nums; }
+.bottom-hud {
+  width: 482px; max-width: calc(100vw - 24px); gap: 10px; padding: 9px 10px;
+  background: #101d2b; border-color: #8b795a; box-shadow: inset 0 0 0 2px #243548, 0 4px 12px #050b14bb;
+}
+.stats-mini { min-width: 104px; width: 104px; flex-shrink: 0; gap: 3px 6px; font-variant-numeric: tabular-nums; }
+.hud-center { flex: 1; min-width: 0; }
+.hud-identity { height: 19px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hud-identity > div:first-child { overflow: hidden; text-overflow: ellipsis; }
+.hud-identity > div:last-child { flex-shrink: 0; }
+.skill-row { position: relative; padding-top: 31px; gap: 5px; justify-content: space-between; }
+.skill-point-label { position: absolute; left: 0; top: 4px; font-size: 10px; color: #b3c4d8; font-variant-numeric: tabular-nums; }
+.skill-point-label strong { color: #ffe19e; }
+.skill-slot { flex: 1; min-width: 0; height: 53px; max-width: 58px; border: 1px solid #52647b; background: #182b40; box-shadow: inset 0 0 0 2px #101c2b; }
+.skill-slot.passive { flex: .8; min-width: 0; max-width: 45px; height: 47px; }
+.skill-slot.locked { opacity: 1; }
+.skill-slot.locked .skill-art, .skill-slot.locked .skill-name-mini { opacity: .35; }
+.skill-slot[data-skill]:hover { border-color: #a8d7e8; }
+.skill-art { width: 28px; height: 28px; filter: drop-shadow(0 2px 0 #080e18); pointer-events: none; margin-bottom: 10px; }
+.skill-art-vayne { color: #c6d6fa; }
+.skill-art-malphite { color: #c8b08a; }
+.skill-art-vi { color: #efba81; }
+.skill-name-mini { position: absolute; bottom: 9px; font-size: 9px; white-space: nowrap; pointer-events: none; }
+.skill-key, .skill-charges, .skill-pips { pointer-events: none; }
+.skill-cd-overlay { pointer-events: none; background: #07101bd9; font-variant-numeric: tabular-nums; }
+.skill-empower-tag { position: absolute; top: 2px; right: 3px; color: #ffe19d; font-size: 9px; pointer-events: none; }
+.lvl-up-btn {
+  top: -29px; left: 0; transform: none; width: 100%; height: 25px; z-index: 4;
+  background: #ac762d; border: 1px solid #ffe2a3; box-shadow: inset 0 0 0 2px #745020;
+  color: #fff8dc; font-size: 17px; line-height: 20px; touch-action: manipulation;
+}
+.lvl-up-btn:hover:not(:disabled) { background: #d19e47; }
+.lvl-up-btn:disabled { visibility: hidden; pointer-events: none; }
+.bar-track { height: 14px; border-color: #4b6476; }
+.bar-track.mp { height: 11px; }
+.bar-track.xp { height: 4px; }
+@media (max-width: 700px) {
+  .bottom-hud { width: 350px; left: 10px; transform: none; gap: 6px; padding: 7px; }
+  .stats-mini { display: none; }
+  .portrait-box { width: 51px; height: 51px; }
+  .portrait-canvas { width: 46px; height: 46px; }
+  .top-bar { left: 10px; transform: none; gap: 8px; }
+}

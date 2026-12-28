@@ -66,6 +66,7 @@ export interface SnapshotPlayer {
   animTimer: number;
   castSkill?: SkillKey;
   dashKind?: 'vayne_q' | 'malphite_r' | 'vi_q' | 'vi_r' | 'knockback';
+  dashProgress?: number;
   hp: number;
   maxHp: number;
   shield: number;
@@ -155,6 +156,7 @@ export interface SnapshotStructure {
   x: number;
   y: number;
   radius: number;
+  range: number;
   hp: number;
   maxHp: number;
   alive: boolean;

@@ -74,6 +74,7 @@ export interface SnapshotPlayer {
   animTimer: number;
   castSkill?: SkillKey;
   dashKind?: 'vayne_q' | 'malphite_r' | 'vi_q' | 'vi_r' | 'knockback';
+  dashProgress?: number;
   hp: number;
   maxHp: number;
   shield: number;
@@ -163,6 +164,7 @@ export interface SnapshotStructure {
   x: number;
   y: number;
   radius: number;
+  range: number;
   hp: number;
   maxHp: number;
   alive: boolean;
@@ -323,9 +325,9 @@ export const CHAMPION_META: Record<ChampionId, ChampionMeta> = {
         key: 'Q',
         name: '闪避突袭',
         shortDesc: '翻滚重置普攻，强化下次攻击',
-        details: '向光标翻滚300码并重置普攻，强化下次普攻造成额外物理伤害。冷却在强化普攻打出或7秒过期后开始计算。R期间翻滚获得1秒隐身（普攻/E破隐）。',
+        details: '朝光标方向短距离翻滚180世界单位（不能穿越障碍）并重置普攻，强化下次普攻造成额外物理伤害。冷却在强化普攻打出或3秒过期后开始计算。R期间翻滚结束获得1秒隐身（普攻/E破隐）。',
         stats: '耗蓝: 30 | CD: 6/5/4/3/2s | 额外伤害: 75/85/95/105/115% AD',
-        range: 300,
+        range: 180,
         castType: 'direction',
       },
       W: {

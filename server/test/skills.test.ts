@@ -18,9 +18,9 @@ function player(room:GameRoom,id:ChampionId, team:'blue'|'red'='blue'):PlayerEnt
 function drain(room:GameRoom,p:PlayerEntity){for(let i=0;i<100&&p.dash;i++)updatePlayerDash(room,p,DT);assert.equal(p.dash,null);}
 const near=(actual:number,expected:number,epsilon=.001)=>assert.ok(Math.abs(actual-expected)<epsilon,`${actual} != ${expected}`);
 
-test('Vayne Q travels exactly 300 world units and refuses to overrun a wall',()=>{
+test('Vayne Q travels the compact fixed distance and refuses to overrun a wall',()=>{
   const room=new GameRoom(),p=player(room,'vayne');
-  assert.ok(executeCast(room,p,'Q',1700,560));drain(room,p);near(p.x,1700);near(p.y,560);
+  assert.ok(executeCast(room,p,'Q',1700,560));drain(room,p);near(p.x,1400+VAYNE_Q.dashDist);near(p.y,560);
   p.vayneQWaitingCd=false;p.cooldowns.Q=0;p.x=1400;p.y=BRIDGE_TOP+p.radius+65;
   assert.ok(executeCast(room,p,'Q',1400,0));drain(room,p);near(p.y,BRIDGE_TOP+p.radius);
 });
@@ -103,4 +103,41 @@ test('skill points can be spent while alive or waiting to respawn, never twice o
   upgrade('invalid');assert.equal(p.skillPoints,1);
   upgrade('W');assert.equal(p.ranks.W,2);assert.equal(p.skillPoints,0);
   upgrade('W');assert.equal(p.ranks.W,2);assert.equal(p.skillPoints,0);
+});
+
+test('turret can acquire every player within its advertised radius, including hull overlap',()=>{
+  const room=new GameRoom(),p=player(room,'vayne');
+  const tower=room.structures.get('red_turret')!;
+  // Vayne's max attack distance must be well inside turret acquisition range.
+  p.x=tower.x-p.stats.range-tower.radius;p.y=tower.y;
+  room.handleMessage(p.id,JSON.stringify({type:'attack',targetId:tower.id}));
+  room.step(DT);
+  assert.equal(tower.targetId,p.id);
+  assert.ok(room.projectiles.some(pr=>pr.kind==='turret_shot'&&pr.targetId===p.id));
+  p.x=tower.x-tower.range-p.radius;
+  room.step(DT);assert.equal(tower.targetId,p.id);
+  p.x-=10;p.attackTargetId=null;p.moveTarget=null;
+  room.step(DT);assert.equal(tower.targetId,null);
+});
+
+test('Vayne Q remains directional near the cursor and stealth starts after the roll',()=>{
+  const room=new GameRoom(),p=player(room,'vayne');
+  p.vayneRRemaining=8;
+  assert.ok(executeCast(room,p,'Q',p.x+10,p.y));
+  assert.equal(p.invisibleRemaining,0);
+  drain(room,p);near(p.x,1400+VAYNE_Q.dashDist);
+  assert.equal(p.invisibleRemaining,VAYNE_Q.invisDuration);
+  assert.equal(p.vayneQEmpowerTimer,3);
+  assert.ok(p.vayneQWaitingCd);
+});
+
+test('base champion walking is slowed by 25 percent without changing the relative speeds',()=>{
+  for(const hero of ['vayne','malphite','vi'] as const){
+    const room=new GameRoom(),p=player(room,hero);
+    const start=p.x;
+    room.handleMessage(p.id,JSON.stringify({type:'move',x:start+400,y:p.y}));
+    room.step(DT);
+    near(p.stats.ms,CHAMPIONS[hero].ms*.75);
+    near(p.x-start,CHAMPIONS[hero].ms*.75*DT);
+  }
 });

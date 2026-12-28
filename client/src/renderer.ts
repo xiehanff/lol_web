@@ -72,6 +72,7 @@ export class GameRenderer {
   public camLocked = true;
   public attackMoveMode = false;
   public hoveredSkill: SkillKey | null = null;
+  public aimedSkill: SkillKey | null = null;
   public mouseInCanvas = false;
   private zoom = 0.86;
   private renderOriginX = 0;
@@ -540,16 +541,27 @@ export class GameRenderer {
     const cursor=this.screenToWorld(this.mouseScreenX,this.mouseScreenY);
     const target=this.findEnemyAt(cursor.x,cursor.y);
     const enemy=target && (this.snapshot.players.find(p=>p.id===target.id)??this.snapshot.minions.find(m=>m.id===target.id)??this.snapshot.structures.find(s=>s.id===target.id));
-    const skill=me.viQCharge?.active?'Q':this.hoveredSkill;
+    const skill=me.viQCharge?.active?'Q':this.aimedSkill??this.hoveredSkill;
     const g=skill?me.skills[skill].geometry:undefined;
     const circle=(x:number,y:number,r:number,color:string,fill:string)=>{
-      ctx.strokeStyle=color;ctx.fillStyle=fill;ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.stroke();
+      if (r<=0) return;
+      ctx.save();
+      ctx.fillStyle=fill;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+      ctx.strokeStyle=color;ctx.lineWidth=1.6;ctx.stroke();
+      ctx.globalAlpha=.55;ctx.lineWidth=3;
+      for (let i=0;i<4;i++) {const a=i*Math.PI/2;ctx.beginPath();ctx.arc(x,y,r,a-.08,a+.08);ctx.stroke();}
+      ctx.restore();
     };
     const cyan='#93eafb',faint='rgba(79,208,232,.075)';
     ctx.save();
+    for(const t of this.snapshot.structures){
+      if(!t.alive||t.kind!=='turret'||t.team===me.team||Math.hypot(t.x-me.x,t.y-me.y)>t.range+me.radius+260)continue;
+      const inside=Math.hypot(t.x-me.x,t.y-me.y)<=t.range+me.radius;
+      circle(t.x,t.y,t.range+me.radius,inside?'#ff9b82':'rgba(240,140,102,.58)',inside?'rgba(230,69,43,.075)':'rgba(230,69,43,.025)');
+    }
     if(this.attackMoveMode)circle(mp.x,mp.y,me.stats.range,'#f4b06a','rgba(244,176,106,.055)');
     if (g) {
-      const aim=direction(me,cursor,me.facing);
+      const aim=direction(me,this.mouseInCanvas?cursor:{x:me.x+Math.cos(me.facing)*100,y:me.y+Math.sin(me.facing)*100},me.facing);
       if(g.kind==='dash'){
         const max=g.minRange!==undefined && me.viQCharge?.active?g.minRange+(g.range-g.minRange)*me.viQCharge.ratio:g.range;
         let len=terrainDistance(this.map,this.snapshot.structures,me,aim.dx,aim.dy,max);
@@ -559,15 +571,20 @@ export class GameRenderer {
         if(!me.viQCharge?.active)circle(mp.x,mp.y,max,cyan,faint);
         ctx.save();ctx.translate(mp.x,mp.y);ctx.rotate(Math.atan2(aim.dy,aim.dx));
         const half=g.corridorRadius!==undefined?me.radius+g.corridorRadius:me.radius;
-        ctx.fillStyle='rgba(97,221,244,.14)';ctx.fillRect(0,-half,len,half*2);
-        ctx.strokeStyle=cyan;ctx.lineWidth=2;ctx.strokeRect(0,-half,len,half*2);
+        const head=Math.min(len/2,24), shaft=Math.max(0,len-head);
+        const gradient=ctx.createLinearGradient(0,0,Math.max(1,len),0);
+        gradient.addColorStop(0,'rgba(97,221,244,.04)');gradient.addColorStop(1,'rgba(97,221,244,.28)');
+        ctx.fillStyle=gradient;ctx.strokeStyle=cyan;ctx.lineWidth=1.5;
+        ctx.beginPath();ctx.moveTo(0,-half*.58);ctx.lineTo(shaft,-half*.58);ctx.lineTo(shaft,-half);
+        ctx.lineTo(len,0);ctx.lineTo(shaft,half);ctx.lineTo(shaft,half*.58);ctx.lineTo(0,half*.58);ctx.closePath();ctx.fill();ctx.stroke();
+        for(let x=28;x<shaft;x+=30){ctx.globalAlpha=.55;ctx.beginPath();ctx.moveTo(x-6,-5);ctx.lineTo(x,0);ctx.lineTo(x-6,5);ctx.stroke();}ctx.globalAlpha=1;
         ctx.fillStyle='#d6f9ff';ctx.beginPath();ctx.moveTo(len,0);ctx.lineTo(Math.max(0,len-17),-11);ctx.lineTo(Math.max(0,len-17),11);ctx.closePath();ctx.fill();
         if(len<max-1){ctx.strokeStyle='#f5b478';ctx.setLineDash([5,7]);ctx.beginPath();ctx.moveTo(len,0);ctx.lineTo(max,0);ctx.stroke();}
         ctx.restore();
         if(me.viQCharge?.active){ctx.fillStyle='#0e1c2d';ctx.fillRect(mp.x-30,mp.y+32,60,7);ctx.fillStyle=me.viQCharge.ratio>=.99?'#f9dc88':cyan;ctx.fillRect(mp.x-29,mp.y+33,58*me.viQCharge.ratio,5);}
       }else if(g.kind==='ground'){
         circle(mp.x,mp.y,g.range,cyan,faint);
-        const landing=groundLanding(this.map,this.snapshot.structures,me,cursor,g);
+        const landing=groundLanding(this.map,this.snapshot.structures,me,this.mouseInCanvas?cursor:{x:me.x+aim.dx*g.range,y:me.y+aim.dy*g.range},g);
         circle(landing.x,landing.y,g.radius??0,'#e1c58a','rgba(241,189,104,.10)');
         ctx.setLineDash([8,7]);ctx.strokeStyle=cyan;ctx.beginPath();ctx.moveTo(mp.x,mp.y);ctx.lineTo(landing.x,landing.y);ctx.stroke();ctx.setLineDash([]);
       }else if(g.kind==='empower'){
@@ -579,12 +596,13 @@ export class GameRenderer {
       }else{
         circle(mp.x,mp.y,g.range,cyan,faint);
         if(g.kind==='target'&&enemy){
-          const inRange=Math.hypot(enemy.x-me.x,enemy.y-me.y)<=g.range+enemy.radius;
+          const valid=!this.snapshot.structures.some(s=>s.id===enemy.id)&&(me.championId!=='vi'||skill!=='R'||this.snapshot.players.some(p=>p.id===enemy.id));
+          const inRange=valid&&Math.hypot(enemy.x-me.x,enemy.y-me.y)<=g.range+enemy.radius;
           circle(enemy.x,enemy.y,enemy.radius+5,inRange?'#c5fabc':'#ff867f','rgba(0,0,0,0)');
         }
       }
     }
-    if(this.mouseInCanvas&&enemy){
+    if(this.mouseInCanvas&&enemy&&g?.kind!=='target'){
       ctx.strokeStyle='#ff837b';ctx.lineWidth=2.5;ctx.beginPath();ctx.ellipse(enemy.x,enemy.y,enemy.radius+5,enemy.radius+5,0,0,Math.PI*2);ctx.stroke();
     }
     ctx.restore();
@@ -595,7 +613,7 @@ export class GameRenderer {
     const w=this.screenToWorld(this.mouseScreenX,this.mouseScreenY);
     const r=this.minimapRect;
     const minimap=this.mouseScreenX>=r.x&&this.mouseScreenX<=r.x+r.w&&this.mouseScreenY>=r.y&&this.mouseScreenY<=r.y+r.h;
-    const mode=minimap?'map':this.getLocalPlayer()?.viQCharge?.active?'aim':this.findEnemyAt(w.x,w.y)||this.attackMoveMode?'attack':'move';
+    const mode=minimap?'map':(this.aimedSkill||this.getLocalPlayer()?.viQCharge?.active)?'aim':this.findEnemyAt(w.x,w.y)||this.attackMoveMode?'attack':'move';
     if(this.canvas.dataset.cursor!==mode)this.canvas.dataset.cursor=mode;
   }
 
@@ -630,13 +648,14 @@ export class GameRenderer {
     const isMe = p.id === this.localPlayerId;
     const flipX = Math.cos(p.facing) < 0;
 
-    const phase = Math.floor(this.animClock * 10 + (Number(p.id.split('_')[1]) || 0)) % 4;
+    const phase = Math.floor(this.animClock * 8 + (Number(p.id.split('_')[1]) || 0)) % 4;
     let frame: HeroPose = Math.floor(this.animClock * 2) % 2 ? 'breathe' : 'idle';
     if (p.viQCharge?.active) frame = 'charge';
-    else if (p.dashKind) frame = p.dashKind.endsWith('_r') ? 'dashR' : 'dashQ';
+    else if (p.dashKind) frame = p.dashKind === 'vayne_q' ? ((p.dashProgress??0)<.27?'roll1':(p.dashProgress??0)<.72?'dashQ':'roll2') : p.dashKind.endsWith('_r') ? 'dashR' : 'dashQ';
     else if (p.anim === 'cast') frame = p.castSkill ? `cast${p.castSkill}` as HeroPose : 'castQ';
     else if (p.anim === 'attack') frame = p.animTimer > .13 ? 'windup' : p.animTimer > .04 ? 'attack' : 'recover';
     else if (p.anim === 'walk') frame = (['walk1','walk2','walk3','walk4'] as const)[phase];
+    else if(p.ccType==='stun') frame='stagger';
 
     const scale = p.championId === 'malphite' ? 2.8 : 2.55;
     const sprite = getChampionSprite(p.championId, p.themeColor, frame, flipX, scale);
@@ -686,7 +705,28 @@ export class GameRenderer {
     }
 
     ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(sprite, Math.round(ip.x - sprite.width / 2), Math.round(ip.y - sprite.height * 0.91 - ip.z + 4));
+    const rolling=p.dashKind==='vayne_q';
+    ctx.drawImage(sprite, Math.round(ip.x - sprite.width / 2), Math.round(ip.y - sprite.height * (rolling?.80:.91) - ip.z + 4));
+    // Small ground accents and weapon flashes communicate action without obscuring hitboxes.
+    if(p.anim==='walk'){
+      const foot=(phase%2?-1:1)*9;
+      ctx.globalAlpha=.6;ctx.fillStyle='#a9baca';
+      ctx.fillRect(ip.x-foot-2,ip.y+5,4,3);ctx.fillRect(ip.x-foot-8,ip.y+8,2,2);
+      ctx.globalAlpha=1;
+    }
+    if(p.anim==='attack'&&frame==='attack'){
+      ctx.save();ctx.translate(ip.x+(flipX?-22:22),ip.y-36-ip.z);ctx.rotate(p.facing);
+      ctx.fillStyle=p.championId==='vayne'?'#fff2ba':p.themeColor.light;
+      ctx.globalAlpha=.9;ctx.fillRect(4,-2,12,4);ctx.fillRect(8,-6,4,12);ctx.restore();
+    }
+    if(p.viQCharge?.active){
+      const pulse=.5+.5*Math.sin(this.animClock*15);ctx.strokeStyle='#b5fbff';ctx.globalAlpha=.4+pulse*.5;ctx.lineWidth=2;
+      ctx.beginPath();ctx.ellipse(ip.x,ip.y+2,34,15,0,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;
+    }
+    if(p.ccType==='stun'){
+      ctx.globalAlpha=1;ctx.fillStyle='#ffeab0';
+      for(let i=0;i<3;i++){const a=this.animClock*5+i*Math.PI*2/3;ctx.fillRect(ip.x+Math.cos(a)*18-2,ip.y-76-ip.z+Math.sin(a)*5,4,4);}
+    }
     ctx.globalAlpha = 1;
 
     // Malphite Granite Shield rocky aura
@@ -694,7 +734,7 @@ export class GameRenderer {
       ctx.strokeStyle = 'rgba(226, 232, 240, 0.78)';
       ctx.lineWidth = 3;
       ctx.beginPath();
-      ctx.arc(ip.x, ip.y - 12 - ip.z, 40, 0, Math.PI * 2);
+      ctx.ellipse(ip.x, ip.y - 32 - ip.z, 36, 48, 0, 0, Math.PI * 2);
       ctx.stroke();
     }
 

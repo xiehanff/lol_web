@@ -1124,7 +1124,7 @@ export class GameRoom implements GameRoomContext {
       if (p.aaWindup <= 0) {
         const tgt = p.aaWindupTargetId ? this.getUnit(p.aaWindupTargetId) : null;
         p.aaWindupTargetId = null;
-        if (tgt && tgt.alive && (tgt.kind !== 'player' || this.isEnemyVisibleToTeam(tgt, p.team)) && Math.hypot(tgt.x - p.x, tgt.y - p.y) <= p.stats.range + tgt.radius + 25) {
+        if (tgt && tgt.alive && (tgt.kind !== 'player' || this.isEnemyVisibleToTeam(tgt, p.team)) && Math.hypot(tgt.x - p.x, tgt.y - p.y) <= p.stats.range + tgt.radius + (tgt.kind === 'structure' ? 0 : 25)) {
           this.firePlayerAutoAttack(p, tgt, p.aaEmpoweredSnapshot);
         }
       }
@@ -1416,9 +1416,9 @@ export class GameRoom implements GameRoomContext {
       // Acquire new target: minions first, then champions
       if (!target) {
         let bestMinion: CombatUnit | null = null;
-        let bestMinionD = s.range;
+        let bestMinionD = Infinity;
         let bestChamp: CombatUnit | null = null;
-        let bestChampD = s.range;
+        let bestChampD = Infinity;
         for (const u of this.getTeamUnits(enemyTeam)) {
           if (!u.alive || u.kind === 'structure') continue;
           if (u.kind === 'player' && u.invisibleRemaining > 0) continue;
@@ -1569,6 +1569,7 @@ export class GameRoom implements GameRoomContext {
       x: Math.round(s.x),
       y: Math.round(s.y),
       radius: s.radius,
+      range: s.range,
       hp: Math.round(s.hp),
       maxHp: s.maxHp,
       alive: s.alive,
@@ -1659,6 +1660,7 @@ export class GameRoom implements GameRoomContext {
           animTimer: p.animTimer,
           castSkill: p.anim === 'cast' ? p.castSkill : undefined,
           dashKind: p.dash?.kind,
+          dashProgress: p.dash ? Math.min(1,p.dash.traveled / Math.max(1,p.dash.maxDist)) : undefined,
           hp: Math.round(p.hp),
           maxHp: p.stats.maxHp,
           shield: Math.round(getTotalShield(p)),
