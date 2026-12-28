@@ -1,0 +1,210 @@
+{
+  "name": "蛮王",
+  "title": "蛮族之王",
+  "role": "战士 / 暴击怒气",
+  "baseStats": {
+    "radius": 25,
+    "ms": 340,
+    "hp": 680,
+    "hpPerLv": 107,
+    "mp": 100,
+    "mpPerLv": 0,
+    "hpRegen": 8,
+    "hpRegenPerLv": 0.7,
+    "mpRegen": 0,
+    "mpRegenPerLv": 0,
+    "armor": 33,
+    "armorPerLv": 4.35,
+    "mr": 32,
+    "mrPerLv": 2
+  },
+  "basicAttack": {
+    "range": 64,
+    "ad": 67,
+    "adPerLv": 4,
+    "as": 0.66,
+    "asPerLvPct": 0.03,
+    "windupMax": 0.18,
+    "windupFactor": 0.22,
+    "animationSeconds": 0.43,
+    "projectile": null,
+    "windupTolerance": 8
+  },
+  "skills": {
+    "P": {
+      "params": {
+        "rageOnAttack": 5,
+        "rageOnCrit": 5,
+        "rageOnKill": 10,
+        "critAtFullRage": 0.35,
+        "decayDelay": 7,
+        "decayPerSecond": 8
+      },
+      "display": {
+        "name": "战斗狂怒",
+        "shortDesc": "积攒怒气提高暴击率",
+        "details": "普攻、暴击和击杀非建筑敌人获得怒气；脱离战斗{decayDelay}s后每秒消耗{decayPerSecond}怒气，满怒额外获得{pct:critAtFullRage}暴击率。",
+        "stats": "普攻 {rageOnAttack} | 暴击额外 {rageOnCrit} | 击杀 {rageOnKill}",
+        "castType": "passive"
+      }
+    },
+    "Q": {
+      "params": {
+        "mana": 0,
+        "cd": [
+          12,
+          11,
+          10,
+          9,
+          8
+        ],
+        "bonusAd": [
+          5,
+          10,
+          15,
+          20,
+          25
+        ],
+        "missingHpAd": [
+          10,
+          16,
+          22,
+          28,
+          34
+        ],
+        "healBase": [
+          30,
+          40,
+          50,
+          60,
+          70
+        ],
+        "healPerRage": [
+          0.55,
+          0.7,
+          0.85,
+          1,
+          1.15
+        ]
+      },
+      "display": {
+        "name": "嗜血杀戮",
+        "shortDesc": "血量越低攻击越高；消耗怒气治疗",
+        "details": "被动获得攻击力，并根据已损生命比例增加攻击力；主动消耗全部怒气，恢复生命。",
+        "stats": "CD {cd}s | 治疗 {healBase} + 每点怒气 {healPerRage} | AD {bonusAd} + 残血额外 {missingHpAd}",
+        "castType": "self"
+      }
+    },
+    "W": {
+      "params": {
+        "mana": 0,
+        "cd": [
+          14,
+          13,
+          12,
+          11,
+          10
+        ],
+        "radius": 210,
+        "duration": 3,
+        "adReduction": [
+          14,
+          18,
+          22,
+          26,
+          30
+        ],
+        "slowPct": [
+          0.25,
+          0.3,
+          0.35,
+          0.4,
+          0.45
+        ]
+      },
+      "display": {
+        "name": "蔑视",
+        "shortDesc": "削弱附近敌方英雄；背向自身者被减速",
+        "details": "附近敌方英雄降低攻击力{duration}s；朝向背离泰达米尔的英雄额外承受减速。",
+        "stats": "范围 {radius} | CD {cd}s | 减AD {adReduction} | 减速 {pct:slowPct}",
+        "castType": "self"
+      },
+      "geometryKind": "area"
+    },
+    "E": {
+      "params": {
+        "mana": 0,
+        "cd": [
+          12,
+          11,
+          10,
+          9,
+          8
+        ],
+        "range": 250,
+        "corridorRadius": 30,
+        "speed": 850,
+        "damage": [
+          70,
+          95,
+          120,
+          145,
+          170
+        ],
+        "bonusAdRatio": 0.9,
+        "critRefund": 0.55,
+        "championCritRefund": 1.1
+      },
+      "display": {
+        "name": "旋风斩",
+        "shortDesc": "冲刺并斩击沿途敌人",
+        "details": "向指定方向冲刺，对实际经过区域的敌人造成一次物理伤害。暴击普通攻击减少E冷却。",
+        "stats": "距离 {range} | CD {cd}s | 伤害 {damage} + {pct:bonusAdRatio} 额外AD",
+        "castType": "direction"
+      },
+      "geometryKind": "dash"
+    },
+    "R": {
+      "params": {
+        "mana": 0,
+        "cd": [
+          100,
+          85,
+          70
+        ],
+        "duration": 4.5,
+        "healthFloor": 1,
+        "rageGain": [
+          40,
+          50,
+          60
+        ]
+      },
+      "display": {
+        "name": "无尽怒火",
+        "shortDesc": "短时生命不会低于下限",
+        "details": "即使受控制也可开启；持续{duration}s内生命值不会低于{healthFloor}，仍会受到伤害，不免疫控制。",
+        "stats": "CD {cd}s | 持续 {duration}s | 获得怒气 {rageGain}",
+        "castType": "self"
+      }
+    }
+  },
+  "growth": {
+    "perLevel": {
+      "critChancePct": 0.003,
+      "abilityHaste": 0.95,
+      "skillAmpPct": 0.004
+    },
+    "perKill": {
+      "maxHp": 25,
+      "bonusAd": 3.45,
+      "armor": 1.15,
+      "mr": 1.05,
+      "attackSpeedPct": 0.012,
+      "critChancePct": 0.0035,
+      "abilityHaste": 1.15,
+      "skillAmpPct": 0.006
+    }
+  },
+  "resourceType": "rage"
+}

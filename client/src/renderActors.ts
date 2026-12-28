@@ -1,0 +1,391 @@
+import {dashPose,drawDashTrail,drawDashSprite} from './dashMotionArt';
+import {drawLeeMarkBadge,drawLeeTargetGlow,leeQ2State} from './targetMarkArt';
+import {drawControlShield} from './morganaEffects';
+import {drawSummonerAuras,drawSnowballMark,drawSnowballMarkBadge} from './summonerArt';
+import {drawSyndraCarry} from './syndraCarryArt';
+import {getTrainingDummySprite} from './trainingDummyArt';
+import {drawAnnieCharge,drawCombatStatuses} from './statusIndicators';
+import type { HeroPose } from './heroArt';
+import type {
+  SnapshotMinion,
+  SnapshotPlayer
+} from './protocol';
+import {
+  getChampionSprite,
+  getTibbersSprite,
+  getMinionSprite
+} from './sprites';
+
+import type { GameRenderer,InterpPos } from './renderer';
+
+export function drawMinion(owner: GameRenderer, ctx: CanvasRenderingContext2D, m: SnapshotMinion, ip: InterpPos): void {
+    const flipX = Math.cos(m.facing) < 0;
+    const strike=Math.max(0,1-(m.attackProgress??1));
+    const pose:HeroPose=strike>.25?'attack':(['walk1','walk2','walk3','walk4'] as const)[Math.floor(owner.animClock*8)%4];
+    const sprite = m.summon?getTibbersSprite(m.team,pose,flipX):getMinionSprite(m.team,m.kind,flipX,2);
+    const size=m.radius*(m.summon?3.05:2.25);
+    const reach=m.kind==='melee'?Math.sin(strike*Math.PI*.75)*m.radius*.52:0;
+    const dx=Math.cos(m.facing)*reach,dy=Math.sin(m.facing)*reach;
+
+    ctx.save();
+    ctx.fillStyle = 'rgba(0,0,0,0.28)';
+    ctx.beginPath();
+    ctx.ellipse(ip.x, ip.y + 8, m.radius*.78, m.radius*.30, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(sprite, Math.round(ip.x - size/2+dx), Math.round(ip.y - size/2 - ip.z - 4+dy),Math.round(size),Math.round(size));
+    if(m.kind==='melee'&&strike>.25){
+      ctx.save();ctx.translate(ip.x,ip.y-5-ip.z);ctx.rotate(m.facing);
+      ctx.strokeStyle='#fff0bf';ctx.globalAlpha=strike;ctx.lineWidth=3;
+      ctx.beginPath();ctx.arc(0,0,m.radius*1.4,-.6,.6);ctx.stroke();ctx.restore();
+    }
+
+    const marks=unitMarks(owner,m);
+    drawUnitMarkGround(owner,ctx,m,ip,marks);
+    // W stacks on minion from local player
+    if (owner.localPlayerId) {
+      const vw = m.vayneWStacksBy[owner.localPlayerId] ?? 0;
+      const viw = m.viWStacksBy[owner.localPlayerId] ?? 0;
+      if (vw > 0) owner.drawWStackRings(ctx, ip.x, ip.y, vw, '#e0f2fe', m.radius);
+      if (viw > 0) owner.drawWStackRings(ctx, ip.x, ip.y, viw, '#fbbf24', m.radius+3);
+    }
+
+    const isEnemy=m.team!==owner.localTeam;
+    const me=owner.getLocalPlayer();
+    const lastHit=!m.summon&&isEnemy&&me&&m.hp<=me.stats.ad*100/(100+(m.armor??0)*(m.armorShredded>0?.8:1));
+    owner.drawUnitBar(ctx,ip.x,ip.y-size/2-9-ip.z,m.hp,m.maxHp,0,size,lastHit?'#ffe08a':isEnemy?'#f87171':'#60a5fa');
+    drawCombatStatuses(ctx,m.statuses,ip.x,ip.y-size/2-28-ip.z,owner.animClock,true);
+    if(m.summon){ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillStyle='#ffc18a';ctx.fillText('提伯斯 '+Math.ceil(m.summonRemaining??0)+'s',ip.x,ip.y-size/2-15-ip.z);}
+    if(lastHit){ctx.fillStyle='#ffe08a';ctx.fillRect(ip.x-2,ip.y-size/2-18-ip.z,4,4);}
+    drawUnitMarkBadges(owner,ctx,m,ip,marks,size/2+12,size/2+15);
+    if(isEnemy&&owner.hoveredEnemyId===m.id){
+      ctx.strokeStyle='#ffcc91';ctx.lineWidth=2;ctx.strokeRect(ip.x-size/2-2+dx,ip.y-size/2-ip.z-6+dy,size+4,size+4);
+    }
+    ctx.restore();
+  }
+
+export function drawChampion(owner: GameRenderer, ctx: CanvasRenderingContext2D, p: SnapshotPlayer, ip: InterpPos): void {
+    const isMe = p.id === owner.localPlayerId;
+    if(!p.alive){const fallen=getChampionSprite(p.championId,p.themeColor,'death',Math.cos(p.facing)<0,2.55);ctx.drawImage(fallen,ip.x-fallen.width/2,ip.y-fallen.height*.65);return;}
+    const pantheonCharging=p.championId==='pantheon'&&!!p.skills.Q.active;
+    const facing=pantheonCharging?p.skills.Q.aimAngle??p.facing:(p.championId==='lucian'||p.championId==='missfortune')&&p.skills.R.active?p.skills.R.aimAngle??p.facing:p.championId==='pantheon'&&p.skills.E.active?p.skills.E.aimAngle??p.facing:p.facing;
+    const flipX = Math.cos(facing) < 0;
+
+    const phase = Math.floor(owner.animClock * 8 + (Number(p.id.split('_')[1]) || 0)) % 4;
+    let frame: HeroPose = Math.floor(owner.animClock * 2) % 2 ? 'breathe' : 'idle';
+    if (p.viQCharge?.active||pantheonCharging) frame = 'charge';
+    else if (p.dashKind) frame=dashPose(p);
+    else if (p.anim === 'cast' && p.championId==='xinzhao' && p.castSkill==='W') frame=p.skills.W.active?'castW':'castWThrust';
+    else if (p.anim === 'cast') frame = p.castSkill ? `cast${p.castSkill}` as HeroPose : 'castQ';
+    else if (p.anim === 'attack') frame = p.attackPhase ?? (p.animTimer > .13 ? 'windup' : p.animTimer > .04 ? 'attack' : 'recover');
+    else if (p.anim === 'walk') frame = (['walk1','walk2','walk3','walk4'] as const)[phase];
+    else if(p.ccType==='stun'||p.ccType==='root') frame='stagger';
+
+    if((p.championId==='lucian'||p.championId==='missfortune')&&p.skills.R.active&&!p.dashKind)frame='castR';
+    if(!p.dashKind&&p.championId==='pantheon'&&p.skills.E.active)frame='castE';
+    if(!p.dashKind&&p.championId==='masteryi'&&p.skills.W.active)frame='castW';
+    if(!p.dashKind&&p.championId==='garen'&&p.skills.E.active)frame=(['spin1','spin2','spin3','spin4'] as const)[Math.floor(owner.animClock*14)%4];
+    if(p.championId==='swain'&&p.skills.R.active){
+      const demon=('demon'+frame[0].toUpperCase()+frame.slice(1));
+      frame=(['demonIdle','demonWalk1','demonWalk2','demonWalk3','demonWalk4','demonAttack','demonWindup','demonRecover','demonCastQ','demonCastW','demonCastE','demonCastR','demonStagger'].includes(demon)?demon:p.dashKind?'demonAttack':'demonIdle') as HeroPose;
+    }
+
+    const scale = p.championId === 'malphite' ? 2.8 : 2.55;
+    const bladeGlow=p.championId==='masteryi'&&p.skills.E.active?1+Math.floor(owner.animClock*8)%2:0;
+    const sprite = p.trainingDummy?getTrainingDummySprite():getChampionSprite(p.championId, p.themeColor, frame, flipX, scale,(p.championId==='lucian'&&p.skills.passiveActive)||(p.championId==='jinx'&&!!p.skills.Q.active)||(p.championId==='tryndamere'&&!!p.skills.R.active)||(p.championId==='pantheon'&&!!(p.skills.passiveActive||p.skills.W.active||p.skills.E.active))||(p.championId==='masteryi'&&!!(p.skills.E.active||p.skills.R.active))||(p.championId==='leona'&&!!(p.skills.Q.active||p.skills.W.active))||(p.championId==='akali'&&p.skills.passiveActive)||(p.championId==='maokai'&&p.skills.passiveActive)||(p.championId==='syndra'&&p.skills.passiveActive)||(p.championId==='veigar'&&p.skills.passiveActive),bladeGlow);
+
+    ctx.save();
+
+    // Ground shadow
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+    ctx.beginPath();
+    ctx.ellipse(ip.x, ip.y + 3, p.championId === 'malphite' ? 28 : 22, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+
+    // UNIQUE THEME COLOR ground ring (distinguishes identical champions immediately!)
+    ctx.strokeStyle = p.themeColor.hex;
+    ctx.lineWidth = isMe ? 4 : 3;
+    ctx.beginPath();
+    ctx.ellipse(ip.x, ip.y + 2, p.championId === 'malphite' ? 32 : 25, 13, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Subtle team accent outer dashed arc
+    ctx.strokeStyle = p.team === 'blue' ? 'rgba(96,165,250,0.65)' : 'rgba(248,113,113,0.65)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.ellipse(ip.x, ip.y + 2, p.championId === 'malphite' ? 36 : 29, 16, 0, 0, Math.PI * 2);
+    ctx.stroke();
+
+    const marks=unitMarks(owner,p);
+    drawUnitMarkGround(owner,ctx,p,ip,marks);
+    // Vayne R spectral aura
+    if (p.vayneRRemaining > 0) {
+      ctx.save();
+      ctx.strokeStyle = p.themeColor.light;
+      ctx.globalAlpha = 0.65 + Math.sin(owner.animClock * 10) * 0.25;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(ip.x, ip.y - 10 - ip.z, 36, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
+    drawDashTrail(ctx,p,ip,owner.animClock);
+    // Invisibility shimmer (only visible to self/allies)
+    if (p.invisible||p.untargetable) {
+      ctx.globalAlpha = 0.42;
+    }
+
+    ctx.imageSmoothingEnabled = false;
+    const rolling=p.dashKind==='vayne_q';
+    const meleeAttack=!(p.ranged??p.championId==='vayne')&&p.anim==='attack';
+    const lunge=meleeAttack?(frame==='attack'?13:frame==='windup'?-5:0):0;
+    const spriteX=Math.round(ip.x - sprite.width / 2+Math.cos(p.facing)*lunge),spriteY=Math.round(ip.y - sprite.height * (rolling?.80:.91) - ip.z + 4+Math.sin(p.facing)*lunge);
+    if(p.dashKind)drawDashSprite(ctx,p,sprite,spriteX,spriteY);
+    else ctx.drawImage(sprite,spriteX,spriteY);
+    if(pantheonCharging&&frame==='charge')drawPantheonChargeGlow(ctx,spriteX,spriteY,sprite.width,flipX,p.skills.Q.chargeRatio??0,owner.animClock);
+    drawSyndraCarry(ctx,p,ip,owner.animClock,flipX);
+    // Small ground accents and weapon flashes communicate action without obscuring hitboxes.
+    if(p.anim==='walk'){
+      const foot=(phase%2?-1:1)*9;
+      ctx.globalAlpha=.6;ctx.fillStyle='#a9baca';
+      ctx.fillRect(ip.x-foot-2,ip.y+5,4,3);ctx.fillRect(ip.x-foot-8,ip.y+8,2,2);
+      ctx.globalAlpha=1;
+    }
+    if(p.anim==='attack'&&frame==='attack'){
+      ctx.save();ctx.translate(ip.x+(flipX?-22:22),ip.y-36-ip.z);ctx.rotate(p.facing);
+      ctx.fillStyle=p.championId==='vayne'?'#fff2ba':p.themeColor.light;
+      ctx.globalAlpha=.9;ctx.fillRect(4,-2,12,4);ctx.fillRect(8,-6,4,12);ctx.restore();
+      if(meleeAttack){
+        ctx.save();ctx.translate(ip.x,ip.y-19-ip.z);ctx.rotate(p.facing);
+        ctx.strokeStyle=p.themeColor.light;ctx.globalAlpha=.92;ctx.lineWidth=5;
+        ctx.beginPath();ctx.arc(0,0,p.radius+24,-.65,.65);ctx.stroke();
+        ctx.strokeStyle='#fff1ce';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,p.radius+29,-.47,.47);ctx.stroke();ctx.restore();
+      }
+    }
+    if(p.viQCharge?.active){
+      const pulse=.5+.5*Math.sin(owner.animClock*15);ctx.strokeStyle='#b5fbff';ctx.globalAlpha=.4+pulse*.5;ctx.lineWidth=2;
+      ctx.beginPath();ctx.ellipse(ip.x,ip.y+2,34,15,0,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;
+    }
+    ctx.globalAlpha = 1;
+
+    if(p.shield-(p.magicShield??0)>0&&!p.malphiteShieldActive&&!p.viPassiveShieldActive){
+      ctx.strokeStyle='#d9ecff';ctx.fillStyle='rgba(160,214,245,.10)';ctx.lineWidth=2;
+      ctx.beginPath();ctx.ellipse(ip.x,ip.y-27-ip.z,34,42,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+    }
+    if(p.championId==='blitzcrank'&&p.skills.W.active||p.championId==='ashe'&&p.skills.Q.active||p.championId==='xinzhao'&&p.skills.Q.active){
+      ctx.strokeStyle=p.themeColor.light;ctx.globalAlpha=.5;ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(ip.x,ip.y-12,36,24,0,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;
+    }
+    if(!drawControlShield(ctx,p,ip,owner.animClock)&&(p.magicShield??0)>0){
+      ctx.save();ctx.strokeStyle='#caa0ff';ctx.fillStyle='rgba(151,108,244,.10)';ctx.lineWidth=3;
+      ctx.beginPath();ctx.ellipse(ip.x,ip.y-26-ip.z,37,43,0,0,Math.PI*2);ctx.fill();ctx.stroke();
+      ctx.setLineDash([6,5]);ctx.strokeStyle='#ead7ff';ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(ip.x,ip.y-26-ip.z,33,39,0,0,Math.PI*2);ctx.stroke();ctx.restore();
+    }
+    // Malphite Granite Shield rocky aura
+    if (p.malphiteShieldActive) {
+      ctx.strokeStyle = 'rgba(226, 232, 240, 0.78)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.ellipse(ip.x, ip.y - 32 - ip.z, 36, 48, 0, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+
+    // Vi Passive Blast Shield hextech bubble
+    if (p.viPassiveShieldActive) {
+      ctx.strokeStyle = p.themeColor.light;
+      ctx.fillStyle = 'rgba(251, 191, 36, 0.12)';
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.arc(ip.x, ip.y - 12 - ip.z, 38, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+    }
+
+    // Empowered attack glow
+    if (p.vayneQEmpowered || p.viEEmpowered || p.malphiteWActive) {
+      ctx.strokeStyle = '#fde047';
+      ctx.lineWidth = 2;
+      ctx.setLineDash([4, 4]);
+      ctx.beginPath();
+      ctx.arc(ip.x, ip.y - 12 - ip.z, 30, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
+
+    drawSummonerAuras(ctx,p,ip,owner.animClock);
+    // W passive stack rings placed on owner champion by the local player (or any viewer stacks)
+    if (owner.localPlayerId) {
+      const vw = p.vayneWStacksBy[owner.localPlayerId] ?? 0;
+      const viw = p.viWStacksBy[owner.localPlayerId] ?? 0;
+      if (vw > 0) owner.drawWStackRings(ctx, ip.x, ip.y - 6 - ip.z, vw, '#e0f2fe', 28);
+      if (viw > 0) owner.drawWStackRings(ctx, ip.x, ip.y - 6 - ip.z, viw, '#fbbf24', 33);
+    }
+
+    drawUnitMarkBadges(owner,ctx,p,ip,marks,52,78);
+    // Armor Shred icon indicator
+    if (p.armorShredded > 0) {
+      ctx.fillStyle = '#f97316';
+      ctx.font = 'bold 11px monospace';
+      ctx.textAlign = 'center';
+      ctx.fillText('破甲', ip.x, ip.y + 34);
+    }
+
+    ctx.restore();
+  }
+
+export function drawWStackRings(owner: GameRenderer, ctx: CanvasRenderingContext2D, x: number, y: number, stacks: number, color: string, radius: number): void {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 3;
+    for (let i = 0; i < Math.min(8, stacks); i++) {
+      ctx.beginPath();
+      ctx.arc(x, y, radius + i * 7, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+export function drawChampionNameplate(owner: GameRenderer, ctx: CanvasRenderingContext2D, p: SnapshotPlayer, ip: InterpPos): void {
+    const teamColor = p.team === 'blue' ? '#38bdf8' : '#ef4444';
+    const isMe = p.id === owner.localPlayerId;
+    const baseX = Math.round(ip.x);
+    const baseY = Math.round(ip.y - (p.championId === 'malphite' ? 100 : 91) - ip.z);
+
+    ctx.save();
+
+    drawCombatStatuses(ctx,p.statuses,baseX,baseY-46,owner.animClock);
+
+    // Username (ID) + Champion Name badge with player's fixed team-color swatch!
+    const labelText = `${p.username} · ${p.championName}`;
+    ctx.font = 'bold 12px "PingFang SC", "Microsoft YaHei", monospace';
+    const textW = ctx.measureText(labelText).width;
+    const pillW = Math.ceil(textW + 22);
+    const pillX = baseX - pillW / 2;
+    const pillY = baseY - 30;
+
+    ctx.fillStyle = 'rgba(9, 13, 24, 0.86)';
+    ctx.fillRect(pillX, pillY, pillW, 18);
+    ctx.strokeStyle = teamColor;
+    ctx.lineWidth = 1.5;
+    ctx.strokeRect(pillX, pillY, pillW, 18);
+
+    // Team color dot
+    ctx.fillStyle = teamColor;
+    ctx.fillRect(pillX + 4, pillY + 4, 10, 10);
+
+    // Name text
+    ctx.fillStyle = '#f8fafc';
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(labelText, pillX + 18, pillY + 9.5);
+
+    // Level badge left of HP bar
+    const barW = 86;
+    const barX = baseX - barW / 2 + 8;
+    const barY = baseY - 8;
+
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(barX - 18, barY - 1, 17, 16);
+    ctx.strokeStyle = teamColor;
+    ctx.lineWidth = 1;
+    ctx.strokeRect(barX - 18, barY - 1, 17, 16);
+    ctx.fillStyle = '#fef08a';
+    ctx.font = 'bold 10px monospace';
+    ctx.textAlign = 'center';
+    ctx.fillText(String(p.level), barX - 9.5, barY + 7);
+
+    // HP bar (emerald = self, sky blue = ally, crimson = enemy)
+    const hpColor = isMe ? '#10b981' : p.team === owner.localTeam ? '#38bdf8' : '#ef4444';
+    owner.drawUnitBar(ctx, barX + barW / 2, barY, p.hp, p.maxHp, p.shield, barW, hpColor, true);
+
+    // Mana bar
+    const mpRatio = p.maxMp > 0 ? Math.max(0, Math.min(1, p.mp / p.maxMp)) : 0;
+    if(p.maxMp>0){
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(barX, barY + 11, barW, 4);
+      ctx.fillStyle = p.resourceType==='rage'?'#eb7354':p.resourceType==='energy'?'#eac054':'#3b82f6';
+      ctx.fillRect(barX, barY + 11, Math.round(barW * mpRatio), 4);
+    }
+    if(p.championId==='annie'||p.championId==='pantheon'||p.championId==='masteryi')drawAnnieCharge(ctx,p,barX,barY+18,barW,owner.animClock);
+
+    ctx.restore();
+  }
+
+export function drawUnitBar(owner: GameRenderer, ctx: CanvasRenderingContext2D, centerX: number, y: number, hp: number, maxHp: number, shield: number, w: number, color: string, segmented = false): void {
+    const x = Math.round(centerX - w / 2);
+    const h = segmented ? 10 : 7;
+    const total = Math.max(maxHp, hp + shield);
+    const hpRatio = total > 0 ? Math.max(0, Math.min(1, hp / total)) : 0;
+    const shRatio = total > 0 ? Math.max(0, Math.min(1, shield / total)) : 0;
+
+    ctx.fillStyle = '#0b1220';
+    ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y, Math.round(w * hpRatio), h);
+
+    if (shield > 0) {
+      ctx.fillStyle = '#f8fafc';
+      ctx.fillRect(x + Math.round(w * hpRatio), y, Math.round(w * shRatio), h);
+    }
+
+    if (segmented && maxHp > 200) {
+      ctx.fillStyle = 'rgba(0,0,0,0.5)';
+      const step = 250;
+      for (let v = step; v < maxHp; v += step) {
+        const sx = x + Math.round((v / total) * w);
+        ctx.fillRect(sx, y, 1, h);
+      }
+    }
+  }
+
+function drawMark(ctx:CanvasRenderingContext2D,x:number,y:number,r:number,kind:string):void{
+  if(kind==='snowball'){drawSnowballMark(ctx,x,y,r);return;}
+  const color:Record<string,string>={lux:'#ffe68a',ashe:'#91e3ff',blitzcrank:'#fff4bd',xinzhao:'#ffc68b',leesin:'#b6f5de',leesin_e:'#b6f5de',swain:'#e880a6',ahri:'#ff93c7',lucian:'#ffe08e',akali:'#83f2aa',leona:'#ffd07d',missfortune:'#fcaec3',jinx:'#7fe2ef'};
+  if(!color[kind])return;ctx.save();ctx.strokeStyle=color[kind];ctx.fillStyle=color[kind];ctx.lineWidth=2;
+  ctx.setLineDash([5,5]);ctx.beginPath();ctx.ellipse(x,y+3,r+9,Math.max(8,r*.45),0,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
+  ctx.beginPath();ctx.moveTo(x,y-6);ctx.lineTo(x+5,y-1);ctx.lineTo(x,y+4);ctx.lineTo(x-5,y-1);ctx.closePath();ctx.fill();ctx.restore();
+}
+
+
+
+
+
+type MarkedUnit=SnapshotPlayer|SnapshotMinion;
+function unitMarks(owner:GameRenderer,target:MarkedUnit):string[]{
+  const existing=target.heroMarks??(target.heroMark?[target.heroMark]:[]);
+  return leeQ2State(owner.getLocalPlayer(),target)&&!existing.includes('leesin')?[...existing,'leesin']:existing;
+}
+function drawUnitMarkGround(owner:GameRenderer,ctx:CanvasRenderingContext2D,target:MarkedUnit,ip:InterpPos,marks:string[]){
+  const state=leeQ2State(owner.getLocalPlayer(),target);
+  for(const mark of marks){
+    if(mark==='leesin')drawLeeTargetGlow(ctx,ip,target.radius,owner.animClock,state?.castable,state?.untargetable);
+    else drawMark(ctx,ip.x,ip.y,target.radius,mark);
+  }
+}
+function drawUnitMarkBadges(owner:GameRenderer,ctx:CanvasRenderingContext2D,target:MarkedUnit,ip:InterpPos,marks:string[],xOffset:number,height:number){
+  const y=ip.y-height-ip.z;
+  const state=leeQ2State(owner.getLocalPlayer(),target);
+  if(marks.includes('leesin'))drawLeeMarkBadge(ctx,ip.x-xOffset,y,owner.animClock,state?.castable,state?.untargetable);
+  if(marks.includes('snowball'))drawSnowballMarkBadge(ctx,ip.x+xOffset,y);
+}
+
+
+
+/** Spear-tip charge illumination matches the charge pose on the 36px grid. */
+function drawPantheonChargeGlow(ctx:CanvasRenderingContext2D,x:number,y:number,size:number,flip:boolean,value:number,clock:number){
+  const ratio=Math.max(0,Math.min(1,value)),unit=size/36;
+  const tx=x+(flip?36-32:32)*unit,ty=y+9*unit,r=4+ratio*12;
+  ctx.save();ctx.translate(tx,ty);
+  const glow=ctx.createRadialGradient(0,0,0,0,0,r);
+  glow.addColorStop(0,'rgba(255,249,207,.9)');glow.addColorStop(.4,'rgba(255,208,93,.52)');glow.addColorStop(1,'rgba(255,183,48,0)');
+  ctx.fillStyle=glow;ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();
+  ctx.fillStyle='#fff6c5';ctx.fillRect(-1,-1,3,3);
+  const count=1+Math.floor(ratio*4);
+  for(let i=0;i<count;i++){
+    const a=clock*4+i*Math.PI*2/count;
+    ctx.fillStyle=i%2?'#ffd48a':'#fff4c1';
+    ctx.fillRect(Math.cos(a)*r*.72-1,Math.sin(a)*r*.72-1,2+ratio,2+ratio);
+  }
+  ctx.restore();
+}

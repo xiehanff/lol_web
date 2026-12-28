@@ -1,0 +1,224 @@
+{
+  "name": "黑暗元首",
+  "title": "辛德拉",
+  "role": "法师 / 暗球爆发",
+  "baseStats": {
+    "radius": 22,
+    "ms": 335,
+    "hp": 565,
+    "hpPerLv": 90,
+    "mp": 420,
+    "mpPerLv": 31,
+    "hpRegen": 5.5,
+    "hpRegenPerLv": 0.55,
+    "mpRegen": 8,
+    "mpRegenPerLv": 0.65,
+    "armor": 22,
+    "armorPerLv": 3.35,
+    "mr": 30,
+    "mrPerLv": 1.4
+  },
+  "basicAttack": {
+    "range": 300,
+    "ad": 51,
+    "adPerLv": 2.25,
+    "as": 0.65,
+    "asPerLvPct": 0.02,
+    "windupMax": 0.18,
+    "windupFactor": 0.22,
+    "animationSeconds": 0.34,
+    "projectile": {
+      "speed": 1300,
+      "radius": 6,
+      "empoweredRadius": 8
+    },
+    "windupTolerance": 20
+  },
+  "skills": {
+    "P": {
+      "params": {
+        "championHit": 1,
+        "maxStacks": 40,
+        "upgradeStacks": 15,
+        "bonusVolleyStacks": 30,
+        "extraSphereDuration": 2,
+        "extraVolley": 1
+      },
+      "display": {
+        "name": "卓尔不凡",
+        "shortDesc": "技能命中叠碎片",
+        "details": "每次技能命中英雄获得碎片；达到{upgradeStacks}层暗球寿命延长{extraSphereDuration}s，达到{bonusVolleyStacks}层大招增加{extraVolley}枚基础球。跨死亡保留。",
+        "stats": "最大碎片 {maxStacks}",
+        "castType": "passive"
+      }
+    },
+    "Q": {
+      "geometryKind": "ground",
+      "params": {
+        "range": 370,
+        "radius": 78,
+        "mana": [
+          45,
+          50,
+          55,
+          60,
+          65
+        ],
+        "cd": [
+          5,
+          4.8,
+          4.6,
+          4.4,
+          4.2
+        ],
+        "damage": [
+          65,
+          95,
+          125,
+          155,
+          185
+        ],
+        "delay": 0.4,
+        "sphereDuration": 6,
+        "sphereRadius": 17,
+        "maxSpheres": 5
+      },
+      "display": {
+        "name": "暗黑法球",
+        "shortDesc": "延迟引爆并留下暗球",
+        "details": "指定地面{delay}s后造成伤害，生成最多{maxSpheres}枚暗球之一。",
+        "stats": "范围 {range} | 半径 {radius} | 伤害 {damage}",
+        "castType": "ground"
+      }
+    },
+    "W": {
+      "geometryKind": "ground",
+      "params": {
+        "range": 340,
+        "pickRange": 300,
+        "pickTolerance": 65,
+        "radius": 93,
+        "mana": [
+          55,
+          60,
+          65,
+          70,
+          75
+        ],
+        "cd": [
+          10,
+          9.5,
+          9,
+          8.5,
+          8
+        ],
+        "damage": [
+          70,
+          105,
+          140,
+          175,
+          210
+        ],
+        "holdDuration": 3,
+        "delay": 0.45,
+        "slowDuration": 1.25,
+        "slowPct": [
+          0.25,
+          0.3,
+          0.35,
+          0.4,
+          0.45
+        ]
+      },
+      "display": {
+        "name": "驱使念力",
+        "shortDesc": "拾取暗球或小兵后投掷减速",
+        "details": "拾取指向的暗球或非召唤敌方小兵；{holdDuration}s内再次按W，延迟{delay}s造成范围伤害和减速。投掷暗球会重新留下暗球，投掷小兵会释放其原实体并参与伤害结算；超时放下，无有效载体不能施放。",
+        "stats": "拾取范围 {pickRange} | 投掷范围 {range} | 伤害 {damage}",
+        "castType": "ground"
+      }
+    },
+    "E": {
+      "geometryKind": "cone",
+      "params": {
+        "range": 240,
+        "coneHalfAngleDeg": 42,
+        "mana": 60,
+        "cd": [
+          14,
+          13.5,
+          13,
+          12.5,
+          12
+        ],
+        "damage": [
+          65,
+          90,
+          115,
+          140,
+          165
+        ],
+        "knockDistance": 100,
+        "knockSpeed": 730,
+        "sphereRange": 300,
+        "sphereSpeed": 1000,
+        "sphereLineRadius": 19,
+        "stunDuration": 1.25
+      },
+      "display": {
+        "name": "弱者退散",
+        "shortDesc": "锥形击退，暗球弹射眩晕",
+        "details": "击退锥形范围敌人，发射锥形范围内的暗球额外延伸{sphereRange}并眩晕。同一敌人同次施法只承受一次伤害。",
+        "stats": "近距 {range} | 暗球延伸 {sphereRange} | 眩晕 {stunDuration}s",
+        "castType": "direction"
+      }
+    },
+    "R": {
+      "geometryKind": "target",
+      "params": {
+        "range": 320,
+        "mana": 100,
+        "cd": [
+          100,
+          85,
+          70
+        ],
+        "damagePerSphere": [
+          65,
+          90,
+          115
+        ],
+        "baseSpheres": 3,
+        "maxExtraSpheres": 4,
+        "sphereCollectRange": 520,
+        "volleyInterval": 0.12,
+        "missileSpeed": 1250,
+        "missileRadius": 10
+      },
+      "display": {
+        "name": "能量倾泻",
+        "shortDesc": "多球连续锁定英雄",
+        "details": "以{baseSpheres}枚基础暗球和附近最多{maxExtraSpheres}枚已有暗球连续射击，逐枚魔法伤害。被收集暗球消失。",
+        "stats": "范围 {range} | 每球伤害 {damagePerSphere} | CD {cd}s",
+        "castType": "target"
+      }
+    }
+  },
+  "growth": {
+    "perLevel": {
+      "critChancePct": 0.002,
+      "abilityHaste": 1.35,
+      "skillAmpPct": 0.015
+    },
+    "perKill": {
+      "maxHp": 15,
+      "bonusAd": 1,
+      "armor": 0.5,
+      "mr": 0.6,
+      "attackSpeedPct": 0.006,
+      "critChancePct": 0.003,
+      "abilityHaste": 2.2,
+      "skillAmpPct": 0.02
+    }
+  }
+}

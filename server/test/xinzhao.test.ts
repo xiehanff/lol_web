@@ -1,0 +1,147 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import type {WebSocket} from 'ws';
+import {GameRoom} from '../src/gameRoom.js';
+import {applyDamage,applyCC} from '../src/combat.js';
+import {executeCast,updatePlayerDash,targetedCastRange} from '../src/skills.js';
+import type {ChampionId} from '../src/champions.js';
+import {DT,LANE_Y} from '../src/constants.js';
+import config from '../src/config/xinzhao.json' with {type:'json'};
+const P=config.skills.P.params,Q=config.skills.Q.params,W=config.skills.W.params;
+const E=config.skills.E.params,R=config.skills.R.params;
+function player(room:GameRoom,championId:ChampionId,team:'red'|'blue',x:number,y=LANE_Y){
+  const ws={readyState:1,send(){}} as unknown as WebSocket;
+  const id=room.handleConnect(ws);
+  room.handleMessage(id,JSON.stringify({type:'join',username:id,championId,team}));
+  const p=room.players.get(id)!;
+  assert.equal(p.championId,championId);
+  p.ranks={Q:1,W:1,E:1,R:1};
+  p.hp=700;p.mp=1000;p.x=x;p.y=y;p.level=6;
+  return p;
+}
+test('Xin Q resets AA and grants exactly three strikes, third knocks up and passive heals',()=>{
+  const room=new GameRoom(),p=player(room,'xinzhao','blue',3000);
+  const enemy=player(room,'vayne','red',3070);
+  p.aaCooldown=1;p.aaWindup=.1;p.aaWindupTargetId=enemy.id;
+  p.cooldowns.W=5;p.cooldowns.E=5;p.hp=100;
+  assert.equal(executeCast(room,p,'Q'),true);
+  assert.equal(p.aaCooldown,0);
+  assert.equal(p.aaWindup,0);
+  assert.equal(p.heroState.qCharges,Q.attackCount);
+  for(let i=0;i<Q.attackCount;i++)room.firePlayerAutoAttack(p,enemy,false);
+  assert.equal(p.heroState.qCharges,0);
+  assert.equal(enemy.ccHardType,'knockup');
+  assert.equal(enemy.ccHardRemaining,Q.knockupDuration);
+  assert.equal(p.cooldowns.W,5-Q.attackCount*Q.otherCooldownRefund);
+  assert.equal(p.cooldowns.E,5-Q.attackCount*Q.otherCooldownRefund);
+  assert.equal(p.heroState.passiveStacks,0);
+  assert.ok(p.hp>=100+P.healBase);
+  assert.equal(p.heroTarget,enemy.id);
+});
+test('Xin W hits near slash and far thrust but not off-axis, marks a hero',()=>{
+  const room=new GameRoom(),p=player(room,'xinzhao','blue',3000);
+  const near=player(room,'vayne','red',3070);
+  const far=player(room,'vi','red',3260);
+  const off=player(room,'vayne','red',3200,LANE_Y+200);
+  assert.equal(executeCast(room,p,'W',3400,LANE_Y),true);
+  assert.ok(near.hp<700);
+  assert.equal(far.hp,700);
+  assert.equal(p.heroTarget,undefined);
+  for(let i=0;i<Math.ceil(W.thrustDelay/DT);i++)room.step(DT);
+  assert.ok(700-near.hp>700-far.hp);
+  assert.ok(far.hp<700);
+  assert.ok(far.slowRemaining>W.slowDuration-DT*2);
+  assert.ok(off.hp>=700);
+  assert.equal(p.heroTarget,near.id);
+});
+test('Xin E grants buff and damage only when terrain-safe dash reaches target',()=>{
+  const room=new GameRoom(),p=player(room,'xinzhao','blue',3000);
+  const enemy=player(room,'vayne','red',3200);
+  assert.equal(executeCast(room,p,'E',enemy.x,enemy.y,enemy.id),true);
+  for(let i=0;i<90&&p.dash;i++)updatePlayerDash(room,p,DT);
+  assert.equal(p.dash,null);
+  assert.ok(enemy.hp<700);
+  assert.equal(p.heroState.eAsPct,E.asBonusPct[0]);
+  assert.equal(p.heroTarget,enemy.id);
+  const room2=new GameRoom(),p2=player(room2,'xinzhao','blue',1600);
+  const behind=player(room2,'vayne','red',1800);
+  assert.equal(executeCast(room2,p2,'E',behind.x,behind.y,behind.id),true);
+  for(let i=0;i<90&&p2.dash;i++)updatePlayerDash(room2,p2,DT);
+  assert.equal(p2.dash,null);
+  assert.equal(behind.hp,700);
+  assert.equal(p2.heroState.eAsRemaining??0,0);
+});
+test('Xin R spares challenged hero from displacement and blocks distant damage except towers',()=>{
+  const room=new GameRoom(),p=player(room,'xinzhao','blue',3000);
+  const marked=player(room,'vayne','red',3070);
+  const unmarked=player(room,'vi','red',3000,LANE_Y+100);
+  const far=player(room,'vayne','red',3400);
+  p.heroTarget=marked.id;p.heroState.challengeRemaining=3;
+  assert.equal(executeCast(room,p,'R'),true);
+  assert.equal(p.heroState.rRemaining,R.duration);
+  assert.equal(marked.knockback,null);
+  assert.ok(unmarked.knockback);
+  const hp=p.hp;
+  applyDamage(room,far,p,100,'physical','aa');
+  assert.equal(p.hp,hp);
+  applyDamage(room,marked,p,100,'physical','aa');
+  assert.ok(p.hp<hp);
+  const after=p.hp;
+  const tower=room.structures.get('red_turret')!;
+  applyDamage(room,tower,p,100,'physical','turret');
+  assert.ok(p.hp<after);
+});
+
+test('Xin W second hit has a real dodge window and uses the original direction',()=>{
+  const room=new GameRoom(),p=player(room,'xinzhao','blue',3000);
+  const near=player(room,'vayne','red',3070),far=player(room,'vi','red',3260);
+  const newcomer=player(room,'ashe','red',3200,LANE_Y+160);
+  assert.equal(executeCast(room,p,'W',3400,LANE_Y),true);
+  const hp=near.hp;
+  assert.ok(hp<700);assert.equal(far.hp,700);
+  assert.ok(room.effects.some(e=>e.kind==='hero_line'&&e.telegraph&&e.duration===W.thrustDelay));
+  far.y+=160;near.y+=160;newcomer.y=LANE_Y;
+  for(let i=0;i<Math.ceil(W.thrustDelay/DT)+1;i++)room.step(DT);
+  assert.ok(near.hp>=hp);assert.ok(far.hp>=700);
+  assert.ok(newcomer.hp<700);assert.equal(p.heroTarget,newcomer.id);
+});
+test('Xin W mark extends only corresponding E target to 1.5x; snapshot and pending range agree',()=>{
+  const room=new GameRoom(),p=player(room,'xinzhao','blue',3000);
+  const marked=player(room,'vayne','red',3300),other=player(room,'vi','red',3000,LANE_Y+350);
+  assert.ok(executeCast(room,p,'W',3400,LANE_Y));
+  for(let i=0;i<Math.ceil(W.castSeconds/DT)+1;i++)room.step(DT);
+  marked.x=3400;
+  const ext=E.range*E.markedRangeMultiplier;
+  assert.equal(targetedCastRange(p,'E',marked.id,room.time),ext);
+  assert.equal(targetedCastRange(p,'E',other.id,room.time),E.range);
+  assert.deepEqual(room.buildSkillState(p,'E').markedCast,{targetId:marked.id,range:ext});
+  assert.equal(executeCast(room,p,'E',other.x,other.y,other.id),false);
+  assert.equal(p.pendingCast?.targetId,other.id);
+  p.pendingCast={skill:'E',targetId:marked.id};
+  room.step(DT);
+  assert.ok(p.dash);
+  assert.equal(p.pendingCast,null);
+});
+test('Xin W mark expires and ordinary AA challenge does not extend E',()=>{
+  const room=new GameRoom(),p=player(room,'xinzhao','blue',3000);
+  const enemy=player(room,'vayne','red',3070);
+  room.firePlayerAutoAttack(p,enemy,false);
+  assert.equal(p.heroTarget,enemy.id);
+  assert.equal(targetedCastRange(p,'E',enemy.id,room.time),E.range);
+  assert.ok(executeCast(room,p,'W',3400,LANE_Y));
+  for(let i=0;i<Math.ceil(W.castSeconds/DT)+1;i++)room.step(DT);
+  assert.ok(p.heroMarks.has(enemy.id));
+  const expiry=p.heroMarks.get(enemy.id)!;
+  room.time=expiry;
+  assert.equal(targetedCastRange(p,'E',enemy.id,room.time),E.range);
+  assert.equal(room.buildSkillState(p,'E').markedCast,undefined);
+});
+test('Xin W pending second hit is canceled by hard control or death',()=>{
+  for(const die of [false,true]){
+    const room=new GameRoom(),p=player(room,'xinzhao','blue',3000),e=player(room,'vayne','red',3260);
+    assert.ok(executeCast(room,p,'W',3400,LANE_Y));
+    if(die)applyDamage(room,e,p,10000,'true','aa');else applyCC(room,p,'stun',.1);
+    for(let i=0;i<Math.ceil(W.thrustDelay/DT)+2;i++)room.step(DT);
+    assert.ok(e.hp>=700);assert.equal(p.heroMarks.size,0);
+  }
+});

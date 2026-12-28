@@ -1,7 +1,9 @@
 import http from 'node:http';
 import os from 'node:os';
 import { WebSocketServer } from 'ws';
-import { GameRoom } from './gameRoom.js';
+import { LobbyCoordinator } from './lobbyCoordinator.js';
+import {bindLobbySocket} from './lobbyTransport.js';
+import {MAX_PAYLOAD} from './packetValidation.js';
 
 const PORT = Number(process.env.PORT ?? 3001);
 const HOST = process.env.HOST ?? '0.0.0.0';
@@ -21,8 +23,10 @@ function getLanIps(): string[] {
   return ips;
 }
 
-const room = new GameRoom();
-room.start();
+import {isTrainingPeer} from './training.js';
+const devToolsEnabled=process.env.LOL_WEB_TRAINING==='1'&&process.env.NODE_ENV!=='production';
+const lobby = new LobbyCoordinator(devToolsEnabled);
+lobby.start();
 
 const server = http.createServer((req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -43,9 +47,10 @@ const server = http.createServer((req, res) => {
         game: '嚎哭深渊 · 像素大乱斗',
         port: PORT,
         lanIps,
-        players: room.players.size,
-        matchState: room.matchState,
-        time: Number(room.time.toFixed(1)),
+        players: lobby.playerCount,rooms:lobby.roomCount,
+        devToolsEnabled,
+        matchState: 'lobby',
+        time: 0,
       })
     );
     return;
@@ -55,22 +60,9 @@ const server = http.createServer((req, res) => {
   res.end('LOL Pixel ARAM WebSocket Server is running.\n');
 });
 
-const wss = new WebSocketServer({ server });
-
-wss.on('connection', (ws) => {
-  const playerId = room.handleConnect(ws);
-
-  ws.on('message', (data) => {
-    room.handleMessage(playerId, data.toString());
-  });
-
-  ws.on('close', () => {
-    room.handleDisconnect(playerId);
-  });
-
-  ws.on('error', () => {
-    room.handleDisconnect(playerId);
-  });
+const wss = new WebSocketServer({server,maxPayload:MAX_PAYLOAD});
+wss.on('connection',(ws,req)=>{
+  bindLobbySocket(lobby,ws,devToolsEnabled&&isTrainingPeer(req.socket.remoteAddress,req.headers.origin));
 });
 
 server.listen(PORT, HOST, () => {
@@ -86,7 +78,7 @@ server.listen(PORT, HOST, () => {
 });
 
 process.on('SIGINT', () => {
-  room.stop();
+  lobby.stop();
   wss.close();
   server.close();
   process.exit(0);

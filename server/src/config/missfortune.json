@@ -1,0 +1,215 @@
+{
+  "name": "女枪",
+  "title": "赏金猎人",
+  "role": "射手 / 扇形火力",
+  "baseStats": {
+    "radius": 22,
+    "ms": 320,
+    "hp": 615,
+    "hpPerLv": 94,
+    "mp": 300,
+    "mpPerLv": 35,
+    "hpRegen": 3.8,
+    "hpRegenPerLv": 0.55,
+    "mpRegen": 7,
+    "mpRegenPerLv": 0.65,
+    "armor": 25,
+    "armorPerLv": 3.7,
+    "mr": 30,
+    "mrPerLv": 1.3
+  },
+  "basicAttack": {
+    "range": 335,
+    "ad": 60,
+    "adPerLv": 3.1,
+    "as": 0.64,
+    "asPerLvPct": 0.062,
+    "asGrowthExponent": 1.15,
+    "windupMax": 0.16,
+    "windupFactor": 0.22,
+    "animationSeconds": 0.25,
+    "projectile": {
+      "speed": 1250,
+      "radius": 5,
+      "empoweredRadius": 9
+    },
+    "windupTolerance": 20
+  },
+  "growth": {
+    "perLevel": {
+      "critChancePct": 0.009,
+      "abilityHaste": 0.4,
+      "skillAmpPct": 0.004
+    },
+    "perKill": {
+      "maxHp": 18,
+      "bonusAd": 2.3,
+      "armor": 0.7,
+      "mr": 0.55,
+      "attackSpeedPct": 0.018,
+      "critChancePct": 0.015,
+      "abilityHaste": 0.65,
+      "skillAmpPct": 0.006
+    }
+  },
+  "skills": {
+    "P": {
+      "params": {
+        "bonusAdRatio": 0.3,
+        "bonusPerLevel": 0.015
+      },
+      "display": {
+        "name": "厄运的眷顾",
+        "shortDesc": "切换普攻目标时附加物理伤害",
+        "details": "普攻与一箭双雕击中不同目标时，额外造成{pct:bonusAdRatio} AD物理伤害，每级增加{pct:bonusPerLevel} AD；不对建筑生效。",
+        "stats": "基础额外伤害 {pct:bonusAdRatio} AD",
+        "castType": "passive"
+      }
+    },
+    "Q": {
+      "geometryKind": "target",
+      "params": {
+        "mana": 45,
+        "cd": [
+          8,
+          7,
+          6,
+          5,
+          4
+        ],
+        "range": 425,
+        "damage": [
+          20,
+          35,
+          50,
+          65,
+          80
+        ],
+        "adRatio": 0.85,
+        "bounceRange": 180,
+        "bounceHalfAngleDeg": 48,
+        "bounceKillMultiplier": 1.5,
+        "missileSpeed": 1350,
+        "bounceSpeed": 1500,
+        "projectileRadius": 7,
+        "castSeconds": 0.15
+      },
+      "display": {
+        "name": "一箭双雕",
+        "shortDesc": "选中一个敌人并向其后方弹射",
+        "details": "向首个指定敌人发射子弹，并弹向该目标后方扇形内最近的另一个敌人；若第一发击杀目标，弹射伤害乘以{bounceKillMultiplier}。两段均可触发被动。",
+        "stats": "射程 {range} | 伤害 {damage} + {pct:adRatio} AD | 弹射范围 {bounceRange}",
+        "castType": "target"
+      }
+    },
+    "W": {
+      "params": {
+        "mana": 35,
+        "cd": [
+          12,
+          11,
+          10,
+          9,
+          8
+        ],
+        "passiveDelay": 5,
+        "passiveMovePct": [
+          0.07,
+          0.09,
+          0.11,
+          0.13,
+          0.15
+        ],
+        "duration": 4,
+        "activeMovePct": 0.3,
+        "attackSpeedPct": [
+          0.35,
+          0.43,
+          0.51,
+          0.59,
+          0.67
+        ]
+      },
+      "display": {
+        "name": "大步流星",
+        "shortDesc": "脱战移速、主动提升攻速",
+        "details": "离开敌方英雄或防御塔伤害{passiveDelay}s后获得被动移速。主动施放立即获得{duration}s攻速和{pct:activeMovePct}移速。",
+        "stats": "被动移速 +{pct:passiveMovePct} | 攻速 +{pct:attackSpeedPct} | 持续 {duration}s",
+        "castType": "self"
+      }
+    },
+    "E": {
+      "geometryKind": "ground",
+      "params": {
+        "mana": 70,
+        "cd": [
+          17,
+          15.5,
+          14,
+          12.5,
+          11
+        ],
+        "range": 450,
+        "radius": 110,
+        "duration": 2,
+        "tickInterval": 0.25,
+        "damage": [
+          70,
+          95,
+          120,
+          145,
+          170
+        ],
+        "slowPct": [
+          0.4,
+          0.45,
+          0.5,
+          0.55,
+          0.6
+        ],
+        "slowDuration": 0.35,
+        "castSeconds": 0.18
+      },
+      "display": {
+        "name": "枪林弹雨",
+        "shortDesc": "对目标区域持续伤害及减速",
+        "details": "持续{duration}s，每{tickInterval}s给区域内敌人造成一次魔法伤害并减速。总伤害为全程全部命中的数值。",
+        "stats": "射程 {range} | 半径 {radius} | 总伤害 {damage} | 减速 {pct:slowPct}",
+        "castType": "ground"
+      }
+    },
+    "R": {
+      "geometryKind": "cone",
+      "params": {
+        "mana": 100,
+        "cd": [
+          105,
+          90,
+          75
+        ],
+        "range": 500,
+        "coneHalfAngleDeg": 26,
+        "duration": 3,
+        "waves": [
+          12,
+          14,
+          16
+        ],
+        "damageAdRatio": [
+          0.54,
+          0.58,
+          0.62
+        ],
+        "firstWaveDelay": 0.15,
+        "castSeconds": 3
+      },
+      "display": {
+        "name": "弹幕时间",
+        "shortDesc": "原地引导，向固定扇形连续倾泻火力",
+        "details": "在{duration}s内向固定方向射出{waves}波穿透弹幕，每波伤害{pct:damageAdRatio} AD。转身不改变方向；移动、攻击、停止命令或硬控、沉默、死亡会中断后续波次。",
+        "stats": "射程 {range} | 每波伤害 {pct:damageAdRatio} AD | 波数 {waves}",
+        "castType": "direction"
+      }
+    }
+  }
+}

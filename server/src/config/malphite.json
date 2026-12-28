@@ -1,0 +1,225 @@
+{
+  "name": "石头人",
+  "title": "熔岩巨兽",
+  "role": "坦克 / 团控开团",
+  "baseStats": {
+    "radius": 28,
+    "ms": 335,
+    "hp": 644,
+    "hpPerLv": 120,
+    "mp": 280,
+    "mpPerLv": 40,
+    "hpRegen": 7,
+    "hpRegenPerLv": 0.55,
+    "mpRegen": 7.3,
+    "mpRegenPerLv": 0.55,
+    "armor": 37,
+    "armorPerLv": 5.5,
+    "mr": 28,
+    "mrPerLv": 2.6
+  },
+  "basicAttack": {
+    "range": 64,
+    "ad": 62,
+    "adPerLv": 3.25,
+    "as": 0.736,
+    "asPerLvPct": 0.017,
+    "windupMax": 0.18,
+    "windupFactor": 0.22,
+    "animationSeconds": 0.43,
+    "projectile": null,
+    "windupTolerance": 8
+  },
+  "skills": {
+    "P": {
+      "params": {
+        "shieldMaxHpRatio": 0.1,
+        "rechargeAtLevel1": 8,
+        "rechargeAtLevel7": 7,
+        "rechargeAtLevel13": 6,
+        "levelMiddle": 7,
+        "levelHigh": 13
+      },
+      "display": {
+        "name": "花岗岩护盾",
+        "shortDesc": "脱战生成生命护盾",
+        "details": "未受到伤害一段时间后获得{pct:shieldMaxHpRatio}最大生命护盾。",
+        "stats": "冷却 {rechargeAtLevel1}/{rechargeAtLevel7}/{rechargeAtLevel13}s",
+        "castType": "passive"
+      }
+    },
+    "Q": {
+      "params": {
+        "mana": [
+          70,
+          75,
+          80,
+          85,
+          90
+        ],
+        "cd": 8,
+        "range": 250,
+        "dmg": [
+          70,
+          110,
+          150,
+          190,
+          230
+        ],
+        "slowPct": [
+          0.15,
+          0.2,
+          0.25,
+          0.3,
+          0.35
+        ],
+        "duration": 3,
+        "missileSpeed": 1150,
+        "castSeconds": 0.25,
+        "missileRadius": 16
+      },
+      "display": {
+        "name": "地震碎片",
+        "shortDesc": "锁定投石并偷取目标移速",
+        "details": "巨石命中敌人造成魔法伤害，偷取移速{duration}s。",
+        "stats": "射程 {range} | CD {cd}s | 耗蓝 {mana} | 伤害 {dmg} | 减速 {pct:slowPct}",
+        "castType": "target"
+      }
+    },
+    "W": {
+      "params": {
+        "passiveArmorPct": [
+          0.1,
+          0.15,
+          0.2,
+          0.25,
+          0.3
+        ],
+        "mana": [
+          30,
+          35,
+          40,
+          45,
+          50
+        ],
+        "cd": [
+          10,
+          9.5,
+          9,
+          8.5,
+          8
+        ],
+        "duration": 5,
+        "bonusRange": 20,
+        "firstHitBase": [
+          30,
+          45,
+          60,
+          75,
+          90
+        ],
+        "firstHitArmorRatio": 0.15,
+        "coneBase": [
+          15,
+          25,
+          35,
+          45,
+          55
+        ],
+        "coneArmorRatio": 0.15,
+        "coneLength": 108,
+        "coneHalfAngleDeg": 51.42857142857143,
+        "shieldArmorMultiplier": 3
+      },
+      "display": {
+        "name": "雷霆拍击",
+        "shortDesc": "提升护甲并强化锥形普攻",
+        "details": "护盾存续时护甲加成乘{shieldArmorMultiplier}；主动重置普攻且不打断移动，{duration}s内射程+{bonusRange}，并顺劈{coneLength}距离。",
+        "stats": "耗蓝 {mana} | CD {cd}s | 护甲 {pct:passiveArmorPct} | 伤害 {firstHitBase}",
+        "castType": "self"
+      }
+    },
+    "E": {
+      "params": {
+        "mana": [
+          50,
+          55,
+          60,
+          65,
+          70
+        ],
+        "cd": 7,
+        "radius": 160,
+        "dmg": [
+          70,
+          105,
+          140,
+          175,
+          210
+        ],
+        "armorRatio": 0.4,
+        "asSlowPct": [
+          0.3,
+          0.35,
+          0.4,
+          0.45,
+          0.5
+        ],
+        "duration": 3,
+        "castSeconds": 0.3
+      },
+      "display": {
+        "name": "大地震颤",
+        "shortDesc": "震击范围伤害并降低攻速",
+        "details": "重置普攻，对半径{radius}内敌人造成魔法伤害并降低攻速{duration}s。",
+        "stats": "半径 {radius} | CD {cd}s | 耗蓝 {mana} | 伤害 {dmg} + {pct:armorRatio}护甲",
+        "castType": "self"
+      }
+    },
+    "R": {
+      "params": {
+        "mana": 100,
+        "cd": [
+          130,
+          105,
+          80
+        ],
+        "range": 400,
+        "radius": 130,
+        "dmg": [
+          200,
+          300,
+          400
+        ],
+        "knockupDuration": 1.5,
+        "dashSpeed": 1000,
+        "dashTimeGrace": 0.12,
+        "impactCastSeconds": 0.32
+      },
+      "display": {
+        "name": "势不可挡",
+        "shortDesc": "不可阻挡的冲锋和范围击飞",
+        "details": "高速冲向目标区域，最大{range}；抵达后对半径{radius}内敌人造成伤害，击飞{knockupDuration}s。",
+        "stats": "耗蓝 {mana} | CD {cd}s | 伤害 {dmg}",
+        "castType": "ground"
+      }
+    }
+  },
+  "growth": {
+    "perLevel": {
+      "critChancePct": 0.0015,
+      "abilityHaste": 0.65,
+      "skillAmpPct": 0.004
+    },
+    "perKill": {
+      "maxHp": 36,
+      "bonusAd": 1.5,
+      "armor": 2.2,
+      "mr": 1.8,
+      "attackSpeedPct": 0.005,
+      "critChancePct": 0.002,
+      "abilityHaste": 0.9,
+      "skillAmpPct": 0.006
+    }
+  }
+}

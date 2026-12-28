@@ -1,0 +1,211 @@
+{
+  "name": "莫甘娜",
+  "title": "堕落天使",
+  "role": "法师 / 禁锢与反控制辅助",
+  "baseStats": {
+    "radius": 22,
+    "ms": 325,
+    "hp": 590,
+    "hpPerLv": 94,
+    "mp": 385,
+    "mpPerLv": 38,
+    "hpRegen": 5.5,
+    "hpRegenPerLv": 0.55,
+    "mpRegen": 8,
+    "mpRegenPerLv": 0.65,
+    "armor": 24,
+    "armorPerLv": 3.6,
+    "mr": 32,
+    "mrPerLv": 1.65
+  },
+  "basicAttack": {
+    "range": 280,
+    "ad": 53,
+    "adPerLv": 2.4,
+    "as": 0.64,
+    "asPerLvPct": 0.017,
+    "windupMax": 0.18,
+    "windupFactor": 0.22,
+    "animationSeconds": 0.35,
+    "projectile": {
+      "speed": 1350,
+      "radius": 6,
+      "empoweredRadius": 8
+    },
+    "windupTolerance": 20
+  },
+  "skills": {
+    "P": {
+      "params": {
+        "healRatio": 0.18,
+        "wRefundPct": 0.05
+      },
+      "display": {
+        "name": "灵魂吸取",
+        "shortDesc": "魔法技能伤害英雄和炮车时回复生命",
+        "details": "自身魔法技能对敌方英雄和炮车造成实际生命值伤害时，恢复伤害的{pct:healRatio}，并缩短当前W剩余冷却的{pct:wRefundPct}。护盾吸收及过量伤害不计入。",
+        "stats": "吸血 {pct:healRatio} | W 冷却退还 {pct:wRefundPct}",
+        "castType": "passive"
+      }
+    },
+    "Q": {
+      "geometryKind": "line",
+      "params": {
+        "mana": 55,
+        "cd": [
+          11,
+          10.5,
+          10,
+          9.5,
+          9
+        ],
+        "range": 611,
+        "corridorRadius": 17,
+        "missileSpeed": 720,
+        "maxHits": 1,
+        "damage": [
+          75,
+          115,
+          155,
+          195,
+          235
+        ],
+        "rootDuration": [
+          1.6,
+          1.8,
+          2,
+          2.2,
+          2.4
+        ],
+        "castSeconds": 0.18
+      },
+      "display": {
+        "name": "暗之禁锢",
+        "shortDesc": "飞弹命中第一个敌人并长时间禁锢",
+        "details": "向指定方向投出暗能量，命中首个敌方英雄或小兵时造成魔法伤害并禁锢。",
+        "stats": "射程 {range} | CD {cd}s | 伤害 {damage} | 禁锢 {rootDuration}s",
+        "castType": "direction"
+      }
+    },
+    "W": {
+      "geometryKind": "ground",
+      "params": {
+        "mana": [
+          65,
+          70,
+          75,
+          80,
+          85
+        ],
+        "cd": [
+          12,
+          11.5,
+          11,
+          10.5,
+          10
+        ],
+        "range": 390,
+        "radius": 105,
+        "duration": 4,
+        "tickSeconds": 0.5,
+        "damage": [
+          19,
+          27,
+          35,
+          43,
+          51
+        ],
+        "maxMissingHpBonus": 0.7,
+        "slowPct": 0.2,
+        "slowDuration": 0.6,
+        "slowRefreshSeconds": 0.3,
+        "castSeconds": 0.15
+      },
+      "display": {
+        "name": "折磨之影",
+        "shortDesc": "持续区域魔法伤害与减速",
+        "details": "在指定区域持续{duration}s，每{tickSeconds}s造成一次魔法伤害，伤害随敌人已损失生命比例增加，最高额外{pct:maxMissingHpBonus}。范围内敌人持续减速{pct:slowPct}，离开区域后最多保留{slowDuration}s减速。",
+        "stats": "射程 {range} | 半径 {radius} | 每跳 {damage} | 减速 {pct:slowPct} | CD {cd}s",
+        "castType": "ground"
+      }
+    },
+    "E": {
+      "geometryKind": "target",
+      "params": {
+        "mana": 70,
+        "cd": [
+          20,
+          18.5,
+          17,
+          15.5,
+          14
+        ],
+        "range": 350,
+        "shield": [
+          100,
+          140,
+          180,
+          220,
+          260
+        ],
+        "duration": 4
+      },
+      "display": {
+        "name": "黑暗之盾",
+        "shortDesc": "指定自身或友军获得抗控魔法盾",
+        "details": "为自身或指定友方英雄施加持续{duration}s的魔法盾，护盾仍有数值时阻挡新施加的控制；不吸收物理或真实伤害，不移除已有控制。",
+        "stats": "射程 {range} | CD {cd}s | 魔法盾 {shield} | 持续 {duration}s",
+        "castType": "target"
+      }
+    },
+    "R": {
+      "geometryKind": "area",
+      "params": {
+        "mana": 100,
+        "cd": [
+          90,
+          75,
+          60
+        ],
+        "radius": 190,
+        "breakRadius": 250,
+        "duration": 2.65,
+        "damage": [
+          125,
+          195,
+          265
+        ],
+        "slowPct": 0.25,
+        "slowTickSeconds": 0.2,
+        "slowDuration": 0.3,
+        "moveSpeedPct": 0.12,
+        "stunDuration": 1.35,
+        "castSeconds": 0.2
+      },
+      "display": {
+        "name": "灵魂镣铐",
+        "shortDesc": "连接附近敌方英雄，维持连接后眩晕",
+        "details": "连接施法范围内可见的敌方英雄，造成首段魔法伤害与减速，并在有连接时提升自身移速。持续{duration}s后，未脱离连接范围、仍然存活可见的敌人再次受伤并眩晕；断开的连接不会重新建立。",
+        "stats": "施法半径 {radius} | 连接半径 {breakRadius} | 每段伤害 {damage} | 眩晕 {stunDuration}s",
+        "castType": "self"
+      }
+    }
+  },
+  "growth": {
+    "perLevel": {
+      "critChancePct": 0.0015,
+      "abilityHaste": 1.5,
+      "skillAmpPct": 0.014
+    },
+    "perKill": {
+      "maxHp": 22,
+      "bonusAd": 1,
+      "armor": 0.8,
+      "mr": 0.9,
+      "attackSpeedPct": 0.004,
+      "critChancePct": 0.002,
+      "abilityHaste": 2.2,
+      "skillAmpPct": 0.02
+    }
+  }
+}

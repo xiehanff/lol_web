@@ -1,0 +1,224 @@
+{
+  "name": "赵信",
+  "title": "德邦总管",
+  "role": "战士 / 冲阵护身",
+  "baseStats": {
+    "radius": 24,
+    "ms": 340,
+    "hp": 650,
+    "hpPerLv": 108,
+    "mp": 300,
+    "mpPerLv": 45,
+    "hpRegen": 8,
+    "hpRegenPerLv": 0.7,
+    "mpRegen": 7.5,
+    "mpRegenPerLv": 0.7,
+    "armor": 32,
+    "armorPerLv": 4.4,
+    "mr": 32,
+    "mrPerLv": 1.95
+  },
+  "basicAttack": {
+    "range": 68,
+    "ad": 63,
+    "adPerLv": 4.5,
+    "as": 0.65,
+    "asPerLvPct": 0.026,
+    "windupMax": 0.18,
+    "windupFactor": 0.22,
+    "animationSeconds": 0.43,
+    "projectile": null,
+    "windupTolerance": 8
+  },
+  "skills": {
+    "P": {
+      "params": {
+        "stackCount": 3,
+        "stackDuration": 6,
+        "challengeDuration": 3,
+        "bonusAdRatio": 0.35,
+        "healBase": 10,
+        "healPerLevel": 2,
+        "healAdRatio": 0.08
+      },
+      "display": {
+        "name": "果决",
+        "shortDesc": "每三次命中造成额外伤害并治疗自身",
+        "details": "对非建筑敌人连续普攻，第{stackCount}击额外造成物理伤害并恢复生命；{stackDuration}s内可以维持层数；普攻英雄会标记其{challengeDuration}s。",
+        "stats": "额外 {pct:bonusAdRatio} AD | 治疗 {healBase} + 每级 {healPerLevel} + {pct:healAdRatio} AD",
+        "castType": "passive"
+      }
+    },
+    "Q": {
+      "params": {
+        "mana": 30,
+        "cd": [
+          8,
+          7.5,
+          7,
+          6.5,
+          6
+        ],
+        "attackCount": 3,
+        "duration": 5,
+        "bonusDmg": [
+          15,
+          25,
+          35,
+          45,
+          55
+        ],
+        "bonusAdRatio": 0.2,
+        "knockupDuration": 0.75,
+        "otherCooldownRefund": 1
+      },
+      "display": {
+        "name": "三重爪击",
+        "shortDesc": "重置普攻并强化三击，第三击击飞",
+        "details": "重置普攻，接下来{duration}s内{attackCount}次普攻增加伤害、减少W/E冷却{otherCooldownRefund}s，第三击击飞敌人{knockupDuration}s。建筑不消耗强化。",
+        "stats": "耗蓝 {mana} | CD {cd}s | 额外伤害 {bonusDmg}",
+        "castType": "self"
+      }
+    },
+    "W": {
+      "geometryKind": "line",
+      "params": {
+        "mana": [
+          45,
+          50,
+          55,
+          60,
+          65
+        ],
+        "cd": [
+          12,
+          11,
+          10,
+          9,
+          8
+        ],
+        "range": 330,
+        "corridorRadius": 15,
+        "slashRange": 115,
+        "coneHalfAngleDeg": 65,
+        "slashDmg": [
+          25,
+          35,
+          45,
+          55,
+          65
+        ],
+        "slashAdRatio": 0.25,
+        "thrustDmg": [
+          45,
+          70,
+          95,
+          120,
+          145
+        ],
+        "thrustAdRatio": 0.5,
+        "slowPct": 0.35,
+        "slowDuration": 1.25,
+        "challengeDuration": 3,
+        "castSeconds": 0.45,
+        "thrustDelay": 0.35
+      },
+      "display": {
+        "name": "风斩电刺",
+        "shortDesc": "先横扫再直刺，直刺减速并标记敌方英雄",
+        "details": "朝目标方向先扫击{slashRange}范围，预警{thrustDelay}s后沿{range}距离的窄线直刺，可走位躲避。刺击减速{pct:slowPct}持续{slowDuration}s，标记首个命中的英雄{challengeDuration}s。",
+        "stats": "耗蓝 {mana} | CD {cd}s | 横扫 {slashDmg} / 刺击 {thrustDmg}",
+        "castType": "direction"
+      }
+    },
+    "E": {
+      "geometryKind": "target",
+      "params": {
+        "mana": 50,
+        "cd": [
+          12,
+          11.5,
+          11,
+          10.5,
+          10
+        ],
+        "range": 270,
+        "speed": 750,
+        "radius": 85,
+        "damage": [
+          50,
+          75,
+          100,
+          125,
+          150
+        ],
+        "slowPct": 0.3,
+        "slowDuration": 1,
+        "asBonusPct": [
+          0.25,
+          0.3,
+          0.35,
+          0.4,
+          0.45
+        ],
+        "asDuration": 4,
+        "challengeDuration": 3,
+        "markedRangeMultiplier": 1.5
+      },
+      "display": {
+        "name": "无畏冲锋",
+        "shortDesc": "向敌人冲锋并减速附近敌人，获得攻速",
+        "details": "锁定非建筑敌人，地形可以阻挡冲锋。实际到达时对周围{radius}范围造成魔法伤害并减速，获得{pct:asBonusPct}攻速持续{asDuration}s。W 直刺标记的敌方英雄在标记期间可从{markedRangeMultiplier}倍距离冲锋。",
+        "stats": "耗蓝 {mana} | CD {cd}s | 距离 {range} | 伤害 {damage} | W 标记距离倍率 ×{markedRangeMultiplier}",
+        "castType": "target"
+      }
+    },
+    "R": {
+      "geometryKind": "area",
+      "params": {
+        "mana": 100,
+        "cd": [
+          110,
+          95,
+          80
+        ],
+        "range": 180,
+        "damage": [
+          75,
+          130,
+          185
+        ],
+        "bonusAdRatio": 0.6,
+        "currentHpRatio": 0.12,
+        "knockbackDistance": 110,
+        "knockbackSpeed": 650,
+        "duration": 4,
+        "castSeconds": 0.24
+      },
+      "display": {
+        "name": "新月护卫",
+        "shortDesc": "横扫身边敌人并击退非决斗目标；格挡圈外伤害",
+        "details": "对周围{range}范围内敌人造成伤害，击退除被标记英雄以外的目标{knockbackDistance}距离。随后{duration}s内免疫来自保护圈外敌人的伤害（不免疫防御塔）。",
+        "stats": "耗蓝 {mana} | CD {cd}s | 伤害 {damage} + {pct:currentHpRatio} 当前生命",
+        "castType": "self"
+      }
+    }
+  },
+  "growth": {
+    "perLevel": {
+      "critChancePct": 0.003,
+      "abilityHaste": 1.25,
+      "skillAmpPct": 0.005
+    },
+    "perKill": {
+      "maxHp": 24,
+      "bonusAd": 3.8,
+      "armor": 1.0,
+      "mr": 0.85,
+      "attackSpeedPct": 0.011,
+      "critChancePct": 0.005,
+      "abilityHaste": 1.8,
+      "skillAmpPct": 0.008
+    }
+  }
+}

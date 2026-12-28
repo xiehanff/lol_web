@@ -1,0 +1,211 @@
+{
+  "name": "光辉女郎",
+  "title": "拉克丝",
+  "role": "法师 / 远程控制与护盾",
+  "baseStats": {
+    "radius": 21,
+    "ms": 330,
+    "hp": 570,
+    "hpPerLv": 85,
+    "mp": 390,
+    "mpPerLv": 32,
+    "hpRegen": 5.5,
+    "hpRegenPerLv": 0.55,
+    "mpRegen": 8,
+    "mpRegenPerLv": 0.65,
+    "armor": 21,
+    "armorPerLv": 3.2,
+    "mr": 30,
+    "mrPerLv": 1.45
+  },
+  "basicAttack": {
+    "range": 320,
+    "ad": 54,
+    "adPerLv": 2.2,
+    "as": 0.64,
+    "asPerLvPct": 0.015,
+    "windupMax": 0.18,
+    "windupFactor": 0.22,
+    "animationSeconds": 0.35,
+    "projectile": {
+      "speed": 1350,
+      "radius": 6,
+      "empoweredRadius": 8
+    },
+    "windupTolerance": 20
+  },
+  "skills": {
+    "P": {
+      "params": {
+        "duration": 6,
+        "baseDmg": 14,
+        "dmgPerLevel": 7
+      },
+      "display": {
+        "name": "光芒四射",
+        "shortDesc": "技能标记目标，普攻或大招引爆",
+        "details": "伤害技能将目标标记{duration}s；普攻或终极闪光引爆标记，额外造成随等级增长的魔法伤害。",
+        "stats": "持续 {duration}s | 伤害 {baseDmg} + 每级 {dmgPerLevel}",
+        "castType": "passive"
+      }
+    },
+    "Q": {
+      "geometryKind": "line",
+      "params": {
+        "mana": 50,
+        "cd": [
+          11,
+          10.5,
+          10,
+          9.5,
+          9
+        ],
+        "range": 430,
+        "corridorRadius": 15,
+        "missileSpeed": 1100,
+        "maxHits": 2,
+        "damage": [
+          75,
+          115,
+          155,
+          195,
+          235
+        ],
+        "rootDuration": 1.5,
+        "castSeconds": 0.18
+      },
+      "display": {
+        "name": "光之束缚",
+        "shortDesc": "飞弹命中前两个敌人并禁锢",
+        "details": "发射光球，最多命中{maxHits}个敌人，使其禁锢{rootDuration}s。",
+        "stats": "射程 {range} | 耗蓝 {mana} | CD {cd}s | 伤害 {damage}",
+        "castType": "direction"
+      }
+    },
+    "W": {
+      "geometryKind": "line",
+      "params": {
+        "mana": 60,
+        "cd": [
+          13,
+          12.5,
+          12,
+          11.5,
+          11
+        ],
+        "range": 380,
+        "corridorRadius": 22,
+        "missileSpeed": 850,
+        "returnSpeed": 1100,
+        "shield": [
+          55,
+          80,
+          105,
+          130,
+          155
+        ],
+        "shieldDuration": 2.5,
+        "castSeconds": 0.16,
+        "returnMaxTravel": 3300
+      },
+      "display": {
+        "name": "曲光屏障",
+        "shortDesc": "往返光杖为自身和友军护盾",
+        "details": "投掷光杖时自身立刻获得护盾；去程和回程分别为经过的友军施加{shieldDuration}s护盾，回程追踪拉克丝并在返回自身时再次施加护盾。",
+        "stats": "射程 {range} | 耗蓝 {mana} | CD {cd}s | 单次护盾 {shield}",
+        "castType": "direction"
+      }
+    },
+    "E": {
+      "geometryKind": "ground",
+      "params": {
+        "mana": [
+          65,
+          70,
+          75,
+          80,
+          85
+        ],
+        "cd": [
+          10,
+          9.5,
+          9,
+          8.5,
+          8
+        ],
+        "range": 415,
+        "radius": 105,
+        "duration": 4,
+        "slowPct": [
+          0.25,
+          0.3,
+          0.35,
+          0.4,
+          0.45
+        ],
+        "slowRefreshSeconds": 0.2,
+        "damage": [
+          70,
+          115,
+          160,
+          205,
+          250
+        ],
+        "castSeconds": 0.18,
+        "missileSpeed": 600,
+        "missileRadius": 16
+      },
+      "display": {
+        "name": "透光奇点",
+        "shortDesc": "投出光球，抵达后可再次施放引爆",
+        "details": "向指定地点投出光球，抵达后布置半径{radius}的减速区域；抵达前不能引爆，抵达后再次释放E或{duration}s后爆炸并标记敌人。",
+        "stats": "射程 {range} | 耗蓝 {mana} | CD {cd}s | 减速 {pct:slowPct} | 伤害 {damage}",
+        "castType": "ground"
+      }
+    },
+    "R": {
+      "geometryKind": "line",
+      "params": {
+        "mana": 100,
+        "cd": [
+          80,
+          70,
+          60
+        ],
+        "range": 650,
+        "corridorRadius": 45,
+        "damage": [
+          230,
+          340,
+          450
+        ],
+        "castSeconds": 0.85,
+        "telegraphRadius": 0
+      },
+      "display": {
+        "name": "终极闪光",
+        "shortDesc": "短暂蓄力后贯穿直线上的敌人",
+        "details": "提前显示光束方向，蓄力{castSeconds}s后，伤害射程内所有敌人，触发现有光芒标记并刷新标记。",
+        "stats": "射程 {range} | 耗蓝 {mana} | CD {cd}s | 伤害 {damage}",
+        "castType": "direction"
+      }
+    }
+  },
+  "growth": {
+    "perLevel": {
+      "critChancePct": 0.0015,
+      "abilityHaste": 1.6,
+      "skillAmpPct": 0.018
+    },
+    "perKill": {
+      "maxHp": 17,
+      "bonusAd": 1.2,
+      "armor": 0.55,
+      "mr": 0.65,
+      "attackSpeedPct": 0.004,
+      "critChancePct": 0.002,
+      "abilityHaste": 2.4,
+      "skillAmpPct": 0.024
+    }
+  }
+}

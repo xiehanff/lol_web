@@ -1,98 +1,124 @@
+import Phaser from 'phaser';
 import { SoundEngine } from './audio';
 import { HudManager } from './hud';
+import { LobbyManager } from './hudLobby';
 import { InputController } from './input';
+import { DevPanel } from './devPanel';
 import { NetworkClient } from './network';
 import { GameRenderer } from './renderer';
 import './style.css';
 
-const canvas = document.getElementById('game-canvas') as HTMLCanvasElement;
-const hudRoot = document.getElementById('hud-root') as HTMLElement;
-
-const audio = new SoundEngine();
-const renderer = new GameRenderer(canvas, audio);
-const defaultWsUrl = NetworkClient.getDefaultUrl();
-
-let input!: InputController;
-let hud!: HudManager;
-
-const net = new NetworkClient({
-  onStatus: (status) => {
-    hud.setConnectionStatus(status);
-  },
-  onPing: (ms) => {
-    hud.setPing(ms);
-  },
-  onMessage: (msg) => {
-    if (msg.type === 'welcome') {
-      renderer.localPlayerId = msg.playerId;
-      renderer.map = msg.mapConfig;
-      hud.onWelcome(
-        msg.playerId,
-        msg.assignedColor,
-        msg.availableColors,
-        msg.lobbyPlayers,
-        msg.usedColorIds
-      );
-      return;
-    }
-    if (msg.type === 'lobby_update') {
-      hud.onLobbyUpdate(msg.players, msg.usedColorIds);
-      return;
-    }
-    if (msg.type === 'joined') {
-      renderer.localPlayerId = msg.playerId;
-      renderer.localTeam = msg.team;
-      input.inGame = true;
-      hud.enterGame();
-      return;
-    }
-    if (msg.type === 'kill_feed') {
-      hud.addKillFeed(msg);
-      return;
-    }
-    if (msg.type === 'snapshot') {
-      renderer.onSnapshot(msg);
-      const me = renderer.getLocalPlayer();
-      hud.updateGameHud(msg, me);
-    }
-  },
-});
-
-input = new InputController(canvas, net, renderer, {
-  onToggleScoreboard: (visible) => hud.setScoreboardVisible(visible),
-  onCameraLockChange: (locked) => hud.setCamLocked(locked),
-});
-
-hud = new HudManager(hudRoot, defaultWsUrl, {
-  onConnectUrl: (url) => net.connect(url),
-  onSelectColor: (colorId) => net.send({ type: 'change_color', colorId }),
-  onJoin: (data) => net.send({ type: 'join', ...data }),
-  onSkillClick: (skill) => input.triggerSkill(skill),
-  onLevelUp: (skill) => net.send({ type: 'level_up', skill }),
-  onHoverSkillRange: (skill) => {
-    renderer.hoveredSkill = skill;
-  },
-  onToggleMute: () => {
-    audio.muted = !audio.muted;
-    hud.setMuted(audio.muted);
-  },
-  onToggleCamLock: () => {
-    renderer.camLocked = !renderer.camLocked;
-    hud.setCamLocked(renderer.camLocked);
-  },
-  onRematch: () => net.send({ type: 'rematch' }),
-});
-
-renderer.resize();
-window.addEventListener('resize', () => renderer.resize());
-
-net.connect(defaultWsUrl);
-
-let lastTime = performance.now();
-function loop(now: number): void {
-  const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
-  lastTime = now;
-  renderer.render(dt, input.keysDown);
-  requestAnimationFrame(loop);
+class BattleScene extends Phaser.Scene {
+  private battleRenderer!:GameRenderer;
+  private inputController!:InputController;
+  constructor(){super('battle');}
+  create():void{
+    const {renderer,input}=bootBattle(this);this.battleRenderer=renderer;this.inputController=input;
+  }
+  update(_time:number,delta:number):void{
+    this.battleRenderer?.render(Math.min(.05,Math.max(.001,delta/1000)),this.inputController.keysDown);
+  }
 }
-requestAnimationFrame(loop);
+
+function bootBattle(scene:Phaser.Scene){
+  const hudRoot=document.getElementById('hud-root') as HTMLElement;
+  const audio=new SoundEngine(),renderer=new GameRenderer(scene,audio);
+  const defaultWsUrl=NetworkClient.getDefaultUrl();
+  let input!:InputController,hud!:HudManager,training!:DevPanel,lobby!:LobbyManager;
+  let leavePending=false;
+
+  const resetBattle=()=>{
+    leavePending=false;training.reset();input.resetSession();renderer.resetSession();hud.leaveGame();lobby.show();
+  };
+  const net=new NetworkClient({
+    onStatus(status){
+      if(status!=='connected'){
+        // Lost connection is recoverable and does not send a voluntary leave.
+        resetBattle();hud.setPing(0);
+      }
+      lobby.setStatus(status);
+    },
+    onSessionReplaced:()=>lobby.sessionReplaced(),
+    onPing(ms){hud.setPing(ms);lobby.setPing(ms);},
+    onMessage(msg){
+      switch(msg.type){
+        case 'lobby_welcome':
+          lobby.welcome(msg);hud.setCatalog(msg.champions);return;
+        case 'guest_updated':
+          lobby.setUsername(msg.username);return;
+        case 'room_list':
+          lobby.setRoomList(msg.rooms);return;
+        case 'room_state':{
+          lobby.setRoom(msg.room);
+          // A rematch returns to a waiting room (not directly to combat).
+          // Only a subsequent server welcome/joined may enable gameplay again.
+          const member=msg.room?.members.find(m=>m.guestId===lobby.guestId);
+          if(!msg.room||msg.room.status==='waiting'||!member?.playerId&&input.inGame){
+            if(input.inGame||renderer.localPlayerId!==null||leavePending)resetBattle();
+            else lobby.show();
+          }
+          return;
+        }
+        case 'lobby_error':
+          leavePending=false;
+          if(input.inGame)hud.showNotice(msg.message);else lobby.showError(msg.message);
+          return;
+        case 'welcome':
+          training.authorize(msg.devToolsEnabled===true);
+          renderer.localPlayerId=msg.playerId;renderer.map=msg.mapConfig;
+          hud.setCatalog(msg.champions);return;
+        case 'lobby_update':
+          // Legacy battle-local roster is not the guest/room list.
+          return;
+        case 'joined':
+          renderer.localPlayerId=msg.playerId;renderer.localTeam=msg.team;
+          input.inGame=true;renderer.camLocked=true;hud.setCamLocked(true);
+          lobby.hide();hud.enterGame();training.enter();return;
+        case 'kill_feed':
+          if(input.inGame)hud.addKillFeed(msg);
+          return;
+        case 'snapshot':{
+          // A late room-list packet can never unlock battle inputs/rendering.
+          if(!input.inGame)return;
+          renderer.onSnapshot(msg);input.syncSnapshot();
+          const me=renderer.getLocalPlayer();
+          hud.updateGameHud(msg,me);training.update(msg,me);return;
+        }
+      }
+    },
+  });
+
+  training=new DevPanel(hudRoot,data=>net.send(data));
+  input=new InputController(scene,net,renderer,{
+    onTrainingPlacement:(x,y)=>training.place(x,y),
+    onCancelTrainingPlacement:()=>training.cancelPlacement(),
+    onToggleScoreboard:visible=>hud.setScoreboardVisible(visible),
+    onCameraLockChange:locked=>hud.setCamLocked(locked),
+  });
+  hud=new HudManager(hudRoot,{
+    onSkillClick:skill=>input.clickSkill(skill),
+    onLevelUp:skill=>net.send({type:'level_up',skill}),
+    onHoverSkillRange:skill=>{renderer.hoveredSkill=skill;},
+    onToggleMute:()=>{audio.muted=!audio.muted;hud.setMuted(audio.muted);},
+    onToggleCamLock:()=>{renderer.camLocked=!renderer.camLocked;hud.setCamLocked(renderer.camLocked);},
+    onRematch:()=>net.send({type:'rematch'}),
+    onLeaveRoom:()=>{
+      if(!input.inGame||!net.connected||leavePending)return;
+      if(!window.confirm('退出房间将结束本局的参战记录，确定返回游客大厅？'))return;
+      leavePending=true;net.send({type:'room_leave'});
+    },
+  });
+  lobby=new LobbyManager(hudRoot,defaultWsUrl,msg=>net.send(msg),url=>net.connect(url));
+  net.connect(defaultWsUrl);
+  return {renderer,input};
+}
+
+new Phaser.Game({
+  type:Phaser.CANVAS,
+  canvas:document.getElementById('game-canvas') as HTMLCanvasElement,
+  width:window.innerWidth,height:window.innerHeight,
+  backgroundColor:'#071222',
+  pixelArt:true,
+  scale:{mode:Phaser.Scale.RESIZE},
+  scene:[BattleScene],
+});

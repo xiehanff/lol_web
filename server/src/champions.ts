@@ -1,4 +1,4 @@
-export type ChampionId = 'vayne' | 'malphite' | 'vi';
+export type ChampionId = 'vayne' | 'malphite' | 'vi' | 'blitzcrank' | 'lux' | 'ashe' | 'annie' | 'xinzhao' | 'garen' | 'leesin' | 'swain' | 'ahri' | 'lucian' | 'missfortune' | 'jinx' | 'tryndamere' | 'pantheon' | 'syndra' | 'veigar' | 'akali' | 'masteryi' | 'maokai' | 'leona' | 'morgana';
 
 export interface ChampionStatsDef {
   id: ChampionId;
@@ -25,256 +25,151 @@ export interface ChampionStatsDef {
   mrPerLv: number;
 }
 
-export const CHAMPIONS: Record<ChampionId, ChampionStatsDef> = {
-  vayne: {
-    id: 'vayne',
-    name: '薇恩',
-    title: '暗夜猎手',
-    range: 550,
-    radius: 22,
-    ms: 330,
-    hp: 550,
-    hpPerLv: 103,
-    mp: 232,
-    mpPerLv: 35,
-    hpRegen: 3.5,
-    hpRegenPerLv: 0.55,
-    mpRegen: 7.0,
-    mpRegenPerLv: 0.4,
-    ad: 60,
-    adPerLv: 2.35,
-    as: 0.658,
-    asPerLvPct: 0.033,
-    armor: 23,
-    armorPerLv: 4.6,
-    mr: 30,
-    mrPerLv: 1.3,
-  },
-  malphite: {
-    id: 'malphite',
-    name: '石头人',
-    title: '熔岩巨兽',
-    range: 125,
-    radius: 28,
-    ms: 335,
-    hp: 644,
-    hpPerLv: 104,
-    mp: 280,
-    mpPerLv: 40,
-    hpRegen: 7.0,
-    hpRegenPerLv: 0.55,
-    mpRegen: 7.3,
-    mpRegenPerLv: 0.55,
-    ad: 62,
-    adPerLv: 4.0,
-    as: 0.736,
-    asPerLvPct: 0.034,
-    armor: 37,
-    armorPerLv: 4.95,
-    mr: 28,
-    mrPerLv: 2.05,
-  },
-  vi: {
-    id: 'vi',
-    name: '蔚',
-    title: '皮城执法官',
-    range: 125,
-    radius: 24,
-    ms: 340,
-    hp: 655,
-    hpPerLv: 99,
-    mp: 295,
-    mpPerLv: 65,
-    hpRegen: 10.0,
-    hpRegenPerLv: 1.0,
-    mpRegen: 8.0,
-    mpRegenPerLv: 0.65,
-    ad: 63,
-    adPerLv: 3.0,
-    as: 0.644,
-    asPerLvPct: 0.02,
-    armor: 30,
-    armorPerLv: 4.7,
-    mr: 32,
-    mrPerLv: 2.05,
-  },
-};
+// Sole source of hero balance. Mechanics live in combat.ts / skills.ts.
+import sharedBalance from './config/champions.json' with {type:'json'};
+import vayne from './config/vayne.json' with {type:'json'};
+import malphite from './config/malphite.json' with {type:'json'};
+import vi from './config/vi.json' with {type:'json'};
+import blitzcrank from './config/blitzcrank.json' with {type:'json'};
+import lux from './config/lux.json' with {type:'json'};
+import ashe from './config/ashe.json' with {type:'json'};
+import annie from './config/annie.json' with {type:'json'};
+import xinzhao from './config/xinzhao.json' with {type:'json'};
+import garen from './config/garen.json' with {type:'json'};
+import leesin from './config/leesin.json' with {type:'json'};
+import swain from './config/swain.json' with {type:'json'};
+import ahri from './config/ahri.json' with {type:'json'};
+import lucian from './config/lucian.json' with {type:'json'};
+import missfortune from './config/missfortune.json' with {type:'json'};
+import jinx from './config/jinx.json' with {type:'json'};
+import tryndamere from './config/tryndamere.json' with {type:'json'};
+import pantheon from './config/pantheon.json' with {type:'json'};
+import syndra from './config/syndra.json' with {type:'json'};
+import veigar from './config/veigar.json' with {type:'json'};
+import akali from './config/akali.json' with {type:'json'};
+import masteryi from './config/masteryi.json' with {type:'json'};
+import maokai from './config/maokai.json' with {type:'json'};
+import leona from './config/leona.json' with {type:'json'};
+import morgana from './config/morgana.json' with {type:'json'};
+const balance={...sharedBalance,champions:{vayne,malphite,vi,blitzcrank,lux,ashe,annie,xinzhao,garen,leesin,swain,ahri,lucian,missfortune,jinx,tryndamere,pantheon,syndra,veigar,akali,masteryi,maokai,leona,morgana}};
+export function isChampionId(id:unknown):id is ChampionId{
+  return typeof id==='string'&&Object.hasOwn(balance.champions,id);
+}
+type GenericSkill={geometryKind?:SkillGeometry['kind'];params:Record<string,number|number[]>};
+function genericSkill(id:ChampionId,key:'P'|'Q'|'W'|'E'|'R'):GenericSkill{
+  return balance.champions[id].skills[key] as GenericSkill;
+}
+export function skillNumber(id:ChampionId,key:'Q'|'W'|'E'|'R',param:string,rankIndex:number):number{
+  const v=genericSkill(id,key).params[param];return Array.isArray(v)?v[rankIndex]??0:v??0;
+}
 
-// XP required to advance FROM level (index) TO level+1. Start at Level 3.
-export const XP_TO_NEXT: Record<number, number> = {
-  3: 480,
-  4: 580,
-  5: 680,
-  6: 780,
-  7: 880,
-  8: 980,
-  9: 1080,
-  10: 1180,
-  11: 1280,
-  12: 1380,
-  13: 1480,
-  14: 1580,
-  15: 1680,
-  16: 1780,
-  17: 1880,
-  18: 0,
-};
+const v=balance.champions.vayne;
+const m=balance.champions.malphite;
+const i=balance.champions.vi;
+export const COMBAT_TUNING=balance.shared;
+export const MINION_BALANCE=balance.minions;
+export const MINION_WAVES=balance.minionWaves;
+export const CANNON_FARM_MULTIPLIER=balance.progression.cannonFarmMultiplier;
+export const FARM_GROWTH=balance.progression.perMinionKill;
+export const GROWTH_WEIGHTS=balance.progression.eventWeights;
+export const KILL_ASSIST_WINDOW=balance.progression.killAssistWindow;
+export const TAKEDOWN_MANA_RESTORE_PCT=balance.progression.takedownManaRestorePct;
+export const MULTIKILL_WINDOW_SECONDS=balance.progression.multiKillWindowSeconds;
+export const RECENT_ATTACK_WINDOW_SECONDS=balance.progression.recentAttackWindowSeconds;
+export const GROWTH_CAPS=balance.progression.combatCaps;
+export function growthOf(id:ChampionId){return balance.champions[id].growth;}
+export const XP_REWARDS=balance.progression.experience;
+export const XP_TO_NEXT:Record<number,number>=balance.progression.xpToNext;
 
-// League-inspired skill tables, tuned to this bridge scale.
-export const VAYNE_Q = {
-  mana: 30,
-  cd: [6, 5, 4, 3, 2],
-  bonusAdRatio: [0.75, 0.85, 0.95, 1.05, 1.15],
-  dashDist: 180, // Compact bridge: short tactical roll, not a long gap closer.
-  dashSpeed: 720,
-  empowerDuration: 3.0,
-  invisDuration: 1.0,
-};
+export const CHAMPIONS=Object.fromEntries(Object.entries(balance.champions).map(([id,c])=>[
+  id,{id,name:c.name,title:c.title,...c.baseStats,range:c.basicAttack.range,ad:c.basicAttack.ad,adPerLv:c.basicAttack.adPerLv,as:c.basicAttack.as,asPerLvPct:c.basicAttack.asPerLvPct},
+])) as Record<ChampionId,ChampionStatsDef>;
+export interface BasicAttackDef{range:number;ad:number;adPerLv:number;as:number;asPerLvPct:number;asGrowthExponent?:number;windupMax:number;windupFactor:number;animationSeconds:number;windupTolerance:number;projectile?:{speed:number;radius:number;empoweredRadius:number}|null;}
+export function basicAttackOf(id:ChampionId):BasicAttackDef{return balance.champions[id].basicAttack;}
+export type ResourceType='mana'|'energy'|'rage'|'none';
+export function resourceTypeOf(id:ChampionId):ResourceType{const hero=balance.champions[id];if(hero.baseStats.mp<=0)return 'none';if('resourceType' in hero&&(hero.resourceType==='rage'||hero.resourceType==='energy'))return hero.resourceType;return id==='leesin'?'energy':'mana';}
+export function levelAttackSpeedBonus(id:ChampionId,level:number):number{
+  const atk=basicAttackOf(id),exponent=atk.asGrowthExponent??1;
+  return atk.asPerLvPct*17*Math.pow(Math.max(0,Math.min(17,level-1))/17,exponent);
+}
 
-export const VAYNE_W = {
-  maxHpRatio: [0.06, 0.07, 0.08, 0.09, 0.10],
-  minDmg: [50, 65, 80, 95, 110],
-  minionCap: 200,
-};
+export const VAYNE_P=v.skills.P.params;
+export const VAYNE_Q=v.skills.Q.params;
+export const VAYNE_W=v.skills.W.params;
+export const VAYNE_E=v.skills.E.params;
+export const VAYNE_R=v.skills.R.params;
+const granite=m.skills.P.params;
+export const MALPHITE_P={...granite,getRechargeTime(level:number){
+  return level>=granite.levelHigh?granite.rechargeAtLevel13:level>=granite.levelMiddle?granite.rechargeAtLevel7:granite.rechargeAtLevel1;
+}};
+export const MALPHITE_Q=m.skills.Q.params;
+export const MALPHITE_W={...m.skills.W.params,coneHalfAngle:m.skills.W.params.coneHalfAngleDeg*Math.PI/180};
+export const MALPHITE_E=m.skills.E.params;
+export const MALPHITE_R=m.skills.R.params;
+const shield=i.skills.P.params;
+export const VI_P={...shield,getCd(level:number){
+  const ratio=Math.max(0,Math.min(1,(level-1)/(shield.maxLevel-1)));
+  return shield.cooldownAtLevel1+(shield.cooldownAtMaxLevel-shield.cooldownAtLevel1)*ratio;
+}};
+export const VI_Q=i.skills.Q.params;
+export const VI_W=i.skills.W.params;
+export const VI_E={...i.skills.E.params,coneHalfAngle:i.skills.E.params.coneHalfAngleDeg*Math.PI/180};
+export const VI_R=i.skills.R.params;
 
-export const VAYNE_E = {
-  mana: 90,
-  cd: [20, 18, 16, 14, 12],
-  range: 550,
-  baseDmg: [50, 85, 120, 155, 190],
-  bonusAdRatio: 0.5,
-  wallBonusMult: 1.5, // +150% bonus damage on wall slam
-  knockbackDist: 475,
-  stunDuration: 1.5,
-  missileSpeed: 2000,
-};
+// Fail at startup rather than silently generating NaN/undefined combat stats.
+function validateNumbers(value:unknown,path:string):void{
+  if(typeof value==='number'){
+    if(!Number.isFinite(value)||value<0)throw new Error(`Invalid balance number: ${path}`);
+    return;
+  }
+  if(value===null&&path.endsWith('.projectile'))return;
+  if(value&&typeof value==='object'){
+    for(const [key,item] of Object.entries(value))validateNumbers(item,`${path}.${key}`);
+    return;
+  }
+  throw new Error(`Expected numeric balance field: ${path}`);
+}
+validateNumbers(balance.shared,'shared');
+validateNumbers(balance.minions,'minions');
+validateNumbers(MINION_WAVES,'minionWaves');
+if(![MINION_WAVES.meleeCount,MINION_WAVES.casterCount,MINION_WAVES.cannonEvery].every(n=>Number.isInteger(n)&&n>0)||CANNON_FARM_MULTIPLIER<1)throw new Error('Invalid minion wave configuration');
+for(const [kind,m] of Object.entries(balance.minions)){
+  if(m.radius<=0||m.hp<=0||m.as<=0||m.animationSeconds<=0)throw new Error('Invalid minion stats: '+kind);
+}
+validateNumbers(balance.progression,'progression');
+if(!(GROWTH_WEIGHTS.kill>GROWTH_WEIGHTS.turretKill&&GROWTH_WEIGHTS.turretKill>GROWTH_WEIGHTS.assist&&GROWTH_WEIGHTS.assist>GROWTH_WEIGHTS.turretAssist&&GROWTH_WEIGHTS.turretAssist>0))throw new Error('Invalid growth reward order');
+for(const [id,hero] of Object.entries(balance.champions)){
+  validateNumbers(hero.baseStats,`${id}.baseStats`);validateNumbers(hero.basicAttack,`${id}.basicAttack`);validateNumbers(hero.growth,`${id}.growth`);
+  if(hero.baseStats.hp<=0||hero.basicAttack.as<=0||hero.baseStats.radius<=0||hero.basicAttack.animationSeconds<=0)throw new Error(`Invalid base stats: ${id}`);
+  for(const [key,skill] of Object.entries(hero.skills)){
+    validateNumbers(skill.params,`${id}.${key}.params`);
+    for(const [field,val] of Object.entries(skill.params)){
+      if(Array.isArray(val)&&val.length!==(key==='R'?3:5))throw new Error(`Invalid rank table: ${id}.${key}.${field}`);
+    }
+  }
+}
+if(VI_Q.minDist>VI_Q.maxDist||VI_Q.maxPowerTime<=0||VI_Q.maxPowerTime>VI_Q.maxChargeTime||VI_Q.dashSpeed<=0||VAYNE_Q.dashSpeed<=0||MALPHITE_R.dashSpeed<=0||VI_R.chaseSpeed<=0||VI_P.maxLevel<=1||VI_E.maxCharges<1)throw new Error('Invalid skill geometry/timing');
 
-export const VAYNE_R = {
-  mana: 80,
-  cd: [100, 85, 70],
-  duration: [8, 10, 12],
-  bonusAd: [25, 40, 55],
-  qCdReduction: [0.3, 0.4, 0.5],
-  takedownExtend: 4.0,
-  takedownWindow: 3.0,
-};
+// UI labels are generated from the same parameters, not duplicated constants.
+export function formatBalanceText(template:string,params:Record<string,unknown>):string{
+  return template.replace(/\{(pct:)?([A-Za-z0-9_]+)\}/g,(_match,pct:string|undefined,key:string)=>{
+    const value=params[key];if(value===undefined)throw new Error(`Missing balance display field: ${key}`);
+    const render=(n:unknown)=>typeof n==='number'?String(Number((pct?n*100:n).toFixed(2)))+(pct?'%':''):String(n);
+    return Array.isArray(value)?value.map(render).join('/'):render(value);
+  });
+}
+export function getChampionCatalog(){
+  return Object.fromEntries(Object.entries(balance.champions).map(([id,hero])=>[id,{
+    id,name:hero.name,title:hero.title,role:hero.role,range:hero.basicAttack.range,
+    skills:Object.fromEntries(Object.entries(hero.skills).map(([key,s])=>[key,{
+      key,name:s.display.name,shortDesc:formatBalanceText(s.display.shortDesc,s.params),
+      details:formatBalanceText(s.display.details,s.params),stats:formatBalanceText(s.display.stats,s.params),castType:s.display.castType,
+    }])),
+  }]));
+}
 
-export const MALPHITE_P = {
-  shieldMaxHpRatio: 0.10,
-  getRechargeTime(level: number): number {
-    if (level >= 13) return 6;
-    if (level >= 7) return 7;
-    return 8;
-  },
-};
-
-export const MALPHITE_Q = {
-  mana: [70, 75, 80, 85, 90],
-  cd: 8,
-  range: 625,
-  dmg: [70, 120, 170, 220, 270],
-  slowPct: [0.15, 0.20, 0.25, 0.30, 0.35],
-  duration: 3.0,
-  missileSpeed: 1150,
-};
-
-export const MALPHITE_W = {
-  passiveArmorPct: [0.10, 0.15, 0.20, 0.25, 0.30],
-  mana: [30, 35, 40, 45, 50],
-  cd: [10, 9.5, 9, 8.5, 8],
-  duration: 5.0,
-  bonusRange: 50,
-  firstHitBase: [30, 45, 60, 75, 90],
-  firstHitArmorRatio: 0.15,
-  coneBase: [15, 25, 35, 45, 55],
-  coneArmorRatio: 0.15,
-  coneLength: 270,
-  coneHalfAngle: Math.PI / 3.5, // ~51 deg half angle
-};
-
-export const MALPHITE_E = {
-  mana: [50, 55, 60, 65, 70],
-  cd: 7,
-  radius: 400,
-  dmg: [70, 110, 150, 190, 230],
-  armorRatio: 0.40,
-  asSlowPct: [0.30, 0.35, 0.40, 0.45, 0.50],
-  duration: 3.0,
-};
-
-export const MALPHITE_R = {
-  mana: 100,
-  cd: [130, 105, 80],
-  range: 1000,
-  radius: 325,
-  dmg: [200, 300, 400],
-  knockupDuration: 1.5,
-  dashSpeed: 1650,
-};
-
-export const VI_P = {
-  shieldMaxHpRatio: 0.12,
-  duration: 3.0,
-  getCd(level: number): number {
-    // Scales linearly from 14s at Lv1 to 8s at Lv18
-    const t = Math.max(0, Math.min(1, (level - 1) / 17));
-    return 14 - 6 * t;
-  },
-};
-
-export const VI_Q = {
-  mana: [50, 60, 70, 80, 90],
-  cd: [12, 10.5, 9, 7.5, 6],
-  maxChargeTime: 4.0,
-  maxPowerTime: 1.25,
-  minDist: 250,
-  maxDist: 725,
-  selfSlowPct: 0.15,
-  minBaseDmg: [45, 70, 95, 120, 145],
-  maxBaseDmg: [90, 140, 190, 240, 290],
-  minBonusAdRatio: 0.80,
-  maxBonusAdRatio: 1.60,
-  dashSpeed: 1400,
-  stunDuration: 0.75,
-  knockbackDist: 90,
-};
-
-export const VI_W = {
-  maxHpRatio: [0.04, 0.055, 0.07, 0.085, 0.10],
-  bonusAdPer1Pct: 35, // +1% per 35 bonus AD
-  armorShredPct: 0.20,
-  shredDuration: 4.0,
-  asBonusPct: [0.30, 0.375, 0.45, 0.525, 0.60],
-  asDuration: 4.0,
-  passiveCdRefund: 4.0,
-  stackDuration: 4.0,
-};
-
-export const VI_E = {
-  mana: [26, 32, 38, 44, 50],
-  rechargeCd: [12, 10.5, 9, 7.5, 6],
-  maxCharges: 2,
-  castDelay: 1.0,
-  empowerDuration: 6.0,
-  bonusRange: 50,
-  bonusDmg: [0, 15, 30, 45, 60],
-  totalAdRatio: 0.20,
-  coneLength: 600,
-  coneHalfAngle: (45 * Math.PI) / 180 / 2, // 45° total cone
-};
-
-export const VI_R = {
-  mana: [100, 125, 150],
-  cd: [140, 115, 90],
-  range: 800,
-  dmg: [150, 275, 400],
-  bonusAdRatio: 0.90,
-  knockupDuration: 1.3,
-  chaseSpeed: 1100,
-  pathKnockAsideDmgRatio: 0.75,
-  pathKnockAsideDuration: 0.5,
-  pathHitRadius: 115,
-};
+// Check that each UI template points at a valid config field during startup.
+getChampionCatalog();
 
 export function canLevelUpSkill(
   level: number,
@@ -295,27 +190,42 @@ export function canLevelUpSkill(
 }
 
 export interface SkillGeometry {
-  kind: 'target' | 'dash' | 'ground' | 'area' | 'empower';
+  kind: 'target' | 'dash' | 'ground' | 'area' | 'empower' | 'line' | 'cone';
   range: number;
   radius?: number;
   minRange?: number;
   halfAngle?: number;
   bonusRange?: number;
   corridorRadius?: number;
+  closeRadius?:number;
+  secondaryRange?:number;
+  knockbackDistance?:number;
+  trapCount?:number;
+  trapSpacing?:number;
+  innerRadius?:number;
+  laneSnapAngleDeg?:number;
+  branchRadius?:number;
+  branchCount?:number;
 }
 
 export function getSkillGeometry(champion: ChampionId, skill: 'Q' | 'W' | 'E' | 'R'): SkillGeometry | undefined {
   if (champion === 'vayne') {
     if (skill === 'Q') return { kind: 'dash', range: VAYNE_Q.dashDist };
-    if (skill === 'E') return { kind: 'target', range: VAYNE_E.range };
+    if (skill === 'E') return { kind: 'target', range: VAYNE_E.range,knockbackDistance:VAYNE_E.knockbackDist };
   } else if (champion === 'malphite') {
     if (skill === 'Q') return { kind: 'target', range: MALPHITE_Q.range };
     if (skill === 'W') return { kind: 'empower', range: MALPHITE_W.coneLength, halfAngle: MALPHITE_W.coneHalfAngle, bonusRange: MALPHITE_W.bonusRange };
     if (skill === 'E') return { kind: 'area', range: MALPHITE_E.radius };
     if (skill === 'R') return { kind: 'ground', range: MALPHITE_R.range, radius: MALPHITE_R.radius };
-  } else {
-    if (skill === 'Q') return { kind: 'dash', range: VI_Q.maxDist, minRange: VI_Q.minDist, corridorRadius: 14 };
+  } else if(champion==='vi') {
+    if (skill === 'Q') return { kind: 'dash', range: VI_Q.maxDist, minRange: VI_Q.minDist, corridorRadius: VI_Q.corridorRadius };
     if (skill === 'E') return { kind: 'empower', range: VI_E.coneLength, halfAngle: VI_E.coneHalfAngle, bonusRange: VI_E.bonusRange };
     if (skill === 'R') return { kind: 'target', range: VI_R.range, corridorRadius: VI_R.pathHitRadius };
+  }else{
+    const s=genericSkill(champion,skill),kind=s.geometryKind;
+    if(!kind)return undefined;
+    const n=(key:string)=>typeof s.params[key]==='number'?s.params[key] as number:undefined;
+    return {kind,range:n('range')??n('radius')??basicAttackOf(champion).range,radius:n('radius'),
+      corridorRadius:n('corridorRadius'),closeRadius:n('closeRadius'),secondaryRange:n('slashRange')??n('lineRange'),knockbackDistance:n('knockbackDistance'),halfAngle:n('coneHalfAngleDeg')===undefined?undefined:n('coneHalfAngleDeg')!*Math.PI/180,bonusRange:n('bonusRange'),trapCount:n('trapCount'),trapSpacing:n('spacing'),innerRadius:n('innerRadius'),laneSnapAngleDeg:n('laneSnapAngleDeg'),branchRadius:n('branchRadius'),branchCount:n('branchCount')};
   }
 }

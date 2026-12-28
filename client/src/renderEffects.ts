@@ -1,0 +1,163 @@
+import {drawSkillBurst} from './skillBurstArt';
+import type {
+  VfxEvent
+} from './protocol';
+
+import type { GameRenderer } from './renderer';
+
+export function handleVfxEvent(owner: GameRenderer, eff: VfxEvent): void {
+    if (eff.kind === 'dmg' || eff.kind === 'heal' || eff.kind === 'text') {
+      let color = eff.color ?? '#f8fafc';
+      let size = 14;
+      let maxLife = 0.72;
+      if (eff.kind === 'dmg') {
+        if(eff.critical){color='#ffe06b';size=23;maxLife=.95;}
+        else if (eff.dmgType === 'true') {
+          color = '#ffffff';
+          size = 17;
+        } else if (eff.dmgType === 'magic') {
+          color = '#60a5fa';
+          size = 15;
+        } else {
+          color = '#fb923c';
+          size = 14;
+        }
+      } else if (eff.kind === 'heal') {
+        color = '#4ade80';
+        size = 15;
+      } else {
+        size = 16;
+        maxLife = 1.05;
+      }
+      owner.floatingTexts.push({
+        x: eff.x,
+        y: eff.y,
+        text: (eff.text??'')+(eff.critical?'!':''),
+        color,
+        life: maxLife,
+        maxLife,
+        vy: eff.kind === 'text' ? -38 : -46,
+        size,
+      });
+      return;
+    }
+
+    const durMap: Partial<Record<VfxEvent['kind'], number>> = {
+      vayne_tumble: 0.25,
+      vayne_w_proc: 0.45,
+      vayne_wall_slam: 0.55,
+      vayne_r: 0.65,
+      malphite_w_cone: 0.28,
+      malphite_e: 0.42,
+      malphite_r_impact: 0.65,
+      malphite_shield_break: 0.35,
+      vi_q_hit: 0.36,
+      vi_q_blocked: 0.40,
+      vi_w_proc: 0.48,
+      vi_e_cone: 0.34,
+      vi_r_slam: 0.62,
+      vi_shield: 0.4,
+      hit: 0.16,
+      death: 0.7,
+      turret_destroy: 0.9,
+      level_up: 0.85,
+    };
+    const maxLife = eff.duration??durMap[eff.kind]??0.35;
+    owner.activeVfx.push({
+      kind: eff.kind,
+      visual:eff.visual,
+      x: eff.x,
+      y: eff.y,
+      x2: eff.x2,
+      y2: eff.y2,
+      angle: eff.angle,
+      halfAngle:eff.halfAngle,
+      radius: eff.radius ?? 32,
+      color: eff.color ?? '#ffffff',
+      life: maxLife,
+      maxLife,
+      telegraph:eff.telegraph,
+    });
+
+    // Audio & micro camera shake
+    const me = owner.getLocalPlayer();
+    const nearMe = !me || Math.hypot(eff.x - me.x, eff.y - me.y) < 1100;
+    if (nearMe) {
+      if (eff.kind === 'hit') owner.audio.playHit();
+      else if (eff.kind === 'vayne_tumble') owner.audio.playTumble();
+      else if (eff.kind === 'vayne_w_proc') owner.audio.playVayneW();
+      else if (eff.kind === 'vayne_wall_slam') {
+        owner.audio.playWallSlam();
+        owner.shake(0.22, 6);
+      } else if (eff.kind === 'malphite_r_impact') {
+        owner.audio.playRockSlam();
+        owner.shake(0.35, 11);
+      } else if (eff.kind === 'malphite_e') {
+        owner.audio.playRockSlam();
+        owner.shake(0.18, 5);
+      } else if (eff.kind === 'vi_q_hit') owner.audio.playViPunch();
+      else if (eff.kind === 'vi_w_proc') owner.audio.playViW();
+      else if (eff.kind === 'vi_r_slam') {
+        owner.audio.playRockSlam();
+        owner.shake(0.32, 10);
+      } else if (eff.kind === 'vi_shield') owner.audio.playShield();
+      else if (eff.kind === 'death') owner.audio.playKill();
+      else if (eff.kind === 'level_up') owner.audio.playLevelUp();
+    }
+  }
+
+export function drawVfx(owner: GameRenderer, ctx: CanvasRenderingContext2D, dt: number): void {
+    for (let i = owner.activeVfx.length - 1; i >= 0; i--) {
+      const v = owner.activeVfx[i];
+      v.life -= dt;
+      if (v.life <= 0) {
+        owner.activeVfx.splice(i, 1);
+        continue;
+      }
+      // Keep lifetime accurate offscreen; skip expensive themed rendering outside the viewport.
+      if(owner.viewW>0&&owner.viewH>0&&owner.zoom>0){
+        const left=-owner.renderOriginX,right=left+owner.viewW/owner.zoom,top=-owner.renderOriginY,bottom=top+owner.viewH/owner.zoom;
+        const margin=v.radius+12;
+        if(Math.max(v.x,v.x2??v.x)+margin<left||Math.min(v.x,v.x2??v.x)-margin>right||
+           Math.max(v.y,v.y2??v.y)+margin<top||Math.min(v.y,v.y2??v.y)-margin>bottom)continue;
+      }
+      const p = 1 - v.life / v.maxLife;
+      const alpha = 1 - p;
+
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      if (v.kind === 'vayne_tumble') {
+        ctx.strokeStyle = v.color;
+        ctx.lineWidth=3;ctx.setLineDash([10,16]);ctx.beginPath();ctx.moveTo(v.x,v.y);ctx.lineTo(v.x2??v.x,v.y2??v.y);ctx.stroke();
+        ctx.setLineDash([]);
+      } else if(!drawSkillBurst(ctx,v,p)){
+        // Non-skill utility events retain their simple, low-cost ring.
+        ctx.strokeStyle=v.color;ctx.lineWidth=3;
+        ctx.beginPath();ctx.arc(v.x,v.y,v.radius*(.25+p*.75),0,Math.PI*2);ctx.stroke();
+      }
+      ctx.restore();
+    }
+  }
+
+export function drawFloatingTexts(owner: GameRenderer, ctx: CanvasRenderingContext2D, dt: number): void {
+    ctx.save();
+    ctx.textAlign = 'center';
+    for (let i = owner.floatingTexts.length - 1; i >= 0; i--) {
+      const f = owner.floatingTexts[i];
+      f.life -= dt;
+      f.y += f.vy * dt;
+      f.vy *= 0.94;
+      if (f.life <= 0) {
+        owner.floatingTexts.splice(i, 1);
+        continue;
+      }
+      ctx.globalAlpha = Math.min(1, (f.life / f.maxLife) * 1.4);
+      ctx.font = `bold ${f.size}px "PingFang SC", monospace`;
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = '#090d18';
+      ctx.strokeText(f.text, Math.round(f.x), Math.round(f.y));
+      ctx.fillStyle = f.color;
+      ctx.fillText(f.text, Math.round(f.x), Math.round(f.y));
+    }
+    ctx.restore();
+  }

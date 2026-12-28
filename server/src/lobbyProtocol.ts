@@ -1,0 +1,34 @@
+import type {ChampionId,getChampionCatalog} from './champions.js';
+import type {getMapConfig,ThemeColorDef} from './constants.js';
+import type {Team} from './protocol.js';
+import type {SummonerId} from './summonerSpells.js';
+
+export type RoomStatus='waiting'|'playing'|'ended';
+export interface RoomMember {
+  guestId:string;username:string;team:Team;championId:ChampionId;
+  summoners:[SummonerId,SummonerId];preferredColorId?:string;
+  ready:boolean;connected:boolean;playerId?:string;
+}
+export interface RoomSummary {
+  id:string;name:string;status:RoomStatus;hostId:string;
+  memberCount:number;connectedCount:number;playingCount:number;maxMembers:number;
+}
+export interface RoomState {
+  id:string;name:string;status:RoomStatus;hostId:string;members:RoomMember[];
+  revision:number;maxMembers:number;
+}
+export type LobbyClientMessage=
+  |{type:'hello';resumeToken?:string}
+  |{type:'guest_name';username:string}
+  |{type:'room_create';name?:string}
+  |{type:'room_join';roomId:string}
+  |{type:'room_leave'}
+  |{type:'room_config';team?:Team|'auto';championId?:ChampionId;summoners?:[SummonerId,SummonerId];preferredColorId?:string}
+  |{type:'room_ready';ready:boolean}
+  |{type:'room_start'}|{type:'room_enter'}|{type:'room_list_request'};
+export type LobbyServerMessage=
+  |{type:'lobby_welcome';guestId:string;resumeToken:string;resumed:boolean;username:string;rooms:RoomSummary[];room:RoomState|null;champions:ReturnType<typeof getChampionCatalog>;mapConfig:ReturnType<typeof getMapConfig>;availableColors:ThemeColorDef[];devToolsEnabled:boolean}
+  |{type:'room_list';rooms:RoomSummary[]}
+  |{type:'room_state';room:RoomState|null}
+  |{type:'guest_updated';username:string}
+  |{type:'lobby_error';code:string;message:string;action?:string};

@@ -1,91 +1,55 @@
 export const TICK_RATE = 30;
 export const DT = 1 / TICK_RATE;
 
-export const WORLD_W = 3400;
-export const WORLD_H = 1120;
-
-// Solid icy parapet walls at top and bottom (used for movement clamping & Vayne E wall-slam)
+export const WORLD_W = 6000;
+export const WORLD_H = 1160;
 export const BRIDGE_TOP = 180;
-export const BRIDGE_BOTTOM = 940;
+export const BRIDGE_BOTTOM = WORLD_H - 180;
 export const BRIDGE_LEFT = 50;
-export const BRIDGE_RIGHT = 3350;
+export const BRIDGE_RIGHT = WORLD_W - 50;
+export const LANE_Y = WORLD_H / 2;
 
-export const BLUE_FOUNTAIN = { x1: 60, y1: 420, x2: 280, y2: 700, spawnX: 170, spawnY: 560 };
-export const RED_FOUNTAIN = { x1: 3120, y1: 420, x2: 3340, y2: 700, spawnX: 3230, spawnY: 560 };
+export const BLUE_FOUNTAIN = { x1: 60, y1: LANE_Y-140, x2: 280, y2: LANE_Y+140, spawnX: 170, spawnY: LANE_Y };
+export const RED_FOUNTAIN = { x1: WORLD_W-280, y1: LANE_Y-140, x2: WORLD_W-60, y2: LANE_Y+140, spawnX: WORLD_W-170, spawnY: LANE_Y };
+export const MINION_SPAWN_X = 600;
 
-export const STRUCTURE_CONFIGS = [
-  {
-    id: 'blue_nexus',
-    team: 'blue' as const,
-    kind: 'nexus' as const,
-    x: 460,
-    y: 560,
-    radius: 52,
-    hp: 3200,
-    armor: 20,
-    mr: 20,
-    range: 0,
-    ad: 0,
-    as: 0,
-  },
-  {
-    id: 'blue_turret',
-    team: 'blue' as const,
-    kind: 'turret' as const,
-    x: 1040,
-    y: 560,
-    radius: 38,
-    hp: 2400,
-    armor: 40,
-    mr: 40,
-    range: 650,
-    ad: 165,
-    as: 0.83,
-  },
-  {
-    id: 'red_turret',
-    team: 'red' as const,
-    kind: 'turret' as const,
-    x: 2360,
-    y: 560,
-    radius: 38,
-    hp: 2400,
-    armor: 40,
-    mr: 40,
-    range: 650,
-    ad: 165,
-    as: 0.83,
-  },
-  {
-    id: 'red_nexus',
-    team: 'red' as const,
-    kind: 'nexus' as const,
-    x: 2940,
-    y: 560,
-    radius: 52,
-    hp: 3200,
-    armor: 20,
-    mr: 20,
-    range: 0,
-    ad: 0,
-    as: 0,
-  },
-];
+// Classic ARAM: two lane towers and two nexus towers for each team.
+const TURRET={kind:'turret' as const,radius:38,hp:2400,armor:40,mr:40,range:600,ad:165,as:.83};
+export const STRUCTURE_CONFIGS = (['blue','red'] as const).flatMap(team=>{
+  const x=(blueX:number)=>team==='blue'?blueX:WORLD_W-blueX;
+  const outer=team+'_turret',inner=team+'_inner_turret',upper=team+'_nexus_turret_top',lower=team+'_nexus_turret_bottom';
+  return [
+    {...TURRET,id:outer,team,x:x(1700),y:LANE_Y,protectedBy:[] as string[]},
+    {...TURRET,id:inner,team,x:x(1190),y:LANE_Y,protectedBy:[outer]},
+    {...TURRET,id:upper,team,x:x(730),y:LANE_Y-142,protectedBy:[inner]},
+    {...TURRET,id:lower,team,x:x(730),y:LANE_Y+142,protectedBy:[inner]},
+    {id:team+'_nexus',team,kind:'nexus' as const,x:x(460),y:LANE_Y,radius:52,hp:3200,armor:20,mr:20,range:0,ad:0,as:0,protectedBy:[upper,lower]},
+  ];
+});
 
 export const BUSHES = [
-  { id: 'bush_blue', x: 1320, y: 184, w: 290, h: 116 },
-  { id: 'bush_red', x: 1820, y: 184, w: 290, h: 116 },
+  {id:'bush_blue_top',x:2210,y:BRIDGE_TOP+4,w:340,h:140},
+  {id:'bush_red_top',x:WORLD_W-2550,y:BRIDGE_TOP+4,w:340,h:140},
+  {id:'bush_blue_bottom',x:1920,y:BRIDGE_BOTTOM-144,w:280,h:140},
+  {id:'bush_red_bottom',x:WORLD_W-2200,y:BRIDGE_BOTTOM-144,w:280,h:140},
+  {id:'bush_blue_mid_top',x:2700,y:BRIDGE_TOP+4,w:220,h:140},
+  {id:'bush_red_mid_top',x:WORLD_W-2920,y:BRIDGE_TOP+4,w:220,h:140},
+  {id:'bush_blue_mid_bottom',x:2500,y:BRIDGE_BOTTOM-144,w:280,h:140},
+  {id:'bush_red_mid_bottom',x:WORLD_W-2780,y:BRIDGE_BOTTOM-144,w:280,h:140},
 ];
 
 export const RELIC_CONFIGS = [
-  { id: 'relic_blue', x: 1220, y: 805 },
-  { id: 'relic_red', x: 2180, y: 805 },
+  {id:'relic_blue_home',x:1420,y:LANE_Y+245},
+  {id:'relic_blue',x:2380,y:LANE_Y+245},
+  {id:'relic_red',x:WORLD_W-2380,y:LANE_Y+245},
+  {id:'relic_red_home',x:WORLD_W-1420,y:LANE_Y+245},
 ];
 
 export const RELIC_INITIAL_SPAWN = 20;
 export const RELIC_RESPAWN = 45;
 export const RELIC_HEAL_DELAY = 2.5;
 export const RELIC_HEAL_RADIUS = 220;
+export const RELIC_PICKUP_RADIUS = 52;
 
 export const MINION_WAVE_INTERVAL = 26;
 export const MINION_FIRST_WAVE = 4;

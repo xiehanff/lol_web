@@ -1,0 +1,55 @@
+.summoner-selection {
+  border: 1px solid #405675;
+  padding: 7px 10px;
+  background: #101d2f;
+}
+.summoner-selection-heading { color:#f3dca4;font-size:12px;font-weight:700;margin-bottom:4px; }
+.summoner-selection-heading span { color:#8a9db5;font-weight:400;margin-left:6px; }
+.summoner-choice-grid { display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px; }
+.summoner-choices { display:flex;gap:5px;align-items:center;min-width:0; }
+.summoner-slot-label {
+  color:#fbe6b5;font-size:14px;border:1px solid #9a7950;background:#263142;
+  align-self:stretch;display:flex;align-items:center;justify-content:center;min-width:23px;
+}
+.summoner-choice {
+  flex:1;min-width:0;display:flex;align-items:center;justify-content:center;gap:3px;padding:3px 4px;
+  color:#cfdfef;font:inherit;font-size:11px;border:1px solid #3f526b;background:#091527;cursor:pointer;
+}
+.summoner-choice .summoner-icon {width:21px;height:21px;flex-shrink:0;}
+.summoner-choice.selected {border-color:#f5d48b;background:#352f24;box-shadow:inset 0 0 0 1px #8d7346;color:#fff3d5;}
+.summoner-choice:disabled {opacity:.35;cursor:not-allowed;}
+.summoner-choice:not(:disabled):hover {border-color:var(--spell-tint);background:#243248;}
+.summoner-choice:focus-visible,.summoner-spell:focus-visible {outline:2px solid #f5d48b;outline-offset:2px;}
+.summoner-hud-group {display:flex;gap:5px;align-items:center;border-left:1px solid #546178;padding-left:6px;margin-left:1px;}
+.summoner-spell.skill-slot {
+  width:46px;height:48px;flex-shrink:0;padding:0;font-family:inherit;background:#142136;
+  border-color:#52617b;overflow:visible;
+}
+.summoner-spell.ready {border-color:var(--spell-tint);}
+.summoner-spell[aria-disabled="true"] {cursor:default;}
+.summoner-spell .skill-key {z-index:2;font-size:10px;color:#fff0bd;text-shadow:1px 1px #0a1320;}
+.summoner-spell .summoner-icon {width:28px;height:28px;filter:drop-shadow(0 0 3px var(--spell-tint));}
+.summoner-spell .skill-name-mini {font-size:10px;}
+.summoner-spell .skill-cd-overlay {font-size:15px;pointer-events:none;}
+.summoner-recast,.summoner-buff-time {
+  position:absolute;bottom:-5px;left:50%;transform:translateX(-50%);
+  border:1px solid #b9e7eb;white-space:nowrap;font-size:9px;font-weight:800;
+  padding:1px 3px;background:#11283b;color:#d7f8ff;z-index:3;
+}
+.summoner-buff-time {border-color:#e3c179;background:#3a2e25;color:#ffe6a8;bottom:0;}
+@media(max-width:800px){
+  .summoner-choice-grid{grid-template-columns:1fr;gap:5px;}
+  .summoner-choice{padding:2px;}
+}
+@media(max-width:680px){
+  .bottom-hud{gap:4px;width:max-content;max-width:98vw;}
+  .bottom-hud .stats-mini{display:none;}
+  .bottom-hud .skill-row{gap:3px;}
+  .summoner-spell.skill-slot{width:35px;height:44px;}
+  .bottom-hud .skill-slot:not(.summoner-spell){width:43px;height:44px;}
+  .summoner-hud-group{gap:3px;padding-left:3px;}
+  .bottom-hud .portrait-box{display:none;}
+}
+@media(min-width:1001px) and (max-height:820px){
+  .champ-grid{max-height:24vh}
+}

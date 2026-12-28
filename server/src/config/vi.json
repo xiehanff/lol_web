@@ -1,0 +1,233 @@
+{
+  "name": "蔚",
+  "title": "皮城执法官",
+  "role": "战士 / 突进控制",
+  "baseStats": {
+    "radius": 24,
+    "ms": 340,
+    "hp": 655,
+    "hpPerLv": 105,
+    "mp": 295,
+    "mpPerLv": 65,
+    "hpRegen": 10,
+    "hpRegenPerLv": 1,
+    "mpRegen": 8,
+    "mpRegenPerLv": 0.65,
+    "armor": 30,
+    "armorPerLv": 4.6,
+    "mr": 32,
+    "mrPerLv": 1.9
+  },
+  "basicAttack": {
+    "range": 60,
+    "ad": 63,
+    "adPerLv": 4.25,
+    "as": 0.7728,
+    "asPerLvPct": 0.022,
+    "windupMax": 0.18,
+    "windupFactor": 0.22,
+    "animationSeconds": 0.43,
+    "projectile": null,
+    "windupTolerance": 8
+  },
+  "skills": {
+    "P": {
+      "params": {
+        "shieldMaxHpRatio": 0.12,
+        "duration": 3,
+        "cooldownAtLevel1": 14,
+        "cooldownAtMaxLevel": 8,
+        "maxLevel": 18
+      },
+      "display": {
+        "name": "爆裂护盾",
+        "shortDesc": "技能命中产生护盾",
+        "details": "Q、E、R命中且被动冷却就绪时获得{pct:shieldMaxHpRatio}最大生命护盾，持续{duration}s。",
+        "stats": "冷却 {cooldownAtLevel1}→{cooldownAtMaxLevel}s",
+        "castType": "passive"
+      }
+    },
+    "Q": {
+      "params": {
+        "mana": [
+          50,
+          60,
+          70,
+          80,
+          90
+        ],
+        "cd": [
+          12,
+          10.5,
+          9,
+          7.5,
+          6
+        ],
+        "maxChargeTime": 4,
+        "maxPowerTime": 1.25,
+        "minDist": 130,
+        "maxDist": 377,
+        "selfSlowPct": 0.15,
+        "minBaseDmg": [
+          45,
+          70,
+          95,
+          120,
+          145
+        ],
+        "maxBaseDmg": [
+          90,
+          140,
+          190,
+          240,
+          290
+        ],
+        "minBonusAdRatio": 0.8,
+        "maxBonusAdRatio": 1.6,
+        "dashSpeed": 850,
+        "stunDuration": 0.75,
+        "knockbackDist": 36,
+        "corridorRadius": 11.52,
+        "dashTimeGrace": 0.08,
+        "interruptedManaRefund": 0.5,
+        "interruptedCooldown": 3,
+        "impactCastSeconds": 0.2,
+        "knockbackSpeed": 650
+      },
+      "display": {
+        "name": "强能冲拳",
+        "shortDesc": "蓄力冲刺并击退首个敌方英雄",
+        "details": "蓄力{maxPowerTime}s威力最大，可持续{maxChargeTime}s；自身减速{pct:selfSlowPct}。穿过小兵、触碰敌方英雄中止，碰撞墙体也会停止。",
+        "stats": "距离 {minDist}～{maxDist} | 耗蓝 {mana} | CD {cd}s | 眩晕 {stunDuration}s",
+        "castType": "charge"
+      }
+    },
+    "W": {
+      "params": {
+        "maxHpRatio": [
+          0.04,
+          0.055,
+          0.07,
+          0.085,
+          0.1
+        ],
+        "bonusAdPer1Pct": 35,
+        "armorShredPct": 0.2,
+        "shredDuration": 4,
+        "asBonusPct": [
+          0.3,
+          0.375,
+          0.45,
+          0.525,
+          0.6
+        ],
+        "asDuration": 4,
+        "passiveCdRefund": 3,
+        "stackDuration": 4,
+        "stackCount": 3
+      },
+      "display": {
+        "name": "爆弹重拳",
+        "shortDesc": "叠层破甲、加攻速、减被动CD",
+        "details": "第{stackCount}次命中触发物理伤害，降低护甲{pct:armorShredPct}持续{shredDuration}s，并减少护盾冷却{passiveCdRefund}s。",
+        "stats": "伤害 {pct:maxHpRatio} | 攻速 {pct:asBonusPct} | 叠层 {stackDuration}s",
+        "castType": "passive"
+      }
+    },
+    "E": {
+      "params": {
+        "mana": [
+          26,
+          32,
+          38,
+          44,
+          50
+        ],
+        "rechargeCd": [
+          12,
+          10.5,
+          9,
+          7.5,
+          6
+        ],
+        "maxCharges": 2,
+        "castDelay": 1,
+        "empowerDuration": 6,
+        "bonusRange": 20,
+        "bonusDmg": [
+          0,
+          15,
+          30,
+          45,
+          60
+        ],
+        "totalAdRatio": 0.2,
+        "coneLength": 240,
+        "coneHalfAngleDeg": 22.5,
+        "castSeconds": 0.2
+      },
+      "display": {
+        "name": "透体之劲",
+        "shortDesc": "充能强化普攻和穿透冲击波",
+        "details": "储存{maxCharges}层充能，激活时重置普攻，强化持续{empowerDuration}s，额外射程{bonusRange}；对主目标背后{coneLength}范围造成冲击。",
+        "stats": "耗蓝 {mana} | 充能恢复 {rechargeCd}s | 间隔 {castDelay}s | 额外伤害 {bonusDmg}",
+        "castType": "self"
+      }
+    },
+    "R": {
+      "params": {
+        "mana": [
+          100,
+          125,
+          150
+        ],
+        "cd": [
+          140,
+          115,
+          90
+        ],
+        "range": 320,
+        "dmg": [
+          150,
+          275,
+          400
+        ],
+        "bonusAdRatio": 0.9,
+        "knockupDuration": 1.3,
+        "chaseSpeed": 750,
+        "pathKnockAsideDmgRatio": 0.75,
+        "pathKnockAsideDuration": 0.5,
+        "pathHitRadius": 46,
+        "maxChaseDistance": 800,
+        "pathKnockAsideDistance": 48,
+        "chaseTimeout": 2.2,
+        "impactCastSeconds": 0.32,
+        "pathKnockbackSpeed": 650
+      },
+      "display": {
+        "name": "天霸横空烈轰",
+        "shortDesc": "锁定追击及击飞",
+        "details": "锁定敌方英雄，沿途撞开敌人，到达后重击并击飞{knockupDuration}s；最大追击距离{maxChaseDistance}。",
+        "stats": "锁定距离 {range} | 耗蓝 {mana} | CD {cd}s | 伤害 {dmg}",
+        "castType": "target"
+      }
+    }
+  },
+  "growth": {
+    "perLevel": {
+      "critChancePct": 0.0025,
+      "abilityHaste": 1.4,
+      "skillAmpPct": 0.006
+    },
+    "perKill": {
+      "maxHp": 25,
+      "bonusAd": 3.6,
+      "armor": 1.05,
+      "mr": 0.9,
+      "attackSpeedPct": 0.009,
+      "critChancePct": 0.004,
+      "abilityHaste": 2.0,
+      "skillAmpPct": 0.009
+    }
+  }
+}

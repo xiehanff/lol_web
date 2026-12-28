@@ -1,0 +1,234 @@
+{
+  "name": "阿卡丽",
+  "resourceType": "energy",
+  "title": "离群之刺",
+  "role": "刺客 / 能量与潜行",
+  "baseStats": {
+    "radius": 22,
+    "ms": 345,
+    "hp": 585,
+    "hpPerLv": 94,
+    "mp": 200,
+    "mpPerLv": 0,
+    "hpRegen": 6,
+    "hpRegenPerLv": 0.55,
+    "mpRegen": 42,
+    "mpRegenPerLv": 0,
+    "armor": 24,
+    "armorPerLv": 4,
+    "mr": 32,
+    "mrPerLv": 1.5
+  },
+  "basicAttack": {
+    "range": 65,
+    "ad": 61,
+    "adPerLv": 3.1,
+    "as": 0.65,
+    "asPerLvPct": 0.031,
+    "windupMax": 0.13,
+    "windupFactor": 0.21,
+    "animationSeconds": 0.27,
+    "windupTolerance": 16
+  },
+  "skills": {
+    "P": {
+      "params": {
+        "ringRadius": 135,
+        "ringDuration": 4,
+        "empowerDuration": 4,
+        "bonusRange": 55,
+        "damage": 32,
+        "damagePerLevel": 3.5,
+        "bonusAdRatio": 0.4,
+        "moveSpeedPct": 0.22,
+        "moveSpeedDuration": 1.5
+      },
+      "display": {
+        "name": "我流忍法！潜龙印",
+        "shortDesc": "技能命中英雄后离开圆环，强化下一次普攻",
+        "details": "技能命中英雄时以自身位置生成持续{ringDuration}s的圆环；走出{ringRadius}范围后获得{empowerDuration}s强化普攻（额外射程与魔法伤害），并短暂加速。强化期间不重复生成圆环。",
+        "stats": "额外射程 {bonusRange} | 基础伤害 {damage} + 每级 {damagePerLevel}",
+        "castType": "passive"
+      }
+    },
+    "Q": {
+      "params": {
+        "mana": [
+          90,
+          85,
+          80,
+          75,
+          70
+        ],
+        "cd": [
+          2,
+          1.9,
+          1.8,
+          1.7,
+          1.6
+        ],
+        "range": 185,
+        "coneHalfAngleDeg": 37,
+        "damage": [
+          45,
+          70,
+          95,
+          120,
+          145
+        ],
+        "adRatio": 0.65,
+        "slowDuration": 0.85,
+        "slowPct": 0.35,
+        "edgeRatio": 0.76,
+        "castSeconds": 0.12
+      },
+      "display": {
+        "name": "我流奥义！寒影",
+        "shortDesc": "扇形苦无，末端命中减速",
+        "details": "向指定方向扇形散射，成功施法重置普攻，末端命中的敌人受到{pct:slowPct}减速{slowDuration}s。",
+        "stats": "射程 {range} | 伤害 {damage} + {pct:adRatio} AD | 能量 {mana}",
+        "castType": "direction"
+      },
+      "geometryKind": "cone"
+    },
+    "W": {
+      "params": {
+        "mana": 0,
+        "cd": [
+          20,
+          19,
+          18,
+          17,
+          16
+        ],
+        "radius": 167,
+        "duration": [
+          4.5,
+          5,
+          5.5,
+          6,
+          6.5
+        ],
+        "energyRestore": 100,
+        "moveSpeedPct": [
+          0.15,
+          0.18,
+          0.21,
+          0.24,
+          0.27
+        ],
+        "revealDuration": 0.75,
+        "invisibilityRefresh": 0.14
+      },
+      "display": {
+        "name": "我流奥义！霞阵",
+        "shortDesc": "回复能量，在烟幕内隐藏并加速",
+        "details": "以自身为中心生成烟幕，回复{energyRestore}能量；处于烟幕内且未在{revealDuration}s内出手时隐身。攻击与施放其它技能暂时暴露，敌塔射程内无法隐身；范围伤害仍可命中。",
+        "stats": "烟幕半径 {radius} | 持续 {duration}s | CD {cd}s",
+        "castType": "self"
+      },
+      "geometryKind": "area"
+    },
+    "E": {
+      "params": {
+        "mana": 30,
+        "cd": [
+          15,
+          14,
+          13,
+          12,
+          11
+        ],
+        "range": 517.5,
+        "corridorRadius": 13,
+        "missileSpeed": 1050,
+        "backflipRange": 110,
+        "dashSpeed": 850,
+        "damage": [
+          48,
+          72,
+          96,
+          120,
+          144
+        ],
+        "bonusAdRatio": 0.42,
+        "recastWindow": 3.5,
+        "recastRange": 930,
+        "recastDamage": [
+          90,
+          132,
+          174,
+          216,
+          258
+        ],
+        "recastBonusAdRatio": 0.78,
+        "recastMana": 0
+      },
+      "display": {
+        "name": "我流奥义！隼舞",
+        "shortDesc": "投掷手里剑并后翻，命中可再次突进",
+        "details": "向目标方向发射手里剑并后撤，首个敌人受伤并标记{recastWindow}s。再次施放可在{recastRange}范围内冲向仍存活可见的标记目标，抵达时造成额外伤害。",
+        "stats": "射程 {range} | 回跳 {backflipRange} | 伤害 {damage} / {recastDamage}",
+        "castType": "direction"
+      },
+      "geometryKind": "line"
+    },
+    "R": {
+      "params": {
+        "mana": 0,
+        "cd": [
+          105,
+          90,
+          75
+        ],
+        "range": 275,
+        "passThroughMargin": 8,
+        "dashSpeed": 950,
+        "damage": [
+          90,
+          150,
+          210
+        ],
+        "bonusAdRatio": 0.5,
+        "recastWindow": 7,
+        "recastDelay": 1.25,
+        "recastRange": 319,
+        "recastSpeed": 1050,
+        "corridorRadius": 25,
+        "recastDamage": [
+          90,
+          140,
+          190
+        ],
+        "recastBonusAdRatio": 0.5,
+        "missingHpMaxBonus": 1.5,
+        "missingHpThreshold": 0.7
+      },
+      "display": {
+        "name": "我流秘奥义！表里杀缭乱",
+        "shortDesc": "锁定英雄穿身突进，二段自由方向冲刺斩杀",
+        "details": "首次在{range}距离内锁定敌方英雄，朝目标施法时的位置突进并穿过其碰撞体；路径实际触及锁定目标才造成物理伤害，地形可阻断。开启{recastWindow}s再施法窗口；{recastDelay}s后无需锁定目标，向指定方向二段突进并穿过敌人，对实际路径内每个敌人最多造成一次魔法伤害，按已损生命提升至最多额外{pct:missingHpMaxBonus}。",
+        "stats": "首次 {range} | 二段 {recastRange} | 伤害 {damage} / {recastDamage}",
+        "castType": "target"
+      },
+      "geometryKind": "target"
+    }
+  },
+  "growth": {
+    "perLevel": {
+      "critChancePct": 0.002,
+      "abilityHaste": 0.9,
+      "skillAmpPct": 0.012
+    },
+    "perKill": {
+      "maxHp": 12,
+      "bonusAd": 1.8,
+      "armor": 0.4,
+      "mr": 0.5,
+      "attackSpeedPct": 0.008,
+      "critChancePct": 0.005,
+      "abilityHaste": 1.8,
+      "skillAmpPct": 0.017
+    }
+  }
+}

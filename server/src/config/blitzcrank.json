@@ -1,0 +1,199 @@
+{
+  "name": "机器人",
+  "title": "蒸汽机器人",
+  "role": "坦克 / 抓人开团",
+  "baseStats": {
+    "radius": 26,
+    "ms": 325,
+    "hp": 650,
+    "hpPerLv": 116,
+    "mp": 267,
+    "mpPerLv": 40,
+    "hpRegen": 7.5,
+    "hpRegenPerLv": 0.6,
+    "mpRegen": 8.5,
+    "mpRegenPerLv": 0.6,
+    "armor": 38,
+    "armorPerLv": 5.2,
+    "mr": 32,
+    "mrPerLv": 2.8
+  },
+  "basicAttack": {
+    "range": 66,
+    "ad": 62,
+    "adPerLv": 3.1,
+    "as": 0.625,
+    "asPerLvPct": 0.016,
+    "windupMax": 0.18,
+    "windupFactor": 0.22,
+    "animationSeconds": 0.43,
+    "projectile": null,
+    "windupTolerance": 8
+  },
+  "skills": {
+    "P": {
+      "params": {
+        "thresholdPct": 0.25,
+        "manaShieldRatio": 0.4,
+        "duration": 5,
+        "cd": 55
+      },
+      "display": {
+        "name": "法力屏障",
+        "shortDesc": "低生命受到伤害时自动生成法力护盾",
+        "details": "受到的伤害使生命低于{pct:thresholdPct}时，立即获得相当于当前法力{pct:manaShieldRatio}的护盾，持续{duration}s。",
+        "stats": "冷却 {cd}s | 阈值 {pct:thresholdPct} | 护盾 {pct:manaShieldRatio} 当前法力",
+        "castType": "passive"
+      }
+    },
+    "Q": {
+      "geometryKind": "line",
+      "params": {
+        "mana": 65,
+        "cd": [
+          18,
+          17,
+          16,
+          15,
+          14
+        ],
+        "range": 432,
+        "corridorRadius": 16.8,
+        "speed": 1050,
+        "pullSpeed": 1100,
+        "stopGap": 8,
+        "stunDuration": 0.45,
+        "dmg": [
+          65,
+          100,
+          135,
+          170,
+          205
+        ],
+        "castSeconds": 0.15
+      },
+      "display": {
+        "name": "机械飞爪",
+        "shortDesc": "抓住首个敌人并拉到面前",
+        "details": "向指定方向发射飞爪，命中首个敌方英雄或小兵时造成魔法伤害并短暂眩晕，随后向自身拉拽；拉拽遇到固体地形时停止。",
+        "stats": "距离 {range} | 半宽 {corridorRadius} | CD {cd}s | 耗蓝 {mana} | 伤害 {dmg}",
+        "castType": "direction"
+      }
+    },
+    "W": {
+      "params": {
+        "mana": 50,
+        "cd": [
+          12,
+          11.5,
+          11,
+          10.5,
+          10
+        ],
+        "duration": 4,
+        "msBonusPct": [
+          0.28,
+          0.32,
+          0.36,
+          0.4,
+          0.44
+        ],
+        "asBonusPct": [
+          0.3,
+          0.36,
+          0.42,
+          0.48,
+          0.54
+        ],
+        "slowDuration": 1.25,
+        "selfSlowPct": 0.3
+      },
+      "display": {
+        "name": "过载运转",
+        "shortDesc": "加速移速和攻速，结束时短暂减速",
+        "details": "提升自身移动和攻击速度{duration}s，过载结束后自身减速{pct:selfSlowPct}，持续{slowDuration}s。可在移动中激活。",
+        "stats": "耗蓝 {mana} | CD {cd}s | 移速 {pct:msBonusPct} | 攻速 {pct:asBonusPct}",
+        "castType": "self"
+      }
+    },
+    "E": {
+      "geometryKind": "empower",
+      "params": {
+        "mana": 25,
+        "cd": [
+          9,
+          8,
+          7,
+          6,
+          5
+        ],
+        "bonusRange": 12,
+        "duration": 5,
+        "totalAdRatio": [
+          1.7,
+          1.8,
+          1.9,
+          2,
+          2.1
+        ],
+        "knockupDuration": 1
+      },
+      "display": {
+        "name": "能量铁拳",
+        "shortDesc": "重置普攻，强化下一次拳击并击飞",
+        "details": "重置普攻计时，强化下一次普通攻击；额外射程{bonusRange}，对非建筑目标使其击飞{knockupDuration}s。强化有效{duration}s，可在移动中激活。",
+        "stats": "耗蓝 {mana} | CD {cd}s | 总伤害 {pct:totalAdRatio} AD",
+        "castType": "self"
+      }
+    },
+    "R": {
+      "geometryKind": "area",
+      "params": {
+        "mana": 100,
+        "cd": [
+          60,
+          50,
+          40
+        ],
+        "radius": 175,
+        "dmg": [
+          150,
+          225,
+          300
+        ],
+        "silenceDuration": 1,
+        "passiveDmg": [
+          30,
+          45,
+          60
+        ],
+        "passiveDelay": 1,
+        "castSeconds": 0.15
+      },
+      "display": {
+        "name": "静电力场",
+        "shortDesc": "普攻附带闪电，主动范围破盾和沉默",
+        "details": "R就绪时普通攻击会给敌人施加闪电标记，{passiveDelay}s后造成魔法伤害；主动施放会破除范围内敌方英雄护盾，再造成魔法伤害并沉默{silenceDuration}s。",
+        "stats": "范围 {radius} | CD {cd}s | 耗蓝 {mana} | 主动伤害 {dmg} | 被动伤害 {passiveDmg}",
+        "castType": "self"
+      }
+    }
+  },
+  "growth": {
+    "perLevel": {
+      "critChancePct": 0.0015,
+      "abilityHaste": 0.75,
+      "skillAmpPct": 0.005
+    },
+    "perKill": {
+      "maxHp": 33,
+      "bonusAd": 1.6,
+      "armor": 1.9,
+      "mr": 2.0,
+      "attackSpeedPct": 0.006,
+      "critChancePct": 0.002,
+      "abilityHaste": 1.0,
+      "skillAmpPct": 0.007
+    }
+  }
+}

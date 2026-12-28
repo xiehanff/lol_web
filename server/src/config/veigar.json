@@ -1,0 +1,211 @@
+{
+  "name": "小法师",
+  "title": "邪恶小法师",
+  "role": "法师 / 成长与区域封锁",
+  "baseStats": {
+    "radius": 22,
+    "ms": 330,
+    "hp": 550,
+    "hpPerLv": 90,
+    "mp": 420,
+    "mpPerLv": 31,
+    "hpRegen": 5.5,
+    "hpRegenPerLv": 0.55,
+    "mpRegen": 8,
+    "mpRegenPerLv": 0.65,
+    "armor": 22,
+    "armorPerLv": 3.35,
+    "mr": 30,
+    "mrPerLv": 1.4
+  },
+  "basicAttack": {
+    "range": 300,
+    "ad": 51,
+    "adPerLv": 2.25,
+    "as": 0.65,
+    "asPerLvPct": 0.02,
+    "windupMax": 0.18,
+    "windupFactor": 0.22,
+    "animationSeconds": 0.34,
+    "projectile": {
+      "speed": 1300,
+      "radius": 6,
+      "empoweredRadius": 8
+    },
+    "windupTolerance": 20
+  },
+  "skills": {
+    "P": {
+      "params": {
+        "championHit": 1,
+        "qLastHit": 1,
+        "championTakedown": 3,
+        "skillAmpPerStack": 0.005,
+        "displayTarget": 60
+      },
+      "display": {
+        "name": "超凡邪力",
+        "shortDesc": "永久成长法强",
+        "details": "命中敌方英雄获得{championHit}层，Q补刀获得{qLastHit}层，参与英雄击杀获得{championTakedown}层；每层增加{pct:skillAmpPerStack}技能伤害，阵亡不清空。",
+        "stats": "每层伤害 +{pct:skillAmpPerStack}",
+        "castType": "passive"
+      }
+    },
+    "Q": {
+      "geometryKind": "line",
+      "params": {
+        "range": 415,
+        "corridorRadius": 13,
+        "mana": [
+          40,
+          45,
+          50,
+          55,
+          60
+        ],
+        "cd": [
+          6,
+          5.5,
+          5,
+          4.5,
+          4
+        ],
+        "damage": [
+          70,
+          105,
+          140,
+          175,
+          210
+        ],
+        "speed": 1000,
+        "maxHits": 2
+      },
+      "display": {
+        "name": "黑暗祭祀",
+        "shortDesc": "狭窄弹道贯穿两名敌人",
+        "details": "黑暗能量贯穿至多{maxHits}名敌人；Q补刀得到额外永久层数。",
+        "stats": "射程 {range} | 目标 {maxHits} | 伤害 {damage}",
+        "castType": "direction"
+      }
+    },
+    "W": {
+      "geometryKind": "ground",
+      "params": {
+        "range": 370,
+        "radius": 88,
+        "mana": [
+          55,
+          60,
+          65,
+          70,
+          75
+        ],
+        "cd": [
+          8,
+          7.5,
+          7,
+          6.5,
+          6
+        ],
+        "damage": [
+          95,
+          145,
+          195,
+          245,
+          295
+        ],
+        "delay": 0.9
+      },
+      "display": {
+        "name": "黑暗物质",
+        "shortDesc": "延迟魔法陨石",
+        "details": "指定地点预警{delay}s后落下陨石，造成魔法伤害，可躲避。",
+        "stats": "范围 {range} | 半径 {radius} | 伤害 {damage}",
+        "castType": "ground"
+      }
+    },
+    "E": {
+      "geometryKind": "ground",
+      "params": {
+        "range": 350,
+        "radius": 118,
+        "edgeWidth": 8,
+        "mana": [
+          70,
+          75,
+          80,
+          85,
+          90
+        ],
+        "cd": [
+          16,
+          15,
+          14,
+          13,
+          12
+        ],
+        "delay": 0.55,
+        "duration": 3,
+        "stunDuration": [
+          1.35,
+          1.5,
+          1.65,
+          1.8,
+          1.95
+        ]
+      },
+      "display": {
+        "name": "扭曲空间",
+        "shortDesc": "延迟囚笼，边缘眩晕",
+        "details": "预警{delay}s后生成圆环{duration}s，触碰或穿越边缘才会眩晕；中心安全，同一敌人同一囚笼只能触发一次。",
+        "stats": "半径 {radius} | 眩晕 {stunDuration}s | CD {cd}s",
+        "castType": "ground"
+      }
+    },
+    "R": {
+      "geometryKind": "target",
+      "params": {
+        "range": 305,
+        "mana": 100,
+        "cd": [
+          100,
+          85,
+          70
+        ],
+        "damage": [
+          160,
+          235,
+          310
+        ],
+        "maxBonusPct": 1,
+        "missingHpForMax": 0.7,
+        "speed": 1250,
+        "missileRadius": 11
+      },
+      "display": {
+        "name": "能量爆裂",
+        "shortDesc": "残血增伤追踪",
+        "details": "追踪敌方英雄，施放时目标已损生命越高伤害越大，达到{pct:missingHpForMax}已损生命时额外伤害{pct:maxBonusPct}。",
+        "stats": "范围 {range} | 基础伤害 {damage}",
+        "castType": "target"
+      }
+    }
+  },
+  "growth": {
+    "perLevel": {
+      "critChancePct": 0.002,
+      "abilityHaste": 1.35,
+      "skillAmpPct": 0.015
+    },
+    "perKill": {
+      "maxHp": 15,
+      "bonusAd": 1,
+      "armor": 0.5,
+      "mr": 0.6,
+      "attackSpeedPct": 0.006,
+      "critChancePct": 0.003,
+      "abilityHaste": 2.2,
+      "skillAmpPct": 0.02
+    }
+  }
+}

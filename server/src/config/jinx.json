@@ -1,0 +1,220 @@
+{
+  "name": "金克斯",
+  "title": "暴走萝莉",
+  "role": "射手 / 成长火力",
+  "baseStats": {
+    "radius": 22,
+    "ms": 322,
+    "hp": 590,
+    "hpPerLv": 94,
+    "mp": 320,
+    "mpPerLv": 35,
+    "hpRegen": 3.8,
+    "hpRegenPerLv": 0.55,
+    "mpRegen": 7,
+    "mpRegenPerLv": 0.65,
+    "armor": 25,
+    "armorPerLv": 3.7,
+    "mr": 30,
+    "mrPerLv": 1.3
+  },
+  "basicAttack": {
+    "range": 315,
+    "ad": 59,
+    "adPerLv": 3.2,
+    "as": 0.64,
+    "asPerLvPct": 0.068,
+    "asGrowthExponent": 1.15,
+    "windupMax": 0.16,
+    "windupFactor": 0.22,
+    "animationSeconds": 0.25,
+    "projectile": {
+      "speed": 1250,
+      "radius": 5,
+      "empoweredRadius": 9
+    },
+    "windupTolerance": 20
+  },
+  "growth": {
+    "perLevel": {
+      "critChancePct": 0.009,
+      "abilityHaste": 0.4,
+      "skillAmpPct": 0.004
+    },
+    "perKill": {
+      "maxHp": 18,
+      "bonusAd": 2.3,
+      "armor": 0.7,
+      "mr": 0.55,
+      "attackSpeedPct": 0.018,
+      "critChancePct": 0.015,
+      "abilityHaste": 0.65,
+      "skillAmpPct": 0.006
+    }
+  },
+  "skills": {
+    "P": {
+      "params": {
+        "duration": 6,
+        "takedownWindow": 3,
+        "moveSpeedPct": 0.6,
+        "attackSpeedPct": 0.25,
+        "moveDecaySeconds": 3
+      },
+      "display": {
+        "name": "罪恶快感",
+        "shortDesc": "近期伤害参与击杀后获得爆发移速及攻速",
+        "details": "自己在{takedownWindow}s内对敌方英雄造成伤害并获得击杀或助攻后，获得{duration}s攻速加成，移速加成在{moveDecaySeconds}s内逐渐消退。参与拆塔也可触发。",
+        "stats": "攻速 +{pct:attackSpeedPct} | 初始移速 +{pct:moveSpeedPct}",
+        "castType": "passive"
+      }
+    },
+    "Q": {
+      "params": {
+        "mana": 0,
+        "cd": 0.8,
+        "rocketMana": 18,
+        "bonusRange": [
+          40,
+          45,
+          50,
+          55,
+          60
+        ],
+        "rocketSplashRadius": 80,
+        "rocketDamageRatio": 1.1,
+        "rocketAttackSpeedMultiplier": 0.82,
+        "rocketSpeed": 950,
+        "rocketRadius": 10,
+        "minigunMaxStacks": 3,
+        "minigunStackDuration": 2.5,
+        "minigunAttackSpeedPct": [
+          0.25,
+          0.35,
+          0.45,
+          0.55,
+          0.65
+        ]
+      },
+      "display": {
+        "name": "枪炮交响曲",
+        "shortDesc": "切换轻机枪和火箭发射器",
+        "details": "轻机枪普攻击发叠层，满{minigunMaxStacks}层提升攻速；火箭攻击消耗{rocketMana}蓝，提升射程，造成范围物理伤害但攻速略降，蓝量不足自动恢复轻机枪。",
+        "stats": "火箭额外射程 {bonusRange} | 轻机枪满层攻速 +{pct:minigunAttackSpeedPct}",
+        "castType": "self"
+      }
+    },
+    "W": {
+      "geometryKind": "line",
+      "params": {
+        "mana": 50,
+        "cd": [
+          9,
+          8.1,
+          7.2,
+          6.3,
+          5.5
+        ],
+        "range": 624,
+        "corridorRadius": 11,
+        "missileSpeed": 900,
+        "damage": [
+          25,
+          50,
+          75,
+          100,
+          125
+        ],
+        "adRatio": 1.1,
+        "slowPct": [
+          0.35,
+          0.4,
+          0.45,
+          0.5,
+          0.55
+        ],
+        "slowDuration": 2,
+        "castSeconds": 0.4
+      },
+      "display": {
+        "name": "震荡电磁波",
+        "shortDesc": "提前显示直线激光，蓄力后发射电磁弹",
+        "details": "先展示固定方向的紫红色瞄准激光并蓄力{castSeconds}s，随后射出电磁弹；首个敌方小兵或英雄挡下弹道并承受物理伤害和{slowDuration}s减速。蓄力可被控制中断。",
+        "stats": "射程 {range} | 伤害 {damage} + {pct:adRatio} AD | 减速 {pct:slowPct}",
+        "castType": "direction"
+      }
+    },
+    "E": {
+      "geometryKind": "ground",
+      "params": {
+        "mana": 70,
+        "cd": [
+          20,
+          19,
+          18,
+          17,
+          16
+        ],
+        "range": 400,
+        "radius": 48,
+        "spacing": 70,
+        "trapCount": 3,
+        "armSeconds": 0.55,
+        "duration": 5,
+        "damage": [
+          60,
+          90,
+          120,
+          150,
+          180
+        ],
+        "rootDuration": 1.5,
+        "castSeconds": 0.2
+      },
+      "display": {
+        "name": "嚼火者手雷",
+        "shortDesc": "摆放三个延时启动的禁锢陷阱",
+        "details": "目标点垂直于施法方向摆放{trapCount}个手雷，{armSeconds}s后激活。每个手雷遇到首个敌方英雄独立爆炸、伤害与禁锢{rootDuration}s，每次施法同一目标至多触发一次，持续{duration}s。",
+        "stats": "射程 {range} | 陷阱半径 {radius} | 禁锢 {rootDuration}s | 伤害 {damage}",
+        "castType": "ground"
+      }
+    },
+    "R": {
+      "geometryKind": "line",
+      "params": {
+        "mana": 100,
+        "cd": [
+          95,
+          80,
+          65
+        ],
+        "range": 1800,
+        "corridorRadius": 18,
+        "missileSpeed": 950,
+        "damage": [
+          160,
+          230,
+          300
+        ],
+        "adRatio": 0.8,
+        "minDistanceMultiplier": 0.25,
+        "maxDamageDistance": 1000,
+        "missingHpRatio": [
+          0.18,
+          0.24,
+          0.3
+        ],
+        "splashRadius": 115,
+        "splashDamageRatio": 0.65,
+        "castSeconds": 0.28
+      },
+      "display": {
+        "name": "超究极死神飞弹",
+        "shortDesc": "远程火箭命中第一个英雄后爆炸",
+        "details": "无视小兵，撞到第一个敌方英雄后爆炸。伤害随飞行距离增加，附加目标已损失生命值比例的物理伤害，周围单位承受{pct:splashDamageRatio}基础伤害。",
+        "stats": "射程 {range} | 满程伤害 {damage} + {pct:adRatio} AD | 额外损失生命值伤害 {pct:missingHpRatio}",
+        "castType": "direction"
+      }
+    }
+  }
+}

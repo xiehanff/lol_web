@@ -1,132 +1,29 @@
 import {
-  CHAMPIONS,
+  COMBAT_TUNING, XP_REWARDS, CANNON_FARM_MULTIPLIER,
   MALPHITE_P,
-  MALPHITE_W,
-  VAYNE_R,
   VAYNE_W,
   VI_P,
-  VI_W,
+  VI_Q,
+  VI_W
 } from './champions.js';
+import {noteSkillHit} from './skillFollow.js';
+import {clearLifeCombatState,resetLifeHeroState,interruptOrdinaryDash} from './playerCombatLifecycle.js';
+import {TRAINING_DUMMY_RESPAWN} from './training.js';
+import { amplifiedSkillDamage } from './growthStats.js';
+import {awardChampionTakedown,awardTurretDestroy,recordControlContribution} from './growthRewards.js';
+import { heroKitFor,isUntargetable } from './heroKits.js';
+import { computeStats,getStructureInvulnerable,hasControlShield,canShieldAbsorb } from './combatStats.js';
 import type {
   CombatUnit,
   GameRoomContext,
-  PlayerEntity,
-  StructureEntity,
+  PlayerEntity
 } from './types.js';
+export * from './combatStats.js';
 
-export function getTotalShield(p: PlayerEntity): number {
-  let total = 0;
-  for (const s of p.shields) {
-    if (s.amount > 0) total += s.amount;
-  }
-  return total;
-}
-
-export function hasMalphiteShield(p: PlayerEntity): boolean {
-  return p.championId === 'malphite' && p.shields.some((s) => s.source === 'malphite_p' && s.amount > 0);
-}
-
-export function hasViShield(p: PlayerEntity): boolean {
-  return p.championId === 'vi' && p.shields.some((s) => s.source === 'vi_p' && s.amount > 0);
-}
-
-export function computeStats(p: PlayerEntity, room?: GameRoomContext): void {
-  const def = CHAMPIONS[p.championId];
-  const lvScale = p.level - 1;
-
-  const maxHp = Math.round(def.hp + def.hpPerLv * lvScale);
-  const maxMp = Math.round(def.mp + def.mpPerLv * lvScale);
-  const baseAd = def.ad + def.adPerLv * lvScale;
-
-  let bonusAd = 0;
-  if (p.championId === 'vayne' && p.vayneRRemaining > 0 && p.ranks.R > 0) {
-    bonusAd += VAYNE_R.bonusAd[p.ranks.R - 1];
-  }
-  const ad = baseAd + bonusAd;
-
-  // Armor calculation
-  let armor = def.armor + def.armorPerLv * lvScale;
-  if (p.championId === 'malphite' && p.ranks.W > 0) {
-    let pct = MALPHITE_W.passiveArmorPct[p.ranks.W - 1];
-    if (hasMalphiteShield(p)) {
-      pct *= 3; // Tripled while Granite Shield is active (1:1 LOL rule!)
-    }
-    armor *= 1 + pct;
-  }
-  if (p.armorShredRemaining > 0) {
-    armor *= 1 - VI_W.armorShredPct;
-  }
-
-  const mr = def.mr + def.mrPerLv * lvScale;
-
-  // Attack Speed calculation
-  let bonusAsPct = def.asPerLvPct * lvScale;
-  if (p.championId === 'vi' && p.viWAsBuffTimer > 0) {
-    bonusAsPct += p.viWAsBuffPct;
-  }
-  let as = def.as * (1 + bonusAsPct);
-  if (p.asSlowRemaining > 0) {
-    as *= Math.max(0.2, 1 - p.asSlowPct);
-  }
-  as = Math.min(2.5, Math.max(0.25, as));
-
-  // Movement Speed calculation
-  let flatMsBonus = 0;
-  if (p.championId === 'vayne' && room && p.moveTarget) {
-    const mdx = p.moveTarget.x - p.x;
-    const mdy = p.moveTarget.y - p.y;
-    const mLen = Math.hypot(mdx, mdy);
-    if (mLen > 5) {
-      const mnx = mdx / mLen;
-      const mny = mdy / mLen;
-      const enemyTeam = p.team === 'blue' ? 'red' : 'blue';
-      for (const other of room.players.values()) {
-        if (!other.joined || !other.alive || other.team !== enemyTeam) continue;
-        if (!room.isEnemyVisibleToTeam(other, p.team)) continue;
-        const edx = other.x - p.x;
-        const edy = other.y - p.y;
-        const dist = Math.hypot(edx, edy);
-        if (dist > 0 && dist <= 2000) {
-          const dot = (edx / dist) * mnx + (edy / dist) * mny;
-          if (dot > 0.35) {
-            flatMsBonus = p.vayneRRemaining > 0 ? 90 : 30;
-            break;
-          }
-        }
-      }
-    }
-  }
-
-  let ms = def.ms + flatMsBonus;
-  if (p.hasteRemaining > 0) {
-    ms *= 1 + p.hastePct;
-  }
-  if (p.slowRemaining > 0) {
-    ms *= Math.max(0.2, 1 - p.slowPct);
-  }
-  if (p.viQCharging) {
-    ms *= 1 - 0.15; // Vi Q -15% self MS while charging
-  }
-  // Smaller arena: preserve the relative speed of champions and buffs.
-  ms = Math.max(82.5, ms * 0.75);
-
-  let range = def.range;
-  if (p.championId === 'malphite' && p.malphiteWActiveTimer > 0) {
-    range += MALPHITE_W.bonusRange;
-  }
-  if (p.championId === 'vi' && p.viEEmpowered) {
-    range += 50;
-  }
-
-  p.stats = { maxHp, maxMp, baseAd, bonusAd, ad, armor, mr, as, ms, range };
-}
-
-export function getStructureInvulnerable(room: GameRoomContext, s: StructureEntity): boolean {
-  if (s.structureType !== 'nexus') return false;
-  const turretId = s.team === 'blue' ? 'blue_turret' : 'red_turret';
-  const turret = room.structures.get(turretId);
-  return Boolean(turret && turret.alive);
-}
+/** Cancel only the unfinished attack and restart the attack timer.
+ * Already launched projectiles/damage, attack orders and movement are untouched.
+ * Call after a resetting skill has successfully been paid for.
+ */
 
 export function applyDamage(
   room: GameRoomContext,
@@ -134,14 +31,17 @@ export function applyDamage(
   target: CombatUnit,
   rawAmount: number,
   dmgType: 'physical' | 'magic' | 'true',
-  sourceTag: string
+  sourceTag: string,
+  critical=false,onHealthDamage?:(amount:number)=>void
 ): number {
-  if (!target.alive || rawAmount <= 0 || room.matchState === 'ended') return 0;
+  if (!target.alive || rawAmount <= 0 || room.matchState === 'ended'||(target.kind==='player'&&isUntargetable(target))) return 0;
 
   if (target.kind === 'structure' && getStructureInvulnerable(room, target)) {
     return 0;
   }
 
+  rawAmount=amplifiedSkillDamage(attacker,target,rawAmount,dmgType,sourceTag);
+  if(dmgType!=='true'&&attacker?.kind==='player'&&attacker.exhaust&&attacker.exhaust.remaining>0)rawAmount*=1-attacker.exhaust.damageReduction;
   let finalDmg = rawAmount;
   if (dmgType === 'physical') {
     const armor =
@@ -156,6 +56,11 @@ export function applyDamage(
     finalDmg = mr >= 0 ? rawAmount * (100 / (100 + mr)) : rawAmount * (2 - 100 / (100 - mr));
   }
 
+  if(target.kind==='player')finalDmg=heroKitFor(target.championId)?.beforeDamage?.(room,target,finalDmg,attacker,sourceTag,dmgType)??finalDmg;
+  if(finalDmg<=0)return 0;
+  const reflect=target.kind==='player'&&sourceTag==='aa'&&attacker?.alive&&attacker.team!==target.team
+    ? target.shields.filter(s=>s.amount>0&&s.remaining>0&&s.reflect&&!s.reflect.hitIds.has(attacker.id)).map(s=>s.reflect!)
+    : [];
   // Round nicely for display while keeping precision for lethal checks
   const displayDmg = Math.max(1, Math.round(finalDmg));
 
@@ -167,6 +72,8 @@ export function applyDamage(
       attacker.recentVictimsDamaged.set(target.id, room.time);
       // Turret aggro switch when damaging an enemy champion
       room.switchTurretAggro(attacker, target);
+    } else if(target.kind==='structure'&&target.structureType==='turret'&&target.team!==attacker.team){
+      target.contributors.add(attacker.id);
     } else if (target.kind === 'minion' && target.team !== attacker.team) {
       target.recentDamagers.set(attacker.id, room.time);
     }
@@ -180,26 +87,32 @@ export function applyDamage(
     }
   }
 
-  // Shields absorb damage first (shortest duration first; persistent Infinity last)
+  // Magic-only absorbs magic first; matching ordinary shields follow by expiry.
   let remaining = finalDmg;
   if (target.kind === 'player' && target.shields.length > 0) {
-    target.shields.sort((a, b) => a.remaining - b.remaining);
+    target.shields.sort((a,b)=>Number(!!b.magicOnly)-Number(!!a.magicOnly)||(a.remaining-b.remaining));
     for (let i = 0; i < target.shields.length && remaining > 0; i++) {
       const s = target.shields[i];
-      if (s.amount <= 0) continue;
+      if(!canShieldAbsorb(s,dmgType))continue;
       const absorbed = Math.min(s.amount, remaining);
       s.amount -= absorbed;
+      if(absorbed>0&&attacker?.kind==='player'&&s.contributorId&&s.contributorId!==target.id)recordControlContribution(room,attacker,s.contributorId);
       remaining -= absorbed;
+      if(s.amount<=0&&s.magicOnly)room.emitEffect({kind:'hero_area',x:target.x,y:target.y,radius:target.radius+14,color:'#c9a2ff'});
       if (s.amount <= 0 && s.source === 'malphite_p') {
         room.emitEffect({ kind: 'malphite_shield_break', x: target.x, y: target.y, radius: 42 });
       }
     }
-    target.shields = target.shields.filter((s) => s.amount > 0);
+    target.shields = target.shields.filter((s) => s.amount > 0&&s.remaining>0);
   }
 
+  const hpBefore=target.hp;
   if (remaining > 0) {
-    target.hp = Math.max(0, target.hp - remaining);
+    const floor=target.kind==='player'?Math.max(0,heroKitFor(target.championId)?.minHealth?.(target)??0):0;
+    target.hp = Math.max(Math.min(target.hp,floor), target.hp - remaining);
   }
+
+  onHealthDamage?.(Math.max(0,hpBefore-target.hp));
 
   // Emit floating damage number
   room.emitEffect({
@@ -208,6 +121,7 @@ export function applyDamage(
     y: target.y - (target.kind === 'structure' ? 48 : 28) + (Math.random() - 0.5) * 8,
     text: String(displayDmg),
     dmgType,
+    critical,
   });
 
   if (sourceTag === 'aa' || sourceTag === 'skill') {
@@ -224,6 +138,18 @@ export function applyDamage(
     handleUnitDeath(room, attacker, target);
   }
 
+  if(sourceTag==='skill'&&attacker?.kind==='player'&&target.alive)noteSkillHit(room,attacker,target);
+  if(target.kind==='player'){
+    heroKitFor(target.championId)?.afterDamage?.(room,target,attacker,finalDmg,sourceTag);
+    if(!target.alive)resetLifeHeroState(target);
+  }
+  if(attacker?.kind==='player'&&attacker.team!==target.team&&sourceTag!=='leona_passive'&&target.alive){
+    for(const ally of room.players.values())if(ally!==attacker&&ally.joined&&ally.team===attacker.team&&ally.alive)heroKitFor(ally.championId)?.onAllyDamage?.(room,ally,attacker,target,finalDmg,sourceTag);
+  }
+  if(attacker?.alive&&attacker.kind!=='structure')for(const ref of reflect){
+    ref.hitIds.add(attacker.id);const owner=room.players.get(ref.sourceId);
+    if(owner)applyDamage(room,owner,attacker,ref.damage,'magic','reflect');
+  }
   return finalDmg;
 }
 
@@ -236,78 +162,26 @@ function handleUnitDeath(
   victim.hp = 0;
 
   if (victim.kind === 'player') {
-    victim.deaths += 1;
-    victim.anim = 'dead';
-    victim.respawnTimer = 6 + victim.level * 0.6;
-    victim.moveTarget = null;
-    victim.attackTargetId = null;
-    victim.attackMoveTarget = null;
-    victim.pendingCast = null;
-    victim.dash = null;
-    victim.knockback = null;
-    victim.viQCharging = false;
-    victim.invisibleRemaining = 0;
-    victim.vayneRRemaining = 0;
-    victim.shields = [];
-    victim.ccHardType = null;
-    victim.ccHardRemaining = 0;
-    victim.vayneWStacksBy.clear();
-    victim.viWStacksBy.clear();
+    heroKitFor(victim.championId)?.onLeaveCombat?.(room,victim);
+    victim.deaths+=1;victim.multiKillCount=0;victim.lastChampionKillTime=undefined;
+    victim.respawnTimer=COMBAT_TUNING.respawnBaseSeconds+victim.level*COMBAT_TUNING.respawnSecondsPerLevel;
+    clearLifeCombatState(room,victim);
 
+    if(victim.trainingDummy){
+      victim.respawnTimer=TRAINING_DUMMY_RESPAWN;victim.recentDamagers.clear();victim.recentAssistants.clear();
+      for(const p of room.players.values())p.recentVictimsDamaged.delete(victim.id);
+      room.emitEffect({kind:'death',x:victim.x,y:victim.y,color:victim.themeColor.hex});
+      return;
+    }
     if (victim.team === 'blue') room.redKills += 1;
     else room.blueKills += 1;
 
-    // Resolve champion killer (last hitter or most recent damager within 10s)
-    let champKiller: PlayerEntity | null = killer && killer.kind === 'player' ? killer : null;
-    if (!champKiller) {
-      let bestTime = -1;
-      for (const [id, t] of victim.recentDamagers.entries()) {
-        if (room.time - t <= 10 && t > bestTime) {
-          const p = room.players.get(id);
-          if (p && p.joined && p.team !== victim.team) {
-            bestTime = t;
-            champKiller = p;
-          }
-        }
-      }
-    }
-
-    if (champKiller) {
-      champKiller.kills += 1;
-    }
-
-    // Assists & Vayne R takedown extension (within 3s!)
     const enemyTeam = victim.team === 'blue' ? 'red' : 'blue';
-    for (const p of room.players.values()) {
-      if (!p.joined || p.team !== enemyTeam) continue;
-      const lastHit = p.recentVictimsDamaged.get(victim.id);
-      if (lastHit !== undefined) {
-        if (p.id !== champKiller?.id && room.time - lastHit <= 10) {
-          p.assists += 1;
-        }
-        // Vayne R extension: +4s on takedown of champion damaged within 3s (capped at initial max duration)
-        if (
-          p.championId === 'vayne' &&
-          p.vayneRRemaining > 0 &&
-          room.time - lastHit <= VAYNE_R.takedownWindow
-        ) {
-          p.vayneRRemaining = Math.min(
-            p.vayneRMaxDuration,
-            p.vayneRRemaining + VAYNE_R.takedownExtend
-          );
-          room.emitEffect({
-            kind: 'text',
-            x: p.x,
-            y: p.y - 54,
-            text: '终极时刻 +4s!',
-            color: '#c084fc',
-          });
-        }
-      }
-    }
+    const takedown=awardChampionTakedown(room,killer,victim);
+    const champKiller=takedown.killer;
 
     // Grant kill XP to enemy team nearby
-    room.grantXp(enemyTeam, victim.x, victim.y, 180 + victim.level * 45, champKiller?.id);
+    room.grantXp(enemyTeam, victim.x, victim.y, XP_REWARDS.championBase + victim.level * XP_REWARDS.championPerLevel, champKiller?.id);
 
     room.emitEffect({
       kind: 'death',
@@ -315,14 +189,23 @@ function handleUnitDeath(
       y: victim.y,
       color: victim.themeColor.hex,
     });
-    room.broadcastKillFeed(champKiller ?? killer, victim);
+    room.broadcastKillFeed(champKiller ?? killer,victim,takedown.assistants,takedown.multiKill);
     victim.recentDamagers.clear();
   } else if (victim.kind === 'minion') {
     const enemyTeam = victim.team === 'blue' ? 'red' : 'blue';
+    if(victim.summon){room.minions.delete(victim.id);return;}
     if (killer && killer.kind === 'player' && killer.team === enemyTeam) {
+      const oldMaxHp = killer.stats.maxHp;
       killer.cs += 1;
+      if(victim.minionType==='cannon')killer.cannonCs++;
+      computeStats(killer, room);
+      if(killer.alive)killer.hp = Math.min(killer.stats.maxHp, killer.hp + killer.stats.maxHp-oldMaxHp);
+      const bonus=XP_REWARDS.lastHitBonus[victim.minionType];
+      room.addPlayerXp(killer,bonus);
+      heroKitFor(killer.championId)?.onMinionKill?.(room,killer,victim);
+      room.emitEffect({kind:'text',x:victim.x,y:victim.y-36,text:(victim.minionType==='cannon'?'炮车 +1 · 属性 ×'+CANNON_FARM_MULTIPLIER:'补刀 +1')+' · EXP +'+bonus,color:'#ffe2a0'});
     }
-    room.grantXp(enemyTeam, victim.x, victim.y, victim.minionType === 'melee' ? 62 : 34, killer?.id);
+    room.grantXp(enemyTeam, victim.x, victim.y, XP_REWARDS.minion[victim.minionType], killer?.id);
     room.minions.delete(victim.id);
   } else if (victim.kind === 'structure') {
     victim.targetId = null;
@@ -334,7 +217,8 @@ function handleUnitDeath(
       color: victim.team === 'blue' ? '#60a5fa' : '#f87171',
     });
     const enemyTeam = victim.team === 'blue' ? 'red' : 'blue';
-    room.grantXp(enemyTeam, victim.x, victim.y, 260);
+    awardTurretDestroy(room,killer,victim);
+    if(victim.structureType==='turret')room.grantXp(enemyTeam, victim.x, victim.y, XP_REWARDS.turret);
     if (victim.structureType === 'nexus') {
       room.matchState = 'ended';
       room.winner = enemyTeam;
@@ -362,13 +246,14 @@ export function applyHeal(room: GameRoomContext, target: PlayerEntity, amount: n
 export function applyCC(
   room: GameRoomContext,
   target: CombatUnit,
-  type: 'stun' | 'knockup' | 'knockback' | 'slow' | 'as_slow',
+  type: 'stun' | 'knockup' | 'knockback' | 'slow' | 'as_slow' | 'root' | 'silence' | 'blind',
   duration: number,
   magnitude = 0,
   _sourceId?: string
 ): boolean {
-  if (!target.alive || target.kind === 'structure') return false;
+  if (!target.alive || target.kind === 'structure'||(target.kind==='player'&&isUntargetable(target))) return false;
 
+  if(target.kind==='player'&&hasControlShield(target)){room.emitEffect({kind:'text',x:target.x,y:target.y-46,text:'魔法免疫控制',color:'#c9a2ff'});return false;}
   if (target.kind === 'player' && target.unstoppable) {
     room.emitEffect({
       kind: 'text',
@@ -380,8 +265,32 @@ export function applyCC(
     return false;
   }
 
+  if(target.kind==='player')duration=heroKitFor(target.championId)?.modifyCCDuration?.(target,type,duration)??duration;
+  if(duration<=0)return false;
+
+  if(type==='root'){
+    if(duration>0)recordControlContribution(room,target,_sourceId);
+    target.rootRemaining=Math.max(target.rootRemaining,duration);
+    if(target.kind==='player')interruptOrdinaryDash(target);
+    room.emitEffect({kind:'text',x:target.x,y:target.y-44,text:'禁锢!',color:'#fde047'});
+    return true;
+  }
+  if(type==='blind'){
+    recordControlContribution(room,target,_sourceId);
+    target.blindRemaining=Math.max(target.blindRemaining??0,duration);
+    room.emitEffect({kind:'text',x:target.x,y:target.y-44,text:'失明!',color:'#f6d996'});
+    return true;
+  }
+
+  if(type==='silence'){
+    if(duration>0)recordControlContribution(room,target,_sourceId);
+    if(target.kind==='player')target.silenceRemaining=Math.max(target.silenceRemaining,duration);
+    room.emitEffect({kind:'text',x:target.x,y:target.y-44,text:'沉默!',color:'#fde047'});
+    return true;
+  }
   if (type === 'slow') {
     if (magnitude >= target.slowPct || target.slowRemaining <= 0.1) {
+      if(duration>0&&magnitude>0)recordControlContribution(room,target,_sourceId);
       target.slowPct = magnitude;
       target.slowRemaining = Math.max(target.slowRemaining, duration);
     }
@@ -390,6 +299,7 @@ export function applyCC(
 
   if (type === 'as_slow') {
     if (magnitude >= target.asSlowPct || target.asSlowRemaining <= 0.1) {
+      if(duration>0&&magnitude>0)recordControlContribution(room,target,_sourceId);
       target.asSlowPct = magnitude;
       target.asSlowRemaining = Math.max(target.asSlowRemaining, duration);
     }
@@ -398,6 +308,7 @@ export function applyCC(
 
   // Hard CC
   if (duration >= target.ccHardRemaining || target.ccHardType === null) {
+    if(duration>0)recordControlContribution(room,target,_sourceId);
     target.ccHardType = type;
     target.ccHardRemaining = duration;
     if (target.kind === 'player') {
@@ -405,29 +316,7 @@ export function applyCC(
     }
   }
 
-  // Hard CC interrupts Vi Q charge (1:1 rule: refunds 50% mana & sets Q CD to 3s)
-  if (target.kind === 'player') {
-    target.aaWindup = 0;
-    target.aaWindupTargetId = null;
-    target.pendingCast = null;
-    if (target.viQCharging && target.ranks.Q > 0) {
-      target.viQCharging = false;
-      target.viQChargeElapsed = 0;
-      const qMana = [50, 60, 70, 80, 90][target.ranks.Q - 1];
-      target.mp = Math.min(target.stats.maxMp, target.mp + qMana * 0.5);
-      target.cooldowns.Q = 3.0;
-      room.emitEffect({
-        kind: 'text',
-        x: target.x,
-        y: target.y - 48,
-        text: '蓄力打断!',
-        color: '#f87171',
-      });
-    }
-    if (target.dash && target.dash.kind === 'vayne_q') {
-      target.dash = null;
-    }
-  }
+  if(target.kind==='player')interruptForHardControl(room,target);
 
   const label = type === 'knockup' ? '击飞!' : type === 'knockback' ? '击退!' : '眩晕!';
   room.emitEffect({
@@ -438,6 +327,28 @@ export function applyCC(
     color: '#fde047',
   });
   return true;
+}
+
+export function interruptForHardControl(room:GameRoomContext,target:PlayerEntity):void{
+    target.aaWindup = 0;
+    target.aaWindupTargetId = null;
+    target.aaEmpoweredSnapshot=false;
+    target.pendingCast = null;
+    if (target.viQCharging && target.ranks.Q > 0) {
+      target.viQCharging = false;
+      target.viQChargeElapsed = 0;
+      const qMana = VI_Q.mana[target.ranks.Q - 1];
+      target.mp = Math.min(target.stats.maxMp, target.mp + qMana * VI_Q.interruptedManaRefund);
+      target.cooldowns.Q = VI_Q.interruptedCooldown;
+      room.emitEffect({
+        kind: 'text',
+        x: target.x,
+        y: target.y - 48,
+        text: '蓄力打断!',
+        color: '#f87171',
+      });
+    }
+    interruptOrdinaryDash(target);
 }
 
 export function clearVayneWFromOtherTargets(room: GameRoomContext, vayne: PlayerEntity, newTargetId: string): void {
@@ -463,7 +374,7 @@ export function applyVayneWStack(
   clearVayneWFromOtherTargets(room, vayne, target.id);
 
   const cur = (target.vayneWStacksBy.get(vayne.id) ?? 0) + 1;
-  if (cur >= 3) {
+  if (cur >= VAYNE_W.stackCount) {
     target.vayneWStacksBy.delete(vayne.id);
     vayne.vayneWStacksOnTarget = 0;
 
@@ -499,7 +410,7 @@ export function applyViWStack(
   const entry = target.viWStacksBy.get(vi.id);
   const cur = (entry ? entry.count : 0) + 1;
 
-  if (cur >= 3) {
+  if (cur >= VI_W.stackCount) {
     target.viWStacksBy.delete(vi.id);
     const rIdx = vi.ranks.W - 1;
     const maxHp = target.kind === 'player' ? target.stats.maxHp : target.maxHp;

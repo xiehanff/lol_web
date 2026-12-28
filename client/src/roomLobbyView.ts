@@ -1,0 +1,131 @@
+import type {ChampionId,ChampionMeta,RoomMember,RoomState,RoomSummary,Team,ThemeColorDef} from './protocol';
+import {summonSelectionMarkup,SUMMONER_CHOICES,spellIcon} from './summonerUi.ts';
+import {joinableRoom,roomActions,roomStatusLabels} from './roomLobbyState.ts';
+
+export interface LobbyViewModel {
+  connStatus:'connected'|'connecting'|'disconnected';
+  pingMs:number;
+  reconnectNotice:boolean;
+  guestId:string|null;
+  username:string;
+  nameDraft:string;
+  serverUrl:string;
+  roomNameDraft:string;
+  rooms:RoomSummary[];
+  room:RoomState|null;
+  catalog:Record<ChampionId,ChampionMeta>|null;
+  colors:ThemeColorDef[];
+  roleFilter:string;
+  error:string;
+  pending:string|null;
+}
+
+export function escapeHtml(value:unknown):string {
+  return String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]??c));
+}
+
+const controlsDisabled=(v:boolean)=>v?'disabled':'';
+
+function listMarkup(v:LobbyViewModel):string {
+  const blocked=v.connStatus!=='connected'||!!v.pending;
+  return `<section class="room-browser" aria-label="房间列表">
+    <div class="room-list-heading"><div><h2>战斗房间 <span>${v.rooms.length}</span></h2><p>选择等待中的房间一起准备，或加入正在对战的房间。</p></div>
+      <button class="pixel-btn secondary" data-action="refresh" type="button" ${controlsDisabled(blocked)}>刷新</button></div>
+    <div class="room-list">
+    ${v.rooms.length?v.rooms.map(room=>`
+      <div class="room-list-row" data-room-list-id="${escapeHtml(room.id)}">
+        <div><strong class="room-list-name">${escapeHtml(room.name)}</strong><small> 房间 ${escapeHtml(room.id)}</small></div>
+        <span class="room-state-pill ${room.status}">${roomStatusLabels[room.status]}</span>
+        <div class="room-count"><strong>${room.memberCount}/${room.maxMembers}</strong><small>在线 ${room.connectedCount} · 对战 ${room.playingCount}</small></div>
+        <button class="pixel-btn ${room.status==='playing'?'gold':'secondary'}" data-action="join" data-room-id="${escapeHtml(room.id)}" type="button" ${controlsDisabled(blocked||!joinableRoom(room))}>
+          ${room.status==='ended'?'已结束':room.memberCount>=room.maxMembers?'已满':room.status==='playing'?'加入对战':'加入房间'}
+        </button>
+      </div>`).join(''):'<div class="room-empty">还没有战斗房间。创建一个房间，邀请朋友从列表加入。</div>'}
+    </div>
+    <div class="room-create"><label for="lb-room-name">创建新房间</label><input id="lb-room-name" class="pixel-input" maxlength="24" placeholder="房间名称（可留空）" value="${escapeHtml(v.roomNameDraft)}">
+      <button class="pixel-btn gold" data-action="create" type="button" ${controlsDisabled(blocked)}>创建房间</button></div>
+  </section>`;
+}
+
+function teamMembers(v:LobbyViewModel,room:RoomState,team:Team):string {
+  const members=room.members.filter(m=>m.team===team);
+  return `<section class="room-team ${team}" aria-label="${team==='blue'?'蓝方':'红方'}成员">
+    <h3>${team==='blue'?'蓝方':'红方'} · ${members.length} 人</h3>
+    ${members.map(member=>{
+      const champion=v.catalog?.[member.championId];
+      const color=v.colors.find(c=>c.id===member.preferredColorId);
+      return `<div class="room-member ${member.guestId===v.guestId?'mine':''}" data-member="${escapeHtml(member.guestId)}">
+        <span class="swatch-dot" style="background:${color?.hex??'#758cac'}"></span>
+        <div class="room-member-info"><strong>${escapeHtml(member.username)}${member.guestId===v.guestId?'<small>（我）</small>':''}</strong>
+          <small>${escapeHtml(champion?.name??member.championId)}${member.guestId===room.hostId?' · 房主':''}</small></div>
+        <div class="room-member-spells">${member.summoners.map(id=>SUMMONER_CHOICES[id]?`<span title="${SUMMONER_CHOICES[id].name}">${spellIcon(id)}</span>`:'').join('')}</div>
+        <span class="room-ready ${member.connected&&(member.ready||member.playerId)?'yes':''}">${!member.connected?'离线':member.playerId?'对战中':room.status==='playing'?'选择中':member.ready?'已准备':'未准备'}</span>
+      </div>`;
+    }).join('')||'<div class="room-team-empty">等待玩家加入</div>'}
+  </section>`;
+}
+
+function draftMarkup(v:LobbyViewModel,me:RoomMember,configurable:boolean):string{
+  const available=v.catalog?Object.keys(v.catalog) as ChampionId[]:[];
+  const roles=['全部','射手','战士','法师','刺客','坦克'];
+  const ids=available.filter(id=>v.roleFilter==='全部'||v.catalog![id].role.includes(v.roleFilter));
+  const color=v.colors.find(c=>c.id===me.preferredColorId)??v.colors[0];
+  const selected=v.catalog?.[me.championId];
+  const locked=!configurable||!!v.pending;
+  return `
+    <div class="room-draft-heading"><div><h3>我的对战配置</h3><p>${locked?'准备完成后不可修改；取消准备即可继续选择。':'选择阵营、英雄、召唤师技能与主题色。'}</p></div>
+      <div class="team-selector">
+        ${(['blue','red'] as const).map(team=>`<button type="button" class="team-btn ${team} ${me.team===team?'selected':''}" data-action="team" data-team="${team}" ${controlsDisabled(locked)}>${team==='blue'?'蓝方（左）':'红方（右）'}</button>`).join('')}
+      </div></div>
+    <div class="roster-filters"><span class="roster-count">英雄 ${available.length} 位</span>${roles.map(role=>`<button type="button" class="roster-filter ${v.roleFilter===role?'selected':''}" data-action="role" data-role="${role}">${role}</button>`).join('')}</div>
+    <div class="champ-grid" aria-label="英雄列表">${ids.map(id=>{
+      const m=v.catalog![id],chosen=me.championId===id;
+      return `<button type="button" class="champ-card ${chosen?'selected':''}" data-action="champion" data-champ="${id}" aria-pressed="${chosen}" ${controlsDisabled(locked)}>
+        <div class="champ-top"><canvas class="champ-preview" data-preview="${id}" width="72" height="72"></canvas>
+        <div><div class="champ-name">${escapeHtml(m.name)}</div><div class="champ-role">${escapeHtml(m.title)} · ${escapeHtml(m.role)}</div><div class="champ-role">射程: ${m.range}</div></div></div>
+      </button>`;
+    }).join('')}</div>
+    ${selected?`<section class="selected-kit" aria-label="所选英雄技能">${(['P','Q','W','E','R'] as const).map(key=>{const s=selected.skills[key];return `<div class="kit-skill"><strong class="skill-tag">${key==='P'?'被动':key} · ${escapeHtml(s.name)}</strong><span>${escapeHtml(s.shortDesc)}</span></div>`;}).join('')}</section>`:''}
+    <fieldset class="summoner-fieldset" ${controlsDisabled(locked)}>${summonSelectionMarkup(me.summoners)}</fieldset>
+    <div class="field-group room-color-group"><label>主题色 ${color?`<strong style="color:${color.hex}">${escapeHtml(color.name)}</strong>`:''}</label>
+      <div class="color-palette">${v.colors.map(c=>{
+        const selected=me.preferredColorId===c.id,taken=!selected&&v.room?.members.some(m=>m.guestId!==v.guestId&&m.preferredColorId===c.id);
+        return `<button type="button" class="color-swatch ${selected?'selected':''} ${taken?'taken':''}" data-action="color" data-color="${escapeHtml(c.id)}" aria-label="${escapeHtml(c.name)}" aria-pressed="${selected}" title="${escapeHtml(c.name)}${taken?'（已占用）':''}" style="background:${c.hex}" ${controlsDisabled(locked||!!taken)}></button>`;
+      }).join('')}</div></div>`;
+}
+
+function roomMarkup(v:LobbyViewModel,room:RoomState):string{
+  const a=roomActions(room,v.guestId),blocked=v.connStatus!=='connected'||!!v.pending;
+  return `
+    <section aria-label="当前房间" class="room-current">
+      <div class="room-current-heading"><div><div class="room-subheading">房间 ${escapeHtml(room.id)} · ${room.members.length}/${room.maxMembers}</div><h2>${escapeHtml(room.name)} <span class="room-state-pill ${room.status}">${roomStatusLabels[room.status]}</span></h2></div>
+        <button class="pixel-btn secondary" type="button" data-action="leave" ${controlsDisabled(blocked)}>返回大厅</button></div>
+      <div class="room-teams">${teamMembers(v,room,'blue')}${teamMembers(v,room,'red')}</div>
+      ${a.me?draftMarkup(v,a.me,a.canConfig&&!blocked):'<div class="room-empty">正在同步房间成员…</div>'}
+      <div class="room-start-footer">
+        ${a.waiting?`<div><strong>${a.allReady?'所有玩家已准备':a.me?.ready?'等待其他玩家准备':'选择配置后点击准备'}</strong><p>只有房主可以在所有玩家准备完成后开局。</p></div>
+          <div class="room-action-buttons"><button class="pixel-btn ${a.me?.ready?'secondary':'gold'}" data-action="ready" type="button" ${controlsDisabled(blocked||!a.canReady)}>${a.me?.ready?'取消准备':'准备'}</button>
+          ${a.host?`<button class="pixel-btn gold" data-action="start" type="button" ${controlsDisabled(blocked||!a.canStart)}>开始对战</button>`:''}</div>`:
+          a.late?`<div><strong>房间正在对战</strong><p>你可以先选边和英雄，再加入当前战斗。</p></div><button class="pixel-btn gold" data-action="enter" type="button" ${controlsDisabled(blocked||!a.canEnter)}>确认进入战斗</button>`:
+          '<div><strong>正在同步对战信息</strong><p>请等待服务器恢复你的战斗连接。</p></div>'}
+      </div>
+    </section>`;
+}
+
+export function lobbyMarkup(v:LobbyViewModel):string {
+  const connected=v.connStatus==='connected';
+  const label=connected?'已连接服务器':v.connStatus==='connecting'?'正在连接…':'未连接';
+  return `<div class="lobby-card room-lobby-card">
+    <div class="lobby-header"><div><div class="lobby-title">嚎哭深渊 · 像素大乱斗</div><div class="lobby-sub">游客大厅 · 多房间联机</div></div>
+      <div class="status-badge"><span class="status-dot ${v.connStatus}"></span><span>${label}${connected?' · '+v.pingMs+' ms':''}</span></div></div>
+    ${v.reconnectNotice?`<div class="reconnect-notice" role="status">${connected?'已恢复连接，正在同步房间。':'与服务器断开，正在尝试重连（不会主动离开房间）。'}</div>`:''}
+    <div class="room-identity-fields">
+      <div class="field-group"><label for="lb-username">游戏昵称 ${v.username?'· '+escapeHtml(v.username):''}</label><div class="room-inline-field"><input id="lb-username" class="pixel-input" maxlength="14" value="${escapeHtml(v.nameDraft)}" placeholder="输入昵称" ${controlsDisabled(!connected)}>
+      <button class="pixel-btn secondary" type="button" data-action="rename" ${controlsDisabled(!connected||!v.nameDraft.trim()||v.nameDraft.trim()===v.username)}>保存</button></div></div>
+      <div class="field-group"><label for="lb-url">服务器地址（局域网填主机 IP）</label><div class="room-inline-field"><input id="lb-url" class="pixel-input" value="${escapeHtml(v.serverUrl)}" placeholder="ws://192.168.x.x:3001"><button data-action="reconnect" class="pixel-btn secondary" type="button">重连</button></div></div>
+    </div>
+    ${v.error?`<div class="room-error" role="alert">${escapeHtml(v.error)}</div>`:''}
+    ${v.room?roomMarkup(v,v.room):listMarkup(v)}
+    <div class="room-control-hint">右键移动/攻击 · A+左键攻击移动 · Q/W/E/R 施法 · D/F 召唤师技能 · Ctrl+技能键升级 · Space 居中视角 · Tab 记分板</div>
+  </div>`;
+}

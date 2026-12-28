@@ -22,6 +22,10 @@ export function terrainDistance(map:MapConfig,structures:SnapshotStructure[],p:P
   for(const s of structures){if(!s.alive)continue;const hit=rayCircle(x,y,dx,dy,s.x,s.y,r+s.radius);if(hit!==null)end=Math.min(end,hit);}
   return Math.max(0,end);
 }
+export function groundSpellPoint(map:MapConfig,p:SnapshotPlayer,aim:AimPoint,range:number,margin=0):AimPoint{
+  const d=direction(p,aim,p.facing),length=Math.min(d.distance,range);
+  return{x:Math.max(map.bridgeLeft+margin,Math.min(map.bridgeRight-margin,p.x+d.dx*length)),y:Math.max(map.bridgeTop+margin,Math.min(map.bridgeBottom-margin,p.y+d.dy*length))};
+}
 export function groundLanding(map:MapConfig,structures:SnapshotStructure[],p:SnapshotPlayer,aim:AimPoint,geometry:SkillGeometry):AimPoint {
   const {dx,dy,distance}=direction(p,aim,p.facing),range=Math.min(distance,geometry.range);
   const limit=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));

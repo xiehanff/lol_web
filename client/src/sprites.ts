@@ -1,4 +1,5 @@
-import type { ChampionId, Team, ThemeColorDef } from './protocol';
+import {drawTibbersArt} from './newHeroArt';
+import type { ChampionId, Team, ThemeColorDef, MinionKind } from './protocol';
 
 import { drawHeroArt, type HeroPose } from './heroArt';
 
@@ -37,6 +38,25 @@ const MINION_CASTER: string[] = [
   '.....OO..OO..OO.',
   '................',
   '................',
+  '................',
+];
+
+const MINION_CANNON: string[] = [
+  '................',
+  '................',
+  '....OOOO........',
+  '...OTTLLO.......',
+  '..OTTTTTTO......',
+  '..OTEEETTO......',
+  '...OOOTOO.......',
+  '..OGGGGGGGOOOOO.',
+  '.OGCTTTTTCCCCCYO',
+  '.OGCTTTTTCOOOOO.',
+  '.OODGGGGGGGOO...',
+  '...OGGGGGGGO....',
+  '..OGCOOOOCGO....',
+  '..OGCO..OCGO....',
+  '...OO....OO.....',
   '................',
 ];
 
@@ -91,20 +111,26 @@ export function getChampionSprite(
   themeColor: ThemeColorDef,
   frame: HeroPose,
   flipX: boolean,
-  scale = 2
+  scale = 2,empowered=false,bladeGlow=0
 ): HTMLCanvasElement {
-  const key = `c:${championId}:${themeColor.hex}:${frame}:${flipX ? 1 : 0}:${scale}`;
+  const key = `c:${championId}:${themeColor.hex}:${frame}:${flipX ? 1 : 0}:${scale}:${empowered?1:0}:${bladeGlow}`;
   const hit = cache.get(key);
   if (hit) return hit;
 
-  const canvas = drawHeroArt(championId, themeColor, frame, flipX, scale);
+  const canvas = drawHeroArt(championId, themeColor, frame, flipX, scale,empowered,bladeGlow);
   cache.set(key, canvas);
   return canvas;
 }
 
+export function getTibbersSprite(team:Team,pose:HeroPose,flip:boolean):HTMLCanvasElement{
+  const key=`tibbers:${team}:${pose}:${flip}`;const hit=cache.get(key);if(hit)return hit;
+  const color:ThemeColorDef=team==='blue'?{id:'blue',name:'blue',hex:'#3b82f6',light:'#93c5fd',dark:'#1e3a8a'}:{id:'red',name:'red',hex:'#ef4444',light:'#fca5a5',dark:'#7f1d1d'};
+  const canvas=drawTibbersArt(color,pose,flip,3);cache.set(key,canvas);return canvas;
+}
+
 export function getMinionSprite(
   team: Team,
-  kind: 'melee' | 'caster',
+  kind: MinionKind,
   flipX: boolean,
   scale = 2
 ): HTMLCanvasElement {
@@ -130,7 +156,7 @@ export function getMinionSprite(
           E: '#fee2e2',
           Y: '#fb923c',
         };
-  const matrix = kind === 'melee' ? MINION_MELEE : MINION_CASTER;
+  const matrix = kind === 'melee' ? MINION_MELEE : kind==='cannon'?MINION_CANNON:MINION_CASTER;
   const canvas = renderMatrix(matrix, palette, scale, flipX);
   cache.set(key, canvas);
   return canvas;

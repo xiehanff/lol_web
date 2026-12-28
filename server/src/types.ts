@@ -1,16 +1,21 @@
+import type {SummonerId,SummonerSlot} from './summonerSpells.js';
 import type { WebSocket } from 'ws';
 import type { ChampionId } from './champions.js';
 import type { ThemeColorDef } from './constants.js';
-import type { CCType, SkillKey, Team, VfxEvent } from './protocol.js';
+import type { CCType, SkillKey, Team, VfxEvent, MinionKind } from './protocol.js';
 
 export interface ShieldEntry {
   source: 'malphite_p' | 'vi_p' | 'other';
+  magicOnly?:boolean;
+  blocksControl?:boolean;
   amount: number;
+  reflect?:{sourceId:string;damage:number;hitIds:Set<string>};
+  contributorId?:string;
   remaining: number; // Infinity for persistent until broken (Malphite passive)
 }
 
 export interface ActiveDash {
-  kind: 'vayne_q' | 'malphite_r' | 'vi_q' | 'vi_r' | 'knockback';
+  kind: 'vayne_q' | 'malphite_r' | 'vi_q' | 'vi_r' | 'knockback' | 'hero_dash';
   targetX: number;
   targetY: number;
   startX: number;
@@ -25,10 +30,14 @@ export interface ActiveDash {
   traveled: number;
   sourceId?: string;
   targetId?: string; // For Vi R
+  resumeAttackTargetId?: string; // Direct attack after Vayne Q, only if still in range
   chargeRatio?: number; // For Vi Q
   wallSlamPending?: boolean; // For Vayne E knockback
   wallSlamBonusDmg?: number;
   hitIds?: Set<string>;
+  onArrive?: (target:CombatUnit)=>void;
+  onPointArrive?:()=>void;
+  onStep?:(startX:number,startY:number,endX:number,endY:number)=>void;
 }
 
 export interface PendingCast {
@@ -47,12 +56,19 @@ export interface ComputedStats {
   as: number;
   ms: number;
   range: number;
+  critChancePct:number;
+  abilityHaste:number;
+  skillAmpPct:number;
 }
+
+export interface CharmStatus {sourceId:string;remaining:number;speedPct:number;}
 
 export interface PlayerEntity {
   kind: 'player';
   id: string;
   ws: WebSocket;
+  devTraining?:{noCooldown:boolean;infiniteResource:boolean};
+  trainingDummy?:{ownerId:string;x:number;y:number};
   joined: boolean;
   username: string;
   championId: ChampionId;
@@ -76,11 +92,22 @@ export interface PlayerEntity {
   skillPoints: number;
   ranks: { Q: number; W: number; E: number; R: number };
   cooldowns: { Q: number; W: number; E: number; R: number };
+  summoners:[SummonerId,SummonerId];
+  summonerCooldowns:Record<SummonerSlot,number>;
+  summonerState:Record<string,number>;
+  summonerTargets:Partial<Record<SummonerSlot,string>>;
+  exhaust?:{remaining:number;damageReduction:number};
 
   kills: number;
+  multiKillCount:number;
+  lastChampionKillTime?:number;
   deaths: number;
   assists: number;
+  turretKills:number;
+  turretAssists:number;
+  critProgress:number;
   cs: number;
+  cannonCs:number;
   damageDealt: number;
   alive: boolean;
   respawnTimer: number;
@@ -90,10 +117,23 @@ export interface PlayerEntity {
   attackTargetId: string | null;
   attackMoveTarget: { x: number; y: number } | null;
   pendingCast: PendingCast | null;
+  resumeAttackOnlyInRange?:boolean;
   aaCooldown: number;
   aaWindup: number;
   aaWindupTargetId: string | null;
   aaEmpoweredSnapshot: boolean;
+
+  // New kits own their state; reset only at match/respawn boundaries.
+  heroState: Record<string,number>;
+  heroMatchState: Record<string,number>;
+  attackDamageReduction?:{amount:number;remaining:number};
+  charm?:CharmStatus;
+  heroMarks: Map<string,number>;
+  heroTarget?: string;
+  rootRemaining:number;
+  silenceRemaining:number;
+  blindRemaining?:number;
+  moveSpeedBonusActive?:boolean;
 
   // Status & buffs
   shields: ShieldEntry[];
@@ -119,6 +159,7 @@ export interface PlayerEntity {
 
   // Damage tracking for assists & Vayne R
   recentDamagers: Map<string, number>; // attackerId -> gameTime
+  recentAssistants:Map<string,number>; // effective crowd control/support
   recentVictimsDamaged: Map<string, number>; // victimId -> gameTime
 
   // Vayne state
@@ -160,7 +201,12 @@ export interface MinionEntity {
   kind: 'minion';
   id: string;
   team: Team;
-  minionType: 'melee' | 'caster';
+  minionType: MinionKind;
+  blindRemaining?:number;
+  charm?:CharmStatus;
+  rootRemaining:number;
+  summon?:{ownerId:string;remaining:number;auraRadius:number;auraDps:number;auraTimer:number};
+  attackTimer: number;
   x: number;
   y: number;
   z: number;
@@ -194,6 +240,8 @@ export interface StructureEntity {
   id: string;
   team: Team;
   structureType: 'turret' | 'nexus';
+  protectedBy: string[];
+  contributors:Set<string>;
   x: number;
   y: number;
   radius: number;
@@ -209,14 +257,17 @@ export interface StructureEntity {
   targetId: string | null;
   rampStacks: number; // Turret ramping damage vs champions
   rampTargetId: string | null;
-  lastAggroSwap: number;
 }
 
 export type CombatUnit = PlayerEntity | MinionEntity | StructureEntity;
 
 export interface ProjectileEntity {
+  followEpoch?:number|null;
+  ownerLife?:PlayerEntity['heroState'];
   id: string;
-  kind: 'vayne_aa' | 'vayne_e' | 'malphite_q' | 'turret_shot' | 'minion_shot';
+  kind: 'vayne_aa' | 'vayne_e' | 'malphite_q' | 'turret_shot' | 'minion_shot' | 'hero_homing' | 'hero_aa';
+  visual?:string;
+  onHit?:(target:CombatUnit,dealt:number)=>void;
   team: Team;
   ownerId: string;
   ownerColor: string;
@@ -229,6 +280,7 @@ export interface ProjectileEntity {
   radius: number;
   damage: number;
   dmgType: 'physical' | 'magic' | 'true';
+  critical?:boolean;
   sourceTag: string;
   // Special flags
   empowered?: boolean;
@@ -269,8 +321,9 @@ export interface GameRoomContext {
   emitEffect(event: Omit<VfxEvent, 'id'>): void;
   getUnit(id: string): CombatUnit | null;
   getTeamUnits(team: Team): CombatUnit[];
-  broadcastKillFeed(killer: CombatUnit | null, victim: PlayerEntity): void;
+  broadcastKillFeed(killer: CombatUnit | null, victim: PlayerEntity,assistants:PlayerEntity[],multiKill:number): void;
   switchTurretAggro(attacker: PlayerEntity, victim: PlayerEntity): void;
-  isEnemyVisibleToTeam(target: PlayerEntity, viewerTeam: Team): boolean;
+  isEnemyVisibleToTeam(target: PlayerEntity, viewerTeam: Team, ignoreUntargetable?:boolean): boolean;
+  addPlayerXp(p: PlayerEntity, amount: number): void;
   grantXp(team: Team, x: number, y: number, amount: number, killerId?: string): void;
 }

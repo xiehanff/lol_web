@@ -1,0 +1,197 @@
+{
+  "name": "日女",
+  "title": "曙光女神",
+  "role": "坦克 / 强开团保护",
+  "baseStats": {
+    "radius": 26,
+    "ms": 325,
+    "hp": 650,
+    "hpPerLv": 110,
+    "mp": 320,
+    "mpPerLv": 40,
+    "hpRegen": 7.5,
+    "hpRegenPerLv": 0.6,
+    "mpRegen": 8.5,
+    "mpRegenPerLv": 0.6,
+    "armor": 42,
+    "armorPerLv": 4.7,
+    "mr": 32,
+    "mrPerLv": 2.75
+  },
+  "basicAttack": {
+    "range": 65,
+    "ad": 60,
+    "adPerLv": 3.0,
+    "as": 0.625,
+    "asPerLvPct": 0.016,
+    "windupMax": 0.18,
+    "windupFactor": 0.22,
+    "animationSeconds": 0.43,
+    "projectile": null,
+    "windupTolerance": 8
+  },
+  "skills": {
+    "P": {
+      "params": {
+        "duration": 2,
+        "baseDamage": 18,
+        "damagePerLevel": 4
+      },
+      "display": {
+        "name": "日光",
+        "shortDesc": "友方英雄可触发日光标记",
+        "details": "伤害技能标记非建筑敌人，其他友方英雄造成伤害时消耗标记并造成额外魔法伤害；自己或小兵不能引爆。",
+        "stats": "持续 {duration}s | 伤害 {baseDamage} + 每级 {damagePerLevel}",
+        "castType": "passive"
+      }
+    },
+    "Q": {
+      "geometryKind": "empower",
+      "params": {
+        "mana": 35,
+        "cd": [
+          6,
+          6,
+          6,
+          6,
+          6
+        ],
+        "bonusRange": 12,
+        "duration": 4,
+        "damage": [
+          40,
+          60,
+          80,
+          100,
+          120
+        ],
+        "stunDuration": 1
+      },
+      "display": {
+        "name": "破晓之盾",
+        "shortDesc": "重置普攻，强化盾击并晕眩",
+        "details": "重置普攻，下一次命中非建筑目标造成额外魔法伤害并晕眩。",
+        "stats": "CD {cd}s | 额外伤害 {damage} | 眩晕 {stunDuration}s",
+        "castType": "self"
+      }
+    },
+    "W": {
+      "geometryKind": "area",
+      "params": {
+        "mana": 60,
+        "cd": [
+          14,
+          13,
+          12,
+          11,
+          10
+        ],
+        "radius": 125,
+        "duration": 3,
+        "extendDuration": 3,
+        "resist": [
+          20,
+          25,
+          30,
+          35,
+          40
+        ],
+        "damage": [
+          65,
+          100,
+          135,
+          170,
+          205
+        ]
+      },
+      "display": {
+        "name": "日蚀",
+        "shortDesc": "提升双抗，延迟爆炸",
+        "details": "获得护甲和魔抗，{duration}s后爆炸，命中敌人时额外延长双抗持续时间。",
+        "stats": "CD {cd}s | 双抗 {resist} | 伤害 {damage}",
+        "castType": "self"
+      }
+    },
+    "E": {
+      "geometryKind": "line",
+      "params": {
+        "mana": 55,
+        "cd": [
+          12,
+          11,
+          10,
+          9,
+          8
+        ],
+        "range": 345,
+        "corridorRadius": 18,
+        "speed": 1450,
+        "dashSpeed": 1500,
+        "damage": [
+          55,
+          85,
+          115,
+          145,
+          175
+        ],
+        "rootDuration": 0.65,
+        "castSeconds": 0.12
+      },
+      "display": {
+        "name": "天顶之刃",
+        "shortDesc": "重置普攻，直线穿透并向最后一个敌方英雄突进",
+        "details": "成功施放重置普攻冷却；剑芒沿直线造成伤害，末端命中的最后一个敌方英雄被禁锢，随后向其突进；自身受位移禁止时仅伤害，不突进。",
+        "stats": "射程 {range} | CD {cd}s | 伤害 {damage} | 禁锢 {rootDuration}s",
+        "castType": "direction"
+      }
+    },
+    "R": {
+      "geometryKind": "ground",
+      "params": {
+        "mana": 100,
+        "cd": [
+          90,
+          75,
+          60
+        ],
+        "range": 535,
+        "radius": 140,
+        "innerRadius": 65,
+        "delay": 0.65,
+        "damage": [
+          135,
+          210,
+          285
+        ],
+        "stunDuration": 1.5,
+        "slowPct": 0.8,
+        "slowDuration": 1.5,
+        "castSeconds": 0.2
+      },
+      "display": {
+        "name": "日炎耀斑",
+        "shortDesc": "延迟区域爆炸，中间眩晕外围减速",
+        "details": "延迟{delay}s后，中心敌人眩晕，外围敌人减速；整个区域造成魔法伤害。",
+        "stats": "射程 {range} | 半径 {radius} | 中心 {innerRadius} | 伤害 {damage}",
+        "castType": "ground"
+      }
+    }
+  },
+  "growth": {
+    "perLevel": {
+      "critChancePct": 0.0015,
+      "abilityHaste": 0.75,
+      "skillAmpPct": 0.005
+    },
+    "perKill": {
+      "maxHp": 33,
+      "bonusAd": 1.6,
+      "armor": 1.9,
+      "mr": 2.0,
+      "attackSpeedPct": 0.006,
+      "critChancePct": 0.002,
+      "abilityHaste": 1.0,
+      "skillAmpPct": 0.007
+    }
+  }
+}

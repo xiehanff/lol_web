@@ -1,7 +1,13 @@
+import {rosterSkillShapes} from './rosterSkillIcons';
+import {expandedSkillShapes} from './expandedSkillIcons';
+import {newSkillShapes} from './newSkillIcons';
 import type { ChampionId, SkillKey } from './protocol';
 
 // Original compact geometric glyphs, one for each ability (no external assets).
-const shapes: Record<ChampionId, Record<SkillKey | 'P', string>> = {
+const shapes: Record<string, Record<SkillKey | 'P', string>> = {
+  ...newSkillShapes,
+  ...expandedSkillShapes,
+  ...rosterSkillShapes,
   vayne: {
     P: 'M3 13 12 4 21 13 15 12 12 19 9 12Z',
     Q: 'M4 14 9 6 17 5 21 11 17 18 8 19 5 16 12 16 15 12 12 9 8 12Z',

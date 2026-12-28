@@ -1,0 +1,218 @@
+{
+  "name": "卢锡安",
+  "title": "圣枪游侠",
+  "role": "射手 / 技能穿插普攻",
+  "baseStats": {
+    "radius": 22,
+    "ms": 335,
+    "hp": 575,
+    "hpPerLv": 91,
+    "mp": 320,
+    "mpPerLv": 40,
+    "hpRegen": 4,
+    "hpRegenPerLv": 0.55,
+    "mpRegen": 7.5,
+    "mpRegenPerLv": 0.65,
+    "armor": 27,
+    "armorPerLv": 3.7,
+    "mr": 30,
+    "mrPerLv": 1.3
+  },
+  "basicAttack": {
+    "range": 315,
+    "ad": 62,
+    "adPerLv": 2.85,
+    "as": 0.804,
+    "asPerLvPct": 0.055,
+    "windupMax": 0.15,
+    "windupFactor": 0.22,
+    "animationSeconds": 0.25,
+    "projectile": {
+      "speed": 1650,
+      "radius": 5,
+      "empoweredRadius": 7
+    },
+    "windupTolerance": 18,
+    "asGrowthExponent": 1.15
+  },
+  "skills": {
+    "P": {
+      "params": {
+        "duration": 3.5,
+        "secondDamageRatio": 0.4,
+        "secondDamagePerLevel": 0.008,
+        "maxSecondDamageRatio": 0.58,
+        "structureSecondDamageRatio": 0.35,
+        "secondProjectileSpeed": 1650,
+        "secondProjectileRadius": 5
+      },
+      "display": {
+        "name": "圣光银弹",
+        "shortDesc": "技能后下一次普攻双枪，命中缩短位移冷却",
+        "details": "成功施法后{duration}s内下一次普攻发射双枪。首发命中后，同一目标仍存活才发射独立的第二发；每次普攻只结算一次普通暴击和普攻计时。对建筑第二发倍率{pct:structureSecondDamageRatio}，不返还位移冷却。",
+        "stats": "第二发 {pct:secondDamageRatio} AD + 每级 {pct:secondDamagePerLevel} AD | 上限 {pct:maxSecondDamageRatio}",
+        "castType": "passive"
+      }
+    },
+    "Q": {
+      "geometryKind": "target",
+      "params": {
+        "mana": [
+          50,
+          55,
+          60,
+          65,
+          70
+        ],
+        "cd": [
+          9,
+          8.5,
+          8,
+          7.5,
+          7
+        ],
+        "range": 315,
+        "lineRange": 415,
+        "corridorRadius": 14,
+        "damage": [
+          75,
+          100,
+          125,
+          150,
+          175
+        ],
+        "bonusAdRatio": 0.75,
+        "castSeconds": 0.22
+      },
+      "display": {
+        "name": "透体圣光",
+        "shortDesc": "锁定近处敌人，短暂蓄势后贯穿直线",
+        "details": "在{range}距离内锁定非建筑敌人，蓄势{castSeconds}s后向目标方向发射{lineRange}长的圣光。同一直线内所有敌人各受到一次物理伤害，能借前排小兵击中后方英雄。",
+        "stats": "耗蓝 {mana} | CD {cd}s | 伤害 {damage} + {pct:bonusAdRatio} 额外AD",
+        "castType": "target"
+      }
+    },
+    "W": {
+      "geometryKind": "line",
+      "params": {
+        "mana": 60,
+        "cd": [
+          13,
+          12,
+          11,
+          10,
+          9
+        ],
+        "range": 470,
+        "corridorRadius": 13,
+        "radius": 90,
+        "speed": 850,
+        "damage": [
+          60,
+          85,
+          110,
+          135,
+          160
+        ],
+        "bonusAdRatio": 0.3,
+        "markDuration": 5,
+        "speedBonusPct": [
+          0.12,
+          0.14,
+          0.16,
+          0.18,
+          0.2
+        ],
+        "speedDuration": 1.5,
+        "castSeconds": 0.16
+      },
+      "display": {
+        "name": "热诚烈弹",
+        "shortDesc": "弹丸碰撞爆裂并标记，后续命中获得移速",
+        "details": "发射至多{range}距离的弹丸，碰到首个非建筑敌人或达到终点时引爆，伤害并标记爆心{radius}范围内敌人{markDuration}s。自己后续普攻或技能命中标记敌人时刷新移速加成{speedDuration}s。",
+        "stats": "耗蓝 {mana} | CD {cd}s | 伤害 {damage} | 移速 +{pct:speedBonusPct}",
+        "castType": "direction"
+      }
+    },
+    "E": {
+      "geometryKind": "dash",
+      "params": {
+        "mana": [
+          40,
+          30,
+          20,
+          10,
+          0
+        ],
+        "cd": [
+          18,
+          16.5,
+          15,
+          13.5,
+          12
+        ],
+        "range": 125,
+        "speed": 660,
+        "passiveHitRefund": 1,
+        "passiveChampionHitRefund": 2
+      },
+      "display": {
+        "name": "冷酷追击",
+        "shortDesc": "短距离滑步，重置普攻",
+        "details": "向选定方向位移至多{range}距离，地形和地图边缘能截断位移；施法成功重置普攻；按全英雄公共的近期普攻与技能命中追击规则自动续接攻击。被动双枪每发命中英雄减少冷却{passiveChampionHitRefund}s，命中小兵减少{passiveHitRefund}s。",
+        "stats": "耗蓝 {mana} | CD {cd}s | 位移距离 {range}",
+        "castType": "direction"
+      }
+    },
+    "R": {
+      "geometryKind": "line",
+      "params": {
+        "mana": 100,
+        "cd": [
+          110,
+          95,
+          80
+        ],
+        "range": 650,
+        "corridorRadius": 23.8,
+        "speed": 1550,
+        "duration": 2.7,
+        "bulletCount": [
+          16,
+          20,
+          24
+        ],
+        "damage": [
+          18,
+          24,
+          30
+        ],
+        "adRatio": 0.18
+      },
+      "display": {
+        "name": "圣枪洗礼",
+        "shortDesc": "固定方向持续射击，可移动调整位置",
+        "details": "在{duration}s内向首次施法的固定方向发射{bulletCount}枚有限射程弹丸，每发都由首个非建筑敌人挡下，无法同时普通攻击或使用Q/W；可以移动和施放E，重按R或被硬控制则结束扫射。",
+        "stats": "射程 {range} | 每发 {damage} + {pct:adRatio} AD | CD {cd}s",
+        "castType": "direction"
+      }
+    }
+  },
+  "growth": {
+    "perLevel": {
+      "critChancePct": 0.0085,
+      "abilityHaste": 0.5,
+      "skillAmpPct": 0.0042
+    },
+    "perKill": {
+      "maxHp": 16,
+      "bonusAd": 2.2,
+      "armor": 0.72,
+      "mr": 0.53,
+      "attackSpeedPct": 0.016,
+      "critChancePct": 0.014,
+      "abilityHaste": 0.75,
+      "skillAmpPct": 0.007
+    }
+  }
+}

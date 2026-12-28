@@ -1,0 +1,222 @@
+{
+  "name": "狐狸",
+  "title": "九尾妖狐",
+  "role": "法师 / 灵活突进与魅惑",
+  "baseStats": {
+    "radius": 22,
+    "ms": 335,
+    "hp": 580,
+    "hpPerLv": 90,
+    "mp": 365,
+    "mpPerLv": 31,
+    "hpRegen": 5.5,
+    "hpRegenPerLv": 0.55,
+    "mpRegen": 8,
+    "mpRegenPerLv": 0.65,
+    "armor": 22,
+    "armorPerLv": 3.35,
+    "mr": 30,
+    "mrPerLv": 1.4
+  },
+  "basicAttack": {
+    "range": 320,
+    "ad": 53,
+    "adPerLv": 2.25,
+    "as": 0.65,
+    "asPerLvPct": 0.02,
+    "windupMax": 0.18,
+    "windupFactor": 0.22,
+    "animationSeconds": 0.34,
+    "projectile": {
+      "speed": 1300,
+      "radius": 6,
+      "empoweredRadius": 8
+    },
+    "windupTolerance": 20
+  },
+  "skills": {
+    "P": {
+      "params": {
+        "minionStacks": 9,
+        "minionBaseHeal": 35,
+        "minionHealMaxHpRatio": 0.03,
+        "takedownBaseHeal": 70,
+        "takedownHealMaxHpRatio": 0.07,
+        "takedownWindow": 3
+      },
+      "display": {
+        "name": "摄魂夺魄",
+        "shortDesc": "补兵积攒灵魂，近期参与英雄击杀额外回血",
+        "details": "每亲自击杀{minionStacks}个普通敌方小兵恢复生命；亲自击杀或助攻此前{takedownWindow}s内自己造成过伤害的敌方英雄时额外回血。仅存活时生效，死亡清空小兵进度。",
+        "stats": "小兵续航 {minionBaseHeal} + {pct:minionHealMaxHpRatio} 最大生命 | 英雄击杀续航 {takedownBaseHeal} + {pct:takedownHealMaxHpRatio} 最大生命",
+        "castType": "passive"
+      }
+    },
+    "Q": {
+      "geometryKind": "line",
+      "params": {
+        "mana": [
+          55,
+          60,
+          65,
+          70,
+          75
+        ],
+        "cd": [
+          8,
+          7.5,
+          7,
+          6.5,
+          6
+        ],
+        "range": 504,
+        "corridorRadius": 22,
+        "missileSpeed": 900,
+        "returnSpeed": 1050,
+        "returnMaxRange": 850,
+        "damage": [
+          45,
+          65,
+          85,
+          105,
+          125
+        ],
+        "castSeconds": 0.16
+      },
+      "display": {
+        "name": "欺诈宝珠",
+        "shortDesc": "宝珠贯穿敌人，去程魔法伤害、回程真伤",
+        "details": "发射贯穿宝珠，去程造成魔法伤害，抵达射程终点或边缘后向折返时自己的位置返回，回程造成真实伤害。同一敌人每段最多受伤一次。",
+        "stats": "去程 {range} | 单段伤害 {damage} | 回程最大 {returnMaxRange} | CD {cd}s",
+        "castType": "direction"
+      }
+    },
+    "W": {
+      "geometryKind": "area",
+      "params": {
+        "mana": 40,
+        "cd": [
+          9,
+          8.5,
+          8,
+          7.5,
+          7
+        ],
+        "range": 260,
+        "orbCount": 3,
+        "orbDuration": 1.5,
+        "fireInterval": 0.16,
+        "damage": [
+          45,
+          65,
+          85,
+          105,
+          125
+        ],
+        "repeatDamageRatio": 0.35,
+        "missileSpeed": 1050,
+        "missileRadius": 8,
+        "moveSpeedBonusPct": 0.3,
+        "moveSpeedDuration": 1.25
+      },
+      "display": {
+        "name": "妖异狐火",
+        "shortDesc": "加速，三团狐火自动追击附近目标",
+        "details": "获得{pct:moveSpeedBonusPct}移速加成{moveSpeedDuration}s，并在{orbDuration}s内依次射出{orbCount}团狐火；优先刚刚魅惑的目标，再选可见英雄及最近小兵。命中相同目标的后续狐火仅造成{pct:repeatDamageRatio}伤害。",
+        "stats": "搜索 {range} | 首次伤害 {damage} | 重复 {pct:repeatDamageRatio} | CD {cd}s",
+        "castType": "self"
+      }
+    },
+    "E": {
+      "geometryKind": "line",
+      "params": {
+        "mana": 65,
+        "cd": [
+          12,
+          11.5,
+          11,
+          10.5,
+          10
+        ],
+        "range": 440,
+        "corridorRadius": 18,
+        "missileSpeed": 1000,
+        "damage": [
+          80,
+          115,
+          150,
+          185,
+          220
+        ],
+        "charmDuration": [
+          1.15,
+          1.25,
+          1.35,
+          1.45,
+          1.55
+        ],
+        "charmSpeedPct": 0.65,
+        "castSeconds": 0.18
+      },
+      "display": {
+        "name": "魅惑妖术",
+        "shortDesc": "爱心命中首个敌人，使其不受控制地走向自己",
+        "details": "向指定方向发射爱心，首个敌人受到魔法伤害并被魅惑；持续期间无法自主行动或攻击施法，以{pct:charmSpeedPct}移速走向阿狸。",
+        "stats": "射程 {range} | 伤害 {damage} | 魅惑 {charmDuration}s | CD {cd}s",
+        "castType": "direction"
+      }
+    },
+    "R": {
+      "geometryKind": "dash",
+      "params": {
+        "mana": 100,
+        "cd": [
+          95,
+          80,
+          65
+        ],
+        "range": 200,
+        "radius": 245,
+        "dashSpeed": 900,
+        "charges": 3,
+        "windowDuration": 10,
+        "recastDelay": 0.7,
+        "maxTargets": 3,
+        "missileSpeed": 1100,
+        "missileRadius": 10,
+        "damage": [
+          75,
+          110,
+          145
+        ],
+        "bonusChargesPerTakedown": 1,
+        "maxBonusCharges": 2,
+        "takedownExtend": 2.5
+      },
+      "display": {
+        "name": "灵魄突袭",
+        "shortDesc": "短冲刺后自动发射灵魄，击杀参与可补充次数",
+        "details": "首次施放消耗法力并开启{windowDuration}s窗口，共{charges}次冲刺；之后每{recastDelay}s可免费再次施放。每次安全冲刺后向附近最多{maxTargets}个不同敌人发射灵魄，优先英雄。窗口内触发被动英雄击杀恢复时增加{bonusChargesPerTakedown}次冲刺（累计额外最多{maxBonusCharges}次，储存上限{charges}次），窗口延长{takedownExtend}s且剩余不超过初始时间；结束时进入冷却。",
+        "stats": "位移 {range} | 索敌半径 {radius} | 单次伤害 {damage} | CD {cd}s",
+        "castType": "direction"
+      }
+    }
+  },
+  "growth": {
+    "perLevel": {
+      "critChancePct": 0.002,
+      "abilityHaste": 1.35,
+      "skillAmpPct": 0.015
+    },
+    "perKill": {
+      "maxHp": 15,
+      "bonusAd": 1.0,
+      "armor": 0.5,
+      "mr": 0.6,
+      "attackSpeedPct": 0.006,
+      "critChancePct": 0.003,
+      "abilityHaste": 2.2,
+      "skillAmpPct": 0.02
+    }
+  }
+}

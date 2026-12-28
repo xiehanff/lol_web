@@ -2,6 +2,7 @@ import type { MapConfig, SnapshotRelic } from './protocol';
 
 export class MapRenderer {
   private bgCanvas: HTMLCanvasElement | null = null;
+  private builtMap:MapConfig|null=null;
   private snowflakes: { x: number; y: number; s: number; vx: number; vy: number; a: number }[] = [];
 
   constructor() {
@@ -17,8 +18,10 @@ export class MapRenderer {
     }
   }
 
-  private ensureBuilt(map: MapConfig): HTMLCanvasElement {
-    if (this.bgCanvas) return this.bgCanvas;
+  getBackground(map: MapConfig): HTMLCanvasElement {
+    if (this.bgCanvas && this.builtMap===map) return this.bgCanvas;
+    this.builtMap=map;
+    for(const flake of this.snowflakes){flake.x=Math.random()*map.worldW;flake.y=Math.random()*map.worldH;}
     // Render at 1/2 resolution then scale 2x with imageSmoothingEnabled=false for crisp pixel art!
     const scale = 2;
     const w = Math.floor(map.worldW / scale);
@@ -139,21 +142,6 @@ export class MapRenderer {
     return c;
   }
 
-  drawBackground(
-    ctx: CanvasRenderingContext2D,
-    map: MapConfig,
-    camX: number,
-    camY: number,
-    viewW: number,
-    viewH: number
-  ): void {
-    const bg = this.ensureBuilt(map);
-    const prev = ctx.imageSmoothingEnabled;
-    ctx.imageSmoothingEnabled = false;
-    ctx.drawImage(bg, 0, 0, map.worldW, map.worldH);
-    ctx.imageSmoothingEnabled = prev;
-  }
-
   drawBushes(
     ctx: CanvasRenderingContext2D,
     map: MapConfig,
@@ -219,6 +207,7 @@ export class MapRenderer {
       }
 
       if (r.available) {
+        ctx.save();ctx.strokeStyle='#7ce3ab';ctx.lineWidth=1.5;ctx.setLineDash([4,4]);ctx.beginPath();ctx.arc(r.x,r.y,r.pickupRadius,0,Math.PI*2);ctx.stroke();ctx.restore();
         const bob = Math.sin(time * 4) * 5;
         ctx.save();
         ctx.translate(r.x, r.y + bob);
@@ -240,7 +229,7 @@ export class MapRenderer {
         ctx.fillStyle = 'rgba(148, 163, 184, 0.85)';
         ctx.font = 'bold 12px monospace';
         ctx.textAlign = 'center';
-        ctx.fillText(`${r.respawnIn}s`, r.x, r.y + 4);
+        ctx.fillStyle='#b9cdd6';ctx.fillText(`符文 ${r.respawnIn}s`, r.x, r.y + 4);
         ctx.restore();
       }
     }

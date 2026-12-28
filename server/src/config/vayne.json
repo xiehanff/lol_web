@@ -1,0 +1,200 @@
+{
+  "name": "薇恩",
+  "title": "暗夜猎手",
+  "role": "射手 / 真伤收割",
+  "baseStats": {
+    "radius": 22,
+    "ms": 330,
+    "hp": 550,
+    "hpPerLv": 90,
+    "mp": 232,
+    "mpPerLv": 35,
+    "hpRegen": 3.5,
+    "hpRegenPerLv": 0.55,
+    "mpRegen": 7,
+    "mpRegenPerLv": 0.4,
+    "armor": 23,
+    "armorPerLv": 3.5,
+    "mr": 30,
+    "mrPerLv": 1.25
+  },
+  "basicAttack": {
+    "range": 340,
+    "ad": 60,
+    "adPerLv": 2.8,
+    "as": 0.658,
+    "asPerLvPct": 0.06,
+    "windupMax": 0.14,
+    "windupFactor": 0.22,
+    "animationSeconds": 0.22,
+    "projectile": {
+      "speed": 1900,
+      "radius": 6,
+      "empoweredRadius": 9
+    },
+    "windupTolerance": 25,
+    "asGrowthExponent": 1.15
+  },
+  "skills": {
+    "P": {
+      "params": {
+        "searchRange": 800,
+        "moveSpeed": 30,
+        "ultimateMoveSpeed": 90,
+        "forwardDot": 0.35
+      },
+      "display": {
+        "name": "暗夜猎手",
+        "shortDesc": "朝敌方英雄移动加速",
+        "details": "朝{searchRange}范围内可见敌方英雄移动时提高移动速度；开启终极时刻进一步提升。",
+        "stats": "移速 +{moveSpeed}，R 时 +{ultimateMoveSpeed}",
+        "castType": "passive"
+      }
+    },
+    "Q": {
+      "params": {
+        "mana": 30,
+        "cd": [
+          6,
+          5,
+          4,
+          3,
+          2
+        ],
+        "bonusAdRatio": [
+          0.75,
+          0.84,
+          0.93,
+          1.02,
+          1.1
+        ],
+        "dashDist": 90,
+        "dashSpeed": 420,
+        "empowerDuration": 3,
+        "invisDuration": 1,
+        "dashTimeGrace": 0.05
+      },
+      "display": {
+        "name": "闪避突袭",
+        "shortDesc": "翻滚并强化下次攻击",
+        "details": "朝光标方向翻滚{dashDist}，不能穿墙；强化下次普攻并重置普攻计时。强化持续{empowerDuration}s，R期间隐身{invisDuration}s。",
+        "stats": "耗蓝 {mana} | CD {cd}s | 强化伤害 {pct:bonusAdRatio} AD",
+        "castType": "direction"
+      }
+    },
+    "W": {
+      "params": {
+        "maxHpRatio": [
+          0.06,
+          0.07,
+          0.08,
+          0.09,
+          0.1
+        ],
+        "minDmg": [
+          50,
+          65,
+          80,
+          95,
+          110
+        ],
+        "minionCap": 200,
+        "stackCount": 3
+      },
+      "display": {
+        "name": "圣银弩箭",
+        "shortDesc": "叠层造成最大生命值真实伤害",
+        "details": "同一目标连续{stackCount}次命中触发真实伤害，切换目标清除旧层数。",
+        "stats": "最大生命 {pct:maxHpRatio} | 保底 {minDmg} | 小兵上限 {minionCap}",
+        "castType": "passive"
+      }
+    },
+    "E": {
+      "params": {
+        "mana": 90,
+        "cd": [
+          20,
+          18,
+          16,
+          14,
+          12
+        ],
+        "range": 220,
+        "baseDmg": [
+          50,
+          85,
+          120,
+          155,
+          190
+        ],
+        "bonusAdRatio": 0.5,
+        "wallBonusMult": 1.5,
+        "knockbackDist": 190,
+        "stunDuration": 1.5,
+        "missileSpeed": 2000,
+        "missileRadius": 10,
+        "castSeconds": 0.25,
+        "knockbackSpeed": 1150
+      },
+      "display": {
+        "name": "恶魔审判",
+        "shortDesc": "击退敌人，撞墙眩晕",
+        "details": "发射重弩造成物理伤害并击退{knockbackDist}；碰撞障碍额外造成伤害并眩晕{stunDuration}s。",
+        "stats": "射程 {range} | 耗蓝 {mana} | CD {cd}s | 伤害 {baseDmg} + {pct:bonusAdRatio}额外AD",
+        "castType": "target"
+      }
+    },
+    "R": {
+      "params": {
+        "mana": 80,
+        "cd": [
+          100,
+          85,
+          70
+        ],
+        "duration": [
+          8,
+          10,
+          12
+        ],
+        "bonusAd": [
+          25,
+          40,
+          55
+        ],
+        "qCdReduction": [
+          0.3,
+          0.4,
+          0.5
+        ],
+        "takedownExtend": 4,
+        "takedownWindow": 3,
+        "castSeconds": 0.28
+      },
+      "display": {
+        "name": "终极时刻",
+        "shortDesc": "强化攻击、移动与Q技能",
+        "details": "获得额外攻击力、Q冷却缩短，并提升被动。参与近期命中的敌人击杀可延长{takedownExtend}s。",
+        "stats": "耗蓝 {mana} | CD {cd}s | 持续 {duration}s | +{bonusAd} AD | Q减CD {pct:qCdReduction}",
+        "castType": "self"
+      }
+    }
+  },
+  "growth": {
+    "perLevel": {
+      "critChancePct": 0.01,
+      "abilityHaste": 0.35,
+      "skillAmpPct": 0.003
+    },
+    "perKill": {
+      "maxHp": 17,
+      "bonusAd": 2.2,
+      "armor": 0.65,
+      "mr": 0.5,
+      "attackSpeedPct": 0.02,
+      "critChancePct": 0.016,
+      "abilityHaste": 0.55,
+      "skillAmpPct": 0.005
+    }
+  }
+}

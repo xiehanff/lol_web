@@ -1,0 +1,212 @@
+{
+  "name": "大树",
+  "title": "扭曲树精",
+  "role": "坦克 / 持续控制与恢复",
+  "baseStats": {
+    "radius": 26,
+    "ms": 320,
+    "hp": 660,
+    "hpPerLv": 109,
+    "mp": 375,
+    "mpPerLv": 38,
+    "hpRegen": 7.5,
+    "hpRegenPerLv": 0.6,
+    "mpRegen": 8.5,
+    "mpRegenPerLv": 0.6,
+    "armor": 38,
+    "armorPerLv": 4.8,
+    "mr": 32,
+    "mrPerLv": 2.6
+  },
+  "basicAttack": {
+    "range": 65,
+    "ad": 62,
+    "adPerLv": 3.2,
+    "as": 0.625,
+    "asPerLvPct": 0.016,
+    "windupMax": 0.18,
+    "windupFactor": 0.22,
+    "animationSeconds": 0.43,
+    "projectile": null,
+    "windupTolerance": 8
+  },
+  "skills": {
+    "P": {
+      "params": {
+        "cd": 28,
+        "baseHeal": 28,
+        "maxHpHealPct": 0.055,
+        "castReduction": 2.0,
+        "castRange": 400
+      },
+      "display": {
+        "name": "吸元秘术",
+        "shortDesc": "强化普攻治疗自己",
+        "details": "下一次命中非建筑目标的普攻回复基础值加最大生命值比例；附近英雄施放技能可缩短被动冷却。",
+        "stats": "冷却 {cd}s | 回血 {baseHeal} + {pct:maxHpHealPct} 最大生命值",
+        "castType": "passive"
+      }
+    },
+    "Q": {
+      "geometryKind": "line",
+      "params": {
+        "mana": 50,
+        "cd": [
+          8,
+          7.5,
+          7,
+          6.5,
+          6
+        ],
+        "range": 235,
+        "corridorRadius": 60,
+        "closeRadius": 100,
+        "damage": [
+          55,
+          80,
+          105,
+          130,
+          155
+        ],
+        "targetMaxHpRatio": 0.025,
+        "minionMaxBonus": 35,
+        "slowPct": 0.6,
+        "slowDuration": 1.1,
+        "knockbackDistance": 75,
+        "knockbackDuration": 0.28,
+        "castSeconds": 0.2
+      },
+      "display": {
+        "name": "荆棘重击",
+        "shortDesc": "重置普攻，冲击波减速并击退近身敌人",
+        "details": "重置普通攻击计时。对前方直线及近身敌人造成魔法伤害，近身敌人还会被击退；远端只减速。",
+        "stats": "射程 {range} | CD {cd}s | 伤害 {damage} + {pct:targetMaxHpRatio} 目标最大生命值",
+        "castType": "direction"
+      }
+    },
+    "W": {
+      "geometryKind": "target",
+      "params": {
+        "mana": 60,
+        "cd": [
+          13,
+          12,
+          11,
+          10,
+          9
+        ],
+        "range": 300,
+        "damage": [
+          55,
+          80,
+          105,
+          130,
+          155
+        ],
+        "rootDuration": [
+          1,
+          1.15,
+          1.3,
+          1.45,
+          1.6
+        ],
+        "dashSpeed": 1250
+      },
+      "display": {
+        "name": "扭曲突刺",
+        "shortDesc": "锁定敌人突进并禁锢",
+        "details": "突进至指定敌方英雄或小兵，突进中不可选中；成功抵达时造成魔法伤害并禁锢。若目标失效或受地形阻挡，突进终止并恢复可选中。",
+        "stats": "射程 {range} | CD {cd}s | 伤害 {damage} | 禁锢 {rootDuration}s",
+        "castType": "target"
+      }
+    },
+    "E": {
+      "geometryKind": "ground",
+      "params": {
+        "mana": 55,
+        "cd": [
+          13,
+          12,
+          11,
+          10,
+          9
+        ],
+        "range": 360,
+        "radius": 95,
+        "missileRadius": 15,
+        "missileSpeed": 650,
+        "triggerRadius": 95,
+        "armDelay": 0.55,
+        "duration": 12,
+        "bushDuration": 18,
+        "damage": [
+          65,
+          90,
+          115,
+          140,
+          165
+        ],
+        "bushDamageMultiplier": 1.6,
+        "slowPct": 0.4,
+        "slowDuration": 1.8,
+        "castSeconds": 0.18
+      },
+      "display": {
+        "name": "树苗投掷",
+        "shortDesc": "投掷树苗，落地后埋伏触发",
+        "details": "树苗飞行并在落地后准备，引发范围内敌人时爆炸，伤害及减速。草丛树苗强化伤害和存续时间。",
+        "stats": "射程 {range} | CD {cd}s | 半径 {radius} | 伤害 {damage}",
+        "castType": "ground"
+      }
+    },
+    "R": {
+      "geometryKind": "line",
+      "params": {
+        "mana": 100,
+        "cd": [
+          90,
+          75,
+          60
+        ],
+        "range": 740,
+        "corridorRadius": 400,
+        "laneSnapAngleDeg": 10,
+        "branchCount": 14,
+        "branchRadius": 30,
+        "speed": 252,
+        "damage": [
+          115,
+          175,
+          235
+        ],
+        "rootMin": 0.7,
+        "rootMax": 2.2,
+        "castSeconds": 0.35
+      },
+      "display": {
+        "name": "自然之握",
+        "shortDesc": "跨越桥面全宽的藤蔓波，禁锢首个敌方英雄",
+        "details": "沿桥方向施放时藤蔓横跨整个桥面，斜向施放时受墙体截断。数条平行藤蔓各锁住第一个命中的敌方英雄，敌方英雄只受一次伤害；根缚随行程变长。",
+        "stats": "射程 {range} | 半宽 {corridorRadius} | 速度 {speed} | CD {cd}s | 伤害 {damage} | 禁锢 {rootMin}s～{rootMax}s",
+        "castType": "direction"
+      }
+    }
+  },
+  "growth": {
+    "perLevel": {
+      "critChancePct": 0.0015,
+      "abilityHaste": 0.75,
+      "skillAmpPct": 0.005
+    },
+    "perKill": {
+      "maxHp": 33,
+      "bonusAd": 1.6,
+      "armor": 1.9,
+      "mr": 2.0,
+      "attackSpeedPct": 0.006,
+      "critChancePct": 0.002,
+      "abilityHaste": 1.0,
+      "skillAmpPct": 0.007
+    }
+  }
+}

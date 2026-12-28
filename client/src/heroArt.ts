@@ -1,10 +1,16 @@
+import {drawRosterHeroArt,rosterArtIds} from './rosterHeroArt';
+import {drawExpandedHeroArt} from './expandedHeroArt';
+import {drawNewHeroArt} from './newHeroArt';
 import type { ChampionId, ThemeColorDef } from './protocol';
 
-export type HeroPose = 'idle' | 'breathe' | 'walk1' | 'walk2' | 'walk3' | 'walk4' | 'attack' | 'windup' | 'recover' | 'castQ' | 'castW' | 'castE' | 'castR' | 'charge' | 'dashQ' | 'dashR' | 'roll1' | 'roll2' | 'stagger';
+export type HeroPose = 'death' | 'idle' | 'breathe' | 'walk1' | 'walk2' | 'walk3' | 'walk4' | 'attack' | 'windup' | 'recover' | 'castQ' | 'castW' | 'castWThrust' | 'castE' | 'castR' | 'charge' | 'dashQ' | 'dashR' | 'roll1' | 'roll2' | 'stagger' | 'spin1' | 'spin2' | 'spin3' | 'spin4' | 'demonIdle' | 'demonWalk1' | 'demonWalk2' | 'demonWalk3' | 'demonWalk4' | 'demonAttack' | 'demonWindup' | 'demonRecover' | 'demonCastQ' | 'demonCastW' | 'demonCastE' | 'demonCastR' | 'demonStagger';
 type Pt = [number, number];
 
 // All silhouettes are drawn on a 36×36 integer pixel grid, then enlarged without filtering.
-export function drawHeroArt(id: ChampionId, color: ThemeColorDef, pose: HeroPose, flip: boolean, scale: number): HTMLCanvasElement {
+export function drawHeroArt(id: ChampionId, color: ThemeColorDef, pose: HeroPose, flip: boolean, scale: number, empowered=false,bladeGlow=0): HTMLCanvasElement {
+  if((rosterArtIds as readonly string[]).includes(id))return drawRosterHeroArt(id,color,pose,flip,scale,empowered,bladeGlow);
+  if(['garen','leesin','swain','ahri','lucian'].includes(id))return drawExpandedHeroArt(id,color,pose,flip,scale,empowered);
+  if(id!=='vayne'&&id!=='malphite'&&id!=='vi')return drawNewHeroArt(id,color,pose,flip,scale);
   const c = document.createElement('canvas');
   c.width = c.height = 36;
   const g = c.getContext('2d')!;
@@ -89,7 +95,7 @@ export function drawHeroArt(id: ChampionId, color: ThemeColorDef, pose: HeroPose
       if(pose==='castR'){rect(11,5+y,3,6,light);poly([[7,14],[4,24],[10,22],[13,15]],body);rect(16,6+y,7,1,'#ffb2a9');}
     }
   } else if (id === 'malphite') {
-    const forward = dash ? 4 : attack ? 2 : pose==='recover'?-1:0;
+    const forward = dash ? 4 : attack ? 4 : wind ? -2 : pose==='recover'?-1:0;
     const stone = (pts:Pt[], inner:Pt[], hi:Pt[], darkFill='#53677a') => {poly(pts,edge);poly(inner,darkFill);poly(hi,'#899ba7');};
     stone([[8,22+y],[15,21+y],[17+step,30],[15+step,34],[6+step,34],[5+step,30]],[[9,23+y],[14,23+y],[15+step,30],[13+step,32],[7+step,32],[7+step,30]],[[9,24+y],[13,24+y],[12+step,29],[8+step,30]]);
     stone([[19,22+y],[27,22+y],[30-step,31],[29-step,34],[20-step,34],[18-step,31]],[[21,23+y],[26,24+y],[28-step,31],[27-step,32],[21-step,32],[20-step,30]],[[22,24+y],[25,25+y],[26-step,29],[22-step,29]]);
@@ -100,17 +106,25 @@ export function drawHeroArt(id: ChampionId, color: ThemeColorDef, pose: HeroPose
     const raise = slam ? 6 : pose==='castR'?-3:strong ? -4 : attack ? -2 : pose==='windup'?-3:walking?step*.55:0;
     stone([[1,10+y+raise],[7,5+y+raise],[12,7+y+raise],[14,14+y],[10,23+y],[2,23+y],[0,17+y]],[[2,12+y+raise],[7,7+y+raise],[11,9+y+raise],[12,14+y],[8,21+y],[3,20+y],[2,17+y]],[[3,12+y+raise],[7,8+y+raise],[10,10+y+raise],[7,14+y+raise]],'#48586b');
     poly([[5,9+y+raise],[7,8+y+raise],[9,11+y+raise],[7,13+y+raise]],body);
-    const fx=attack||dash?1:0, fy=slam?7:raise;
+    const fx=attack||dash?3:wind?-4:0, fy=slam?7:attack?4:raise;
     stone([[24+fx,7+y+fy],[31+fx,5+y+fy],[35+fx,11+y+fy],[35+fx,22+y+fy],[27+fx,25+y+fy],[23+fx,19+y+fy]],[[25+fx,9+y+fy],[31+fx,7+y+fy],[33+fx,12+y+fy],[33+fx,20+y+fy],[28+fx,23+y+fy],[25+fx,18+y+fy]],[[28+fx,10+y+fy],[31+fx,8+y+fy],[33+fx,12+y+fy],[29+fx,15+y+fy]],'#67788a');
     rect(30+fx,15+y+fy,2,5,shadow);rect(11,17+y,3,1,edge);rect(24,13+y,2,3,edge);rect(15,23+y,2,2,light); rect(30+fx,16+y+fy,1,3,light);
     stone([[12+forward,5+y],[18+forward,1+y],[24+forward,5+y],[25+forward,13+y],[20+forward,17+y],[13+forward,13+y]],[[14+forward,6+y],[18+forward,3+y],[22+forward,6+y],[23+forward,12+y],[19+forward,15+y],[15+forward,12+y]],[[15+forward,6+y],[18+forward,4+y],[21+forward,6+y],[18+forward,9+y]],'#536374');
     rect(16+forward,9+y,7,3,edge);rect(17+forward,10+y,2,1,light);rect(21+forward,10+y,2,1,light);
+    // A basic strike extends the stone fist horizontally, instead of simply
+    // bobbing the idle shoulder. The renderer adds directional follow-through.
+    if(pose==='attack'){
+      poly([[23,14],[28,12],[33,13],[35,15],[35,22],[31,25],[25,23],[21,19]],edge);
+      poly([[24,15],[28,14],[32,15],[34,17],[33,22],[30,23],[25,21]],'#67788a');
+      poly([[27,15],[32,15],[34,17],[31,19],[26,18]],'#a1b1bb');
+      rect(31,19,2,3,light);
+    }
     if(slam){rect(4,30,9,2,'#b7c5cf');rect(26,30,9,2,'#b7c5cf');}
     if(pose==='castQ'){rect(29,12+y,5,4,light);rect(30,11+y,3,6,shine);}
     if(pose==='castR'||dash){rect(3,18,4,2,body);rect(1,21,6,2,light);}
   } else {
     // Vi: warm copper hextech gauntlets, distinctive pink hair and fitted armor.
-    const lean=dash?3:charge?2:pose==='recover'?-1:0;
+    const lean=dash?3:attack?3:wind?-2:charge?2:pose==='recover'?-1:0;
     poly([[13,21+y],[18,21+y],[16+step,30],[18+step,33],[11+step,33],[10+step,30]],edge);
     poly([[19,20+y],[24,21+y],[25-step,30],[27-step,33],[20-step,33],[19-step,29]],edge);
     rect(13+step,25,3,6,dark);rect(21-step,25,3,6,steel);boot(11+step,31,6,false);boot(20-step,31,7,true);
@@ -125,12 +139,16 @@ export function drawHeroArt(id: ChampionId, color: ThemeColorDef, pose: HeroPose
       poly([[x+2,gy],[x+w-3,gy],[x+w,gy+3],[x+w,gy+h-2],[x+w-2,gy+h],[x+2,gy+h],[x,gy+h-3],[x,gy+3]],edge);
       rect(x+2,gy+2,w-4,h-4,front?'#906e46':'#645147');rect(x+2,gy+2,w-4,3,gold);
       rect(x+3,gy+5,w-6,h-8,body);rect(x+3,gy+5,w-6,2,light);
-      rect(x+w-4,gy+4,2,h-8,steel);rect(x+w-4,gy+5,1,h-10,shine);
+      rect(x+w-4,gy+4,2,h-8,steel);if(h>10)rect(x+w-4,gy+5,1,h-10,shine);
       rect(x+3,gy+h-3,w-6,1,dark);rect(x+3,gy+3,2,1,shine);rect(x+w-4,gy+h-4,2,2,gold);
     };
     glove(charge?5:walking?4+step:4, charge?12:15+y-(walking?step:0),11,13,false);
-    const punch=dash||attack;const gx=punch?24:charge?19:23;const gy=pose==='dashR'?6:pose==='castE'?10:punch?13:strong?8:charge?10:16+y+(walking?step:0);
-    glove(gx,gy,11,15,true);
+    const punch=dash||attack;const gx=punch?25:wind?17:charge?19:23;const gy=pose==='dashR'?6:pose==='castE'?10:punch?13:wind?10:strong?8:charge?10:16+y+(walking?step:0);
+    if(pose==='attack'){
+      // Extend forearm and rotate the oversized gauntlet into a straight punch.
+      poly([[20,15],[26,14],[30,16],[30,21],[23,21],[20,19]],edge);
+      rect(21,16,6,3,steel);glove(24,12,12,10,true);
+    }else glove(gx,gy,11,15,true);
     if (charge||strong||pose==='castE') {rect(gx+2,gy+4,6,2,'#e7ffff');rect(gx+4,gy+2,2,6,'#e7ffff');}
   }
   const out=document.createElement('canvas');out.width=out.height=Math.round(36*scale);

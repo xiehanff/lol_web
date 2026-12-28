@@ -1,0 +1,174 @@
+import {summonerMoveMultiplier} from './summonerSpells.js';
+import {TRAINING_DUMMY_HP} from './training.js';
+import {
+  CHAMPIONS,
+  COMBAT_TUNING, levelAttackSpeedBonus,
+  FARM_GROWTH, CANNON_FARM_MULTIPLIER,
+  MALPHITE_W,
+  VAYNE_P,
+  VAYNE_R,
+  VI_E,
+  VI_Q,
+  VI_W
+} from './champions.js';
+import {participationStats} from './growthStats.js';
+import { heroKitFor } from './heroKits.js';
+import type {
+  GameRoomContext,
+  PlayerEntity,
+  ShieldEntry,
+  StructureEntity
+} from './types.js';
+
+export function applyAttackDamageReduction(p:PlayerEntity,amount:number,duration:number):void{
+  if(!p.alive||amount<=0||duration<=0)return;
+  if(!p.attackDamageReduction||p.attackDamageReduction.remaining<=0||amount>=p.attackDamageReduction.amount)p.attackDamageReduction={amount,remaining:duration};
+  computeStats(p);
+}
+export function resetBasicAttack(p: PlayerEntity): void {
+  p.aaCooldown = 0;
+  p.aaWindup = 0;
+  p.aaWindupTargetId = null;
+  p.aaEmpoweredSnapshot = false;
+  if (p.anim === 'attack') {
+    p.animTimer = 0;
+    p.anim = 'idle';
+  }
+}
+
+/** Prediction and damage resolution must count precisely the same active shields. */
+export function canShieldAbsorb(shield:ShieldEntry,dmgType:'physical'|'magic'|'true'):boolean {
+  return shield.amount>0&&shield.remaining>0&&(!shield.magicOnly||dmgType==='magic');
+}
+export function getAbsorbableShield(p:PlayerEntity,dmgType:'physical'|'magic'|'true'):number {
+  return p.shields.reduce((sum,s)=>sum+(canShieldAbsorb(s,dmgType)?s.amount:0),0);
+}
+
+export function getTotalShield(p: PlayerEntity): number {
+  let total = 0;
+  for (const s of p.shields) {
+    if (s.amount > 0) total += s.amount;
+  }
+  return total;
+}
+
+export function hasControlShield(p:PlayerEntity):boolean{return p.shields.some(s=>s.blocksControl&&s.amount>0&&s.remaining>0);}
+export function getMagicShield(p:PlayerEntity):number{
+  return p.shields.reduce((sum,s)=>sum+(s.magicOnly&&s.amount>0?s.amount:0),0);
+}
+
+export function hasMalphiteShield(p: PlayerEntity): boolean {
+  return p.championId === 'malphite' && p.shields.some((s) => s.source === 'malphite_p' && s.amount > 0);
+}
+
+export function hasViShield(p: PlayerEntity): boolean {
+  return p.championId === 'vi' && p.shields.some((s) => s.source === 'vi_p' && s.amount > 0);
+}
+
+export function computeStats(p: PlayerEntity, room?: GameRoomContext): void {
+  if(p.trainingDummy){
+    p.moveSpeedBonusActive=false;
+    p.stats={maxHp:TRAINING_DUMMY_HP,maxMp:0,baseAd:0,bonusAd:0,ad:0,armor:0,mr:0,as:1,ms:220,range:0,critChancePct:0,abilityHaste:0,skillAmpPct:0};
+    return;
+  }
+  const def = CHAMPIONS[p.championId];
+  const lvScale = p.level - 1;
+  const growth=participationStats(p);
+  const farm=p.cs+(CANNON_FARM_MULTIPLIER-1)*p.cannonCs;
+
+  const maxHp = Math.round(def.hp + def.hpPerLv * lvScale + farm * FARM_GROWTH.maxHp + growth.maxHp);
+  const maxMp = Math.round(def.mp + def.mpPerLv * lvScale);
+  const baseAd = def.ad + def.adPerLv * lvScale;
+
+  let bonusAd = farm * FARM_GROWTH.bonusAd + growth.bonusAd;
+  if (p.championId === 'vayne' && p.vayneRRemaining > 0 && p.ranks.R > 0) {
+    bonusAd += VAYNE_R.bonusAd[p.ranks.R - 1];
+  }
+  const ad = baseAd + bonusAd;
+
+  // Armor calculation
+  let armor = def.armor + def.armorPerLv * lvScale + farm * FARM_GROWTH.armor + growth.armor;
+  if (p.championId === 'malphite' && p.ranks.W > 0) {
+    let pct = MALPHITE_W.passiveArmorPct[p.ranks.W - 1];
+    if (hasMalphiteShield(p)) {
+      pct *= MALPHITE_W.shieldArmorMultiplier; // Tripled while Granite Shield is active (1:1 LOL rule!)
+    }
+    armor *= 1 + pct;
+  }
+  if (p.armorShredRemaining > 0) {
+    armor *= 1 - VI_W.armorShredPct;
+  }
+
+  const mr = def.mr + def.mrPerLv * lvScale + farm * FARM_GROWTH.mr + growth.mr;
+
+  // Attack Speed calculation
+  let bonusAsPct = levelAttackSpeedBonus(p.championId,p.level) + farm * FARM_GROWTH.attackSpeedPct + growth.attackSpeedPct;
+  if (p.championId === 'vi' && p.viWAsBuffTimer > 0) {
+    bonusAsPct += p.viWAsBuffPct;
+  }
+  let as = def.as * (1 + bonusAsPct);
+  if (p.asSlowRemaining > 0) {
+    as *= Math.max(COMBAT_TUNING.minSlowMultiplier, 1 - p.asSlowPct);
+  }
+  as = Math.min(COMBAT_TUNING.maxAttackSpeed, Math.max(COMBAT_TUNING.minAttackSpeed, as));
+
+  // Movement Speed calculation
+  let flatMsBonus = 0;
+  if (p.championId === 'vayne' && room && p.moveTarget) {
+    const mdx = p.moveTarget.x - p.x;
+    const mdy = p.moveTarget.y - p.y;
+    const mLen = Math.hypot(mdx, mdy);
+    if (mLen > 5) {
+      const mnx = mdx / mLen;
+      const mny = mdy / mLen;
+      const enemyTeam = p.team === 'blue' ? 'red' : 'blue';
+      for (const other of room.players.values()) {
+        if (!other.joined || !other.alive || other.team !== enemyTeam) continue;
+        if (!room.isEnemyVisibleToTeam(other, p.team)) continue;
+        const edx = other.x - p.x;
+        const edy = other.y - p.y;
+        const dist = Math.hypot(edx, edy);
+        if (dist > 0 && dist <= VAYNE_P.searchRange) {
+          const dot = (edx / dist) * mnx + (edy / dist) * mny;
+          if (dot > VAYNE_P.forwardDot) {
+            flatMsBonus = p.vayneRRemaining > 0 ? VAYNE_P.ultimateMoveSpeed : VAYNE_P.moveSpeed;
+            break;
+          }
+        }
+      }
+    }
+  }
+
+  let ms = def.ms + flatMsBonus;
+  if (p.hasteRemaining > 0) {
+    ms *= 1 + p.hastePct;
+  }
+  if (p.slowRemaining > 0) {
+    ms *= Math.max(COMBAT_TUNING.minSlowMultiplier, 1 - p.slowPct);
+  }
+  if (p.viQCharging) {
+    ms *= 1 - VI_Q.selfSlowPct; // Vi Q -15% self MS while charging
+  }
+  // Smaller arena: preserve the relative speed of champions and buffs.
+  ms = Math.max(COMBAT_TUNING.minMoveSpeed, ms * COMBAT_TUNING.moveSpeedMultiplier);
+
+  let range = def.range;
+  if (p.championId === 'malphite' && p.malphiteWActiveTimer > 0) {
+    range += MALPHITE_W.bonusRange;
+  }
+  if (p.championId === 'vi' && p.viEEmpowered) {
+    range += VI_E.bonusRange;
+  }
+
+  p.stats = { maxHp, maxMp, baseAd, bonusAd, ad, armor, mr, as, ms, range,critChancePct:growth.critChancePct,abilityHaste:growth.abilityHaste,skillAmpPct:growth.skillAmpPct };
+  heroKitFor(p.championId)?.modifyStats?.(p,p.stats);
+  p.stats.ms*=summonerMoveMultiplier(p);
+  if(p.attackDamageReduction&&p.attackDamageReduction.remaining>0){p.stats.ad=Math.max(0,p.stats.ad-p.attackDamageReduction.amount);p.stats.bonusAd=Math.max(0,p.stats.ad-p.stats.baseAd);}
+  p.moveSpeedBonusActive=flatMsBonus>0||p.hasteRemaining>0||p.stats.ms>ms+.01;
+  p.stats.as=Math.min(COMBAT_TUNING.maxAttackSpeed,Math.max(COMBAT_TUNING.minAttackSpeed,p.stats.as));
+  p.stats.ms=Math.max(COMBAT_TUNING.minMoveSpeed,p.stats.ms);
+}
+
+export function getStructureInvulnerable(room: GameRoomContext, s: StructureEntity): boolean {
+  return s.protectedBy.some(id=>room.structures.get(id)?.alive===true);
+}

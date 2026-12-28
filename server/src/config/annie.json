@@ -1,0 +1,237 @@
+{
+  "name": "安妮",
+  "title": "黑暗之女",
+  "role": "法师 / 爆发控制",
+  "baseStats": {
+    "radius": 21,
+    "ms": 335,
+    "hp": 560,
+    "hpPerLv": 90,
+    "mp": 405,
+    "mpPerLv": 30,
+    "hpRegen": 5.5,
+    "hpRegenPerLv": 0.55,
+    "mpRegen": 8,
+    "mpRegenPerLv": 0.55,
+    "armor": 20,
+    "armorPerLv": 3.4,
+    "mr": 30,
+    "mrPerLv": 1.5
+  },
+  "basicAttack": {
+    "range": 310,
+    "ad": 50,
+    "adPerLv": 2.3,
+    "as": 0.61,
+    "asPerLvPct": 0.014,
+    "windupMax": 0.15,
+    "windupFactor": 0.22,
+    "animationSeconds": 0.25,
+    "projectile": {
+      "speed": 1350,
+      "radius": 6,
+      "empoweredRadius": 6
+    },
+    "windupTolerance": 16
+  },
+  "skills": {
+    "P": {
+      "params": {
+        "maxStacks": 4,
+        "stunDuration": 1.25
+      },
+      "display": {
+        "name": "嗜火",
+        "shortDesc": "累积法术层数并眩晕敌人",
+        "details": "释放技能积累嗜火；达到{maxStacks}层后，下一次进攻技能消耗全部层数，使所有被该次技能命中的敌人眩晕{stunDuration}s。每局开始及复活时嗜火满层。",
+        "stats": "最大层数 {maxStacks} | 眩晕 {stunDuration}s",
+        "castType": "passive"
+      }
+    },
+    "Q": {
+      "geometryKind": "target",
+      "params": {
+        "range": 300,
+        "mana": [
+          50,
+          55,
+          60,
+          65,
+          70
+        ],
+        "cd": 4.2,
+        "dmg": [
+          70,
+          100,
+          130,
+          160,
+          190
+        ],
+        "missileSpeed": 1050,
+        "missileRadius": 9,
+        "castSeconds": 0.2,
+        "killRefundPct": 1,
+        "killCdRefundPct": 0.5
+      },
+      "display": {
+        "name": "碎裂之火",
+        "shortDesc": "追踪火球，击杀返还法力与冷却",
+        "details": "向目标发射追踪火球，造成魔法伤害。若该火球击杀目标，返还{pct:killRefundPct}本次消耗的法力，并回退{pct:killCdRefundPct}基础冷却。嗜火满层时附加眩晕。",
+        "stats": "射程 {range} | 耗蓝 {mana} | CD {cd}s | 伤害 {dmg}",
+        "castType": "target"
+      }
+    },
+    "W": {
+      "geometryKind": "cone",
+      "params": {
+        "range": 255,
+        "coneHalfAngleDeg": 35,
+        "mana": [
+          65,
+          70,
+          75,
+          80,
+          85
+        ],
+        "cd": [
+          8,
+          7.75,
+          7.5,
+          7.25,
+          7
+        ],
+        "dmg": [
+          80,
+          120,
+          160,
+          200,
+          240
+        ],
+        "castSeconds": 0.22
+      },
+      "display": {
+        "name": "焚烧",
+        "shortDesc": "释放锥形火焰",
+        "details": "向指定方向释放火焰，对范围内敌人造成魔法伤害。嗜火满层时，所有命中的敌人都受到眩晕。",
+        "stats": "射程 {range} | 耗蓝 {mana} | CD {cd}s | 伤害 {dmg}",
+        "castType": "direction"
+      }
+    },
+    "E": {
+      "geometryKind": "target",
+      "params": {
+        "range": 300,
+        "mana": [
+          45,
+          50,
+          55,
+          60,
+          65
+        ],
+        "cd": [
+          12,
+          11.5,
+          11,
+          10.5,
+          10
+        ],
+        "shield": [
+          60,
+          90,
+          120,
+          150,
+          180
+        ],
+        "shieldDuration": 2.5,
+        "hastePct": [
+          0.2,
+          0.22,
+          0.24,
+          0.26,
+          0.28
+        ],
+        "hasteDuration": 1.5,
+        "reflectDamage": [
+          15,
+          22,
+          29,
+          36,
+          43
+        ]
+      },
+      "display": {
+        "name": "熔岩护盾",
+        "shortDesc": "为自己或友方提供护盾和移速",
+        "details": "为指定友方英雄提供持续{shieldDuration}s的护盾，无有效友方目标时保护自身，并获得持续{hasteDuration}s的移速加成。每个普攻该护盾的敌人首次受到反击魔法伤害。此技能增加嗜火层数，不会消耗已满层数。",
+        "stats": "施法范围 {range} | 耗蓝 {mana} | CD {cd}s | 护盾 {shield} | 移速 +{pct:hastePct} | 反击 {reflectDamage}",
+        "castType": "target"
+      }
+    },
+    "R": {
+      "geometryKind": "ground",
+      "params": {
+        "range": 350,
+        "radius": 135,
+        "mana": 100,
+        "cd": [
+          110,
+          95,
+          80
+        ],
+        "dmg": [
+          175,
+          275,
+          375
+        ],
+        "castSeconds": 0.25,
+        "summonDuration": 24,
+        "summonHp": [
+          550,
+          750,
+          950
+        ],
+        "summonAd": [
+          34,
+          50,
+          66
+        ],
+        "summonArmor": 25,
+        "summonMr": 25,
+        "summonRadius": 32,
+        "summonRange": 58,
+        "summonAs": 1,
+        "summonMs": 235,
+        "auraRadius": 100,
+        "auraDps": [
+          18,
+          25,
+          32
+        ]
+      },
+      "display": {
+        "name": "提伯斯之怒",
+        "shortDesc": "召唤提伯斯砸击并持续灼烧",
+        "details": "召唤提伯斯降落在指定位置，造成范围魔法伤害；嗜火满层时使所有落地命中的敌人眩晕。提伯斯随后自主追击附近敌人并持续灼烧，最长存在{summonDuration}s。",
+        "stats": "施法范围 {range} | 爆发半径 {radius} | CD {cd}s | 落地伤害 {dmg} | 灼烧每秒 {auraDps}",
+        "castType": "ground"
+      }
+    }
+  },
+  "growth": {
+    "perLevel": {
+      "critChancePct": 0.0015,
+      "abilityHaste": 1.5,
+      "skillAmpPct": 0.02
+    },
+    "perKill": {
+      "maxHp": 18,
+      "bonusAd": 1.3,
+      "armor": 0.65,
+      "mr": 0.6,
+      "attackSpeedPct": 0.005,
+      "critChancePct": 0.002,
+      "abilityHaste": 2.2,
+      "skillAmpPct": 0.026
+    }
+  }
+}

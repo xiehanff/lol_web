@@ -1,24 +1,38 @@
 import type { ChampionId, SkillGeometry } from './champions.js';
+import type {SummonerId,SummonerSlot,SummonerState} from './summonerSpells.js';
 import type { ThemeColorDef } from './constants.js';
 
 export type Team = 'blue' | 'red';
+export type MinionKind='melee'|'caster'|'cannon';
 export type SkillKey = 'Q' | 'W' | 'E' | 'R';
-export type CCType = 'stun' | 'knockup' | 'knockback' | 'slow' | 'as_slow' | null;
+export type CCType = 'stun' | 'knockup' | 'knockback' | 'slow' | 'as_slow' | 'root' | 'silence' | 'charm' | 'blind' | null;
+export type CombatStatusKind=Exclude<CCType,null>|'haste'|'shield'|'magicShield'|'unstoppable'|'untargetable'|'undying'|'ad_down'|'exhaust'|'controlShield';
+export interface SnapshotStatus{kind:CombatStatusKind;remaining?:number;amount?:number;}
 
-export type ClientMessage =
+export type DevCommand =
+  | {type:'dev_level';level:number}
+  | {type:'dev_max_skills'}
+  | {type:'dev_options';noCooldown:boolean;infiniteResource:boolean}
+  | {type:'dev_restore'}
+  | {type:'dev_dummy';x:number;y:number}
+  | {type:'dev_clear_dummies'};
+
+export type ClientMessage = DevCommand
   | {
       type: 'join';
       username: string;
       championId: ChampionId;
       team: 'auto' | Team;
       preferredColorId?: string;
+      summoners?:[SummonerId,SummonerId];
     }
   | { type: 'change_color'; colorId: string }
   | { type: 'move'; x: number; y: number }
   | { type: 'attack'; targetId: string }
   | { type: 'attack_move'; x: number; y: number }
   | { type: 'stop' }
-  | { type: 'cast'; skill: SkillKey; targetX?: number; targetY?: number; targetId?: string }
+  | { type:'cast_summoner';slot:SummonerSlot;targetX?:number;targetY?:number;targetId?:string }
+  | { type: 'cast'; skill: SkillKey; targetX?: number; targetY?: number; targetId?: string;castPhase?:'pickup'|'throw'|'lee_q1'|'lee_q2'|'akali_r1'|'akali_r2' }
   | { type: 'cast_start'; skill: 'Q'; targetX: number; targetY: number }
   | { type: 'cast_aim'; targetX: number; targetY: number }
   | { type: 'cast_release'; skill: 'Q'; targetX: number; targetY: number }
@@ -38,6 +52,11 @@ export interface LobbyPlayerDTO {
 
 export interface SnapshotSkillState {
   geometry?: SkillGeometry;
+  heldKind?:'sphere'|'minion';
+  heldMinionKind?:MinionKind;
+  markedCast?: {targetId:string;range:number};
+  aimAngle?:number;
+  chargeRatio?:number;
   rank: number;
   cd: number;
   maxCd: number;
@@ -51,6 +70,10 @@ export interface SnapshotSkillState {
 }
 
 export interface SnapshotPlayer {
+  statuses?:SnapshotStatus[];
+  summonerSpells?:Record<SummonerSlot,SummonerState>;
+  magicShield?:number;
+  trainingDummy?:boolean;
   id: string;
   username: string;
   championId: ChampionId;
@@ -64,9 +87,17 @@ export interface SnapshotPlayer {
   anim: 'idle' | 'walk' | 'attack' | 'cast' | 'dash' | 'dead';
   radius: number;
   animTimer: number;
+  ranged?:boolean;
+  untargetable?:boolean;
+  deathVisual?:boolean;
+  resourceType?:'mana'|'energy'|'rage'|'none';
+  heroMark?:string;
+  heroMarks?:string[];
+  attackPhase?: 'windup' | 'attack' | 'recover';
   castSkill?: SkillKey;
-  dashKind?: 'vayne_q' | 'malphite_r' | 'vi_q' | 'vi_r' | 'knockback';
+  dashKind?: 'vayne_q' | 'malphite_r' | 'vi_q' | 'vi_r' | 'knockback' | 'hero_dash';
   dashProgress?: number;
+  dashAngle?:number;
   hp: number;
   maxHp: number;
   shield: number;
@@ -79,7 +110,11 @@ export interface SnapshotPlayer {
   kills: number;
   deaths: number;
   assists: number;
+  turretKills:number;
+  turretAssists:number;
+  growthPoints:number;
   cs: number;
+  cannonCs:number;
   damageDealt: number;
   alive: boolean;
   respawnIn: number;
@@ -92,6 +127,10 @@ export interface SnapshotPlayer {
     as: number;
     ms: number;
     range: number;
+    critChancePct:number;
+    abilityHaste:number;
+    skillAmpPct:number;
+    cooldownReductionPct:number;
   };
   skills: {
     Q: SnapshotSkillState;
@@ -101,6 +140,8 @@ export interface SnapshotPlayer {
     passiveCd: number;
     passiveMaxCd: number;
     passiveActive: boolean;
+    passiveStacks?:number;
+    passiveMaxStacks?:number;
   };
   ccType: CCType;
   ccRemaining: number;
@@ -134,9 +175,18 @@ export interface SnapshotPlayer {
 }
 
 export interface SnapshotMinion {
+  statuses?:SnapshotStatus[];
+  ccType?:CCType;
+  ccRemaining?:number;
+  summon?:'tibbers';
+  summonRemaining?:number;
+  heroMark?:string;
+  heroMarks?:string[];
+  armor: number;
+  attackProgress: number;
   id: string;
   team: Team;
-  kind: 'melee' | 'caster';
+  kind: MinionKind;
   radius: number;
   x: number;
   y: number;
@@ -166,7 +216,9 @@ export interface SnapshotStructure {
 
 export interface SnapshotProjectile {
   id: string;
-  kind: 'vayne_aa' | 'vayne_e' | 'malphite_q' | 'turret_shot' | 'minion_shot';
+  kind: 'vayne_aa' | 'vayne_e' | 'malphite_q' | 'turret_shot' | 'minion_shot' | 'hero_homing' | 'hero_aa' | 'hero_skillshot';
+  visual?:string;
+  ownerId?:string;
   team: Team;
   ownerColor: string;
   x: number;
@@ -175,6 +227,11 @@ export interface SnapshotProjectile {
   vy: number;
   radius: number;
 }
+
+export interface SnapshotZone {
+  armed?:boolean;
+  ownerId?:string;
+  linkedTargetIds?:string[];id:string;team:Team;visual:string;color:string;x:number;y:number;radius:number;remaining:number;duration:number;}
 
 export interface SnapshotRelic {
   id: string;
@@ -185,6 +242,7 @@ export interface SnapshotRelic {
   healingActive: boolean;
   healTimer: number;
   healRadius: number;
+  pickupRadius: number;
 }
 
 export interface VfxEvent {
@@ -201,6 +259,7 @@ export interface VfxEvent {
     | 'malphite_e'
     | 'malphite_r_impact'
     | 'malphite_shield_break'
+    | 'vi_q_blocked'
     | 'vi_q_hit'
     | 'vi_w_proc'
     | 'vi_e_cone'
@@ -209,20 +268,27 @@ export interface VfxEvent {
     | 'hit'
     | 'death'
     | 'turret_destroy'
-    | 'level_up';
+    | 'level_up'
+    | 'hero_area' | 'hero_line' | 'hero_cone';
   x: number;
   y: number;
   x2?: number;
   y2?: number;
   angle?: number;
+  halfAngle?: number;
   radius?: number;
   color?: string;
   text?: string;
+  duration?:number;
+  telegraph?:boolean;
+  visual?:string;
   dmgType?: 'physical' | 'magic' | 'true' | 'heal';
+  critical?:boolean;
 }
 
 export interface SnapshotMessage {
   type: 'snapshot';
+  training?: {noCooldown:boolean;infiniteResource:boolean;dummies:number};
   tick: number;
   time: number;
   matchState: 'playing' | 'ended';
@@ -235,12 +301,15 @@ export interface SnapshotMessage {
   minions: SnapshotMinion[];
   structures: SnapshotStructure[];
   projectiles: SnapshotProjectile[];
+  zones?:SnapshotZone[];
   relics: SnapshotRelic[];
   effects: VfxEvent[];
 }
 
 export interface KillFeedEvent {
   type: 'kill_feed';
+  assistants:{name:string;champion:string;team:Team;color:string}[];
+  multiKill:number;
   killerName: string;
   killerChamp: string;
   killerColor: string;

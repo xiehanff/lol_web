@@ -1,0 +1,157 @@
+/* ================= SCOREBOARD ================= */
+.scoreboard-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 11, 22, 0.7);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  pointer-events: none;
+  z-index: 30;
+}
+
+.scoreboard-card {
+  width: min(720px, 94vw);
+  background: var(--panel);
+  border: 2px solid #4a6e99;
+  padding: 16px;
+}
+
+.sb-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12px;
+  margin-top: 8px;
+}
+.sb-table th,
+.sb-table td {
+  padding: 6px 8px;
+  border-bottom: 1px solid #1e324d;
+  text-align: left;
+}
+.sb-table th {
+  color: #93c5fd;
+  font-size: 11px;
+}
+
+/* ================= DEATH & END OVERLAY ================= */
+.death-banner {
+  position: fixed;
+  top: 22%;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(45, 10, 14, 0.9);
+  border: 2px solid #ef4444;
+  padding: 12px 26px;
+  font-size: 18px;
+  font-weight: 800;
+  color: #fecaca;
+  pointer-events: none;
+}
+
+.end-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(5, 11, 22, 0.8);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  pointer-events: auto;
+  z-index: 40;
+}
+
+.end-title {
+  font-size: 46px;
+  font-weight: 900;
+  letter-spacing: 6px;
+  text-shadow: 0 4px 0 #0f172a;
+}
+
+.help-popover {
+  position: fixed;
+  top: 42px;
+  right: 14px;
+  background: rgba(8, 16, 30, 0.96);
+  border: 1px solid var(--border);
+  padding: 10px 12px;
+  font-size: 11px;
+  line-height: 1.65;
+  width: 240px;
+  pointer-events: auto;
+  z-index: 25;
+}
+
+@media (max-width: 900px) {
+  .champ-grid { grid-template-columns: 1fr; }
+  .lobby-row { grid-template-columns: 1fr; }
+  .lobby-bottom-grid { grid-template-columns: 1fr; }
+  .stats-mini { display: none; }
+}
+
+/* Crisp, high-contrast MOBA pointers. Hotspot is the tip/reticle center. */
+#game-canvas, #game-canvas[data-cursor="move"] {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32' shape-rendering='crispEdges'%3E%3Cpath d='M3 2L26 12L16 16L12 27Z' fill='%230c1724' stroke='%23070e18' stroke-width='4'/%3E%3Cpath d='M3 2L26 12L16 16L12 27Z' fill='%23d5ebdb' stroke='%230c1724' stroke-width='2'/%3E%3Cpath d='M5 5L13 21L15 13L22 12Z' fill='%2379bfae'/%3E%3C/svg%3E") 3 2, default;
+}
+#game-canvas[data-cursor="attack"] {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cpath fill='%23f2d9b6' stroke='%23121925' stroke-width='2' d='M27 3L25 12L13 24L8 19L20 6Z'/%3E%3Cpath stroke='%23ff7178' stroke-width='4' d='M8 15L17 24M5 27L11 21'/%3E%3Ccircle cx='27' cy='3' r='2' fill='%23fff6e1'/%3E%3C/svg%3E") 27 3, crosshair;
+}
+#game-canvas[data-cursor="aim"] {
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%230c1724' stroke-width='5'/%3E%3Ccircle cx='16' cy='16' r='10' fill='none' stroke='%2393eafb' stroke-width='2'/%3E%3Cpath stroke='%23ecfeff' stroke-width='2' d='M16 0V10M16 22V32M0 16H10M22 16H32'/%3E%3C/svg%3E") 16 16, crosshair;
+}
+#game-canvas[data-cursor="map"] { cursor: grab; }
+.tooltip-box { pointer-events: none; }
+
+/* Fixed-footprint combat HUD: no moving hit targets as stats/cooldowns change. */
+.top-bar, .top-right-tools .mini-btn {
+  background: #111e2c; border-color: #72859c; box-shadow: 0 2px 0 #07101a;
+}
+.top-bar { border-bottom-color: #bd985b; font-variant-numeric: tabular-nums; }
+.bottom-hud {
+  width: 550px; max-width: calc(100vw - 24px); gap: 10px; padding: 9px 10px;
+  background: #101d2b; border-color: #8b795a; box-shadow: inset 0 0 0 2px #243548, 0 4px 12px #050b14bb;
+}
+.stats-mini { min-width: 139px; width: 139px; flex-shrink: 0; gap: 3px 6px; font-variant-numeric: tabular-nums; }
+.hud-center { flex: 1; min-width: 0; }
+.hud-identity { height: 19px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.hud-identity > div:first-child { overflow: hidden; text-overflow: ellipsis; }
+.hud-identity > div:last-child { flex-shrink: 0; }
+.skill-row { position: relative; padding-top: 31px; gap: 5px; justify-content: space-between; }
+.skill-point-label { position: absolute; left: 0; top: 4px; font-size: 10px; color: #b3c4d8; font-variant-numeric: tabular-nums; }
+.skill-point-label strong { color: #ffe19e; }
+.skill-slot { flex: 1; min-width: 0; height: 53px; max-width: 58px; border: 1px solid #52647b; background: #182b40; box-shadow: inset 0 0 0 2px #101c2b; }
+.skill-slot.passive { flex: .8; min-width: 0; max-width: 45px; height: 47px; }
+.skill-slot.locked { opacity: 1; }
+.skill-slot.locked .skill-art, .skill-slot.locked .skill-name-mini { opacity: .35; }
+.skill-slot[data-skill]:hover { border-color: #a8d7e8; }
+.skill-art { width: 28px; height: 28px; filter: drop-shadow(0 2px 0 #080e18); pointer-events: none; margin-bottom: 10px; }
+.skill-art-vayne { color: #c6d6fa; }
+.skill-art-malphite { color: #c8b08a; }
+.skill-art-vi { color: #efba81; }
+.skill-art-blitzcrank {color:#f5cd70;}
+.skill-art-lux {color:#fff1ac;}
+.skill-art-ashe {color:#9ee5ff;}
+.skill-art-annie {color:#ff9e6e;}
+.skill-art-xinzhao {color:#cfddff;}
+.skill-name-mini { position: absolute; bottom: 9px; font-size: 9px; white-space: nowrap; pointer-events: none; }
+.skill-key, .skill-charges, .skill-pips { pointer-events: none; }
+.skill-cd-overlay { pointer-events: none; background: #07101bd9; font-variant-numeric: tabular-nums; }
+.skill-empower-tag { position: absolute; top: 2px; right: 3px; color: #ffe19d; font-size: 9px; pointer-events: none; }
+.lvl-up-btn {
+  top: -29px; left: 0; transform: none; width: 100%; height: 25px; z-index: 4;
+  background: #ac762d; border: 1px solid #ffe2a3; box-shadow: inset 0 0 0 2px #745020;
+  color: #fff8dc; font-size: 17px; line-height: 20px; touch-action: manipulation;
+}
+.lvl-up-btn:hover:not(:disabled) { background: #d19e47; }
+.lvl-up-btn:disabled { visibility: hidden; pointer-events: none; }
+.bar-track { height: 14px; border-color: #4b6476; }
+.bar-track.mp { height: 11px; }
+.bar-track.xp { height: 4px; }
+@media (max-width: 700px) {
+  .bottom-hud { width: 350px; left: 10px; transform: none; gap: 6px; padding: 7px; }
+  .stats-mini { display: none; }
+  .portrait-box { width: 51px; height: 51px; }
+  .portrait-canvas { width: 46px; height: 46px; }
+  .top-bar { left: 10px; transform: none; gap: 8px; }
+}

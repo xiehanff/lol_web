@@ -1,0 +1,202 @@
+{
+  "name": "寒冰",
+  "title": "寒冰射手",
+  "role": "射手 / 远程控制",
+  "baseStats": {
+    "radius": 22,
+    "ms": 325,
+    "hp": 600,
+    "hpPerLv": 92,
+    "mp": 280,
+    "mpPerLv": 35,
+    "hpRegen": 3.5,
+    "hpRegenPerLv": 0.55,
+    "mpRegen": 7,
+    "mpRegenPerLv": 0.65,
+    "armor": 25,
+    "armorPerLv": 3.7,
+    "mr": 30,
+    "mrPerLv": 1.3
+  },
+  "basicAttack": {
+    "range": 355,
+    "ad": 58,
+    "adPerLv": 3.05,
+    "as": 0.658,
+    "asPerLvPct": 0.065,
+    "windupMax": 0.16,
+    "windupFactor": 0.22,
+    "animationSeconds": 0.25,
+    "projectile": {
+      "speed": 1250,
+      "radius": 5,
+      "empoweredRadius": 8
+    },
+    "windupTolerance": 20,
+    "asGrowthExponent": 1.15
+  },
+  "skills": {
+    "P": {
+      "params": {
+        "slowPct": 0.18,
+        "slowPerLevel": 0.004,
+        "slowDuration": 2,
+        "frostDamageBonusPct": 0.12
+      },
+      "display": {
+        "name": "冰霜射击",
+        "shortDesc": "普攻减速，攻击霜冻目标造成额外伤害",
+        "details": "普攻和万箭齐发使目标霜冻{slowDuration}s；基础减速{pct:slowPct}，每级额外{pct:slowPerLevel}；普攻已被自己霜冻的敌人时伤害提升{pct:frostDamageBonusPct}。",
+        "stats": "减速 {pct:slowPct} | 持续 {slowDuration}s | 霜冻伤害 +{pct:frostDamageBonusPct}",
+        "castType": "passive"
+      }
+    },
+    "Q": {
+      "params": {
+        "mana": 50,
+        "cd": [
+          6,
+          5.5,
+          5,
+          4.5,
+          4
+        ],
+        "focusStacks": 4,
+        "focusDuration": 4,
+        "duration": 4,
+        "attackSpeedBonusPct": [
+          0.24,
+          0.324,
+          0.408,
+          0.492,
+          0.576
+        ],
+        "flurryDamageRatio": [
+          1.15,
+          1.18,
+          1.21,
+          1.24,
+          1.27
+        ]
+      },
+      "display": {
+        "name": "射手的专注",
+        "shortDesc": "普攻积累专注，满层后强化攻速与箭阵",
+        "details": "普攻命中英雄或小兵积累专注，{focusDuration}s内未继续命中则失去层数；满{focusStacks}层可施放，随后{duration}s内攻速提升且每次射击造成额外伤害。强化期间不会积累层数。",
+        "stats": "满层 {focusStacks} | 持续 {duration}s | 攻速 +{pct:attackSpeedBonusPct} | 齐射总伤害 {pct:flurryDamageRatio} AD",
+        "castType": "self"
+      }
+    },
+    "W": {
+      "geometryKind": "cone",
+      "params": {
+        "mana": 60,
+        "cd": [
+          13,
+          11,
+          9,
+          7,
+          5
+        ],
+        "range": 552,
+        "corridorRadius": 9,
+        "coneHalfAngleDeg": 27.5,
+        "arrowCount": 7,
+        "missileSpeed": 850,
+        "damage": [
+          25,
+          42,
+          59,
+          76,
+          93
+        ],
+        "adRatio": 0.9,
+        "slowPct": 0.3,
+        "castSeconds": 0.18
+      },
+      "display": {
+        "name": "万箭齐发",
+        "shortDesc": "扇形发射箭矢，分别碰撞首个敌人",
+        "details": "朝光标方向射出{arrowCount}支冰箭，每支箭被首个敌人挡下，同一敌人每次施法只受一次伤害，并减速{pct:slowPct}。",
+        "stats": "射程 {range} | 伤害 {damage} + {pct:adRatio} AD | 减速 {pct:slowPct} | CD {cd}s",
+        "castType": "direction"
+      }
+    },
+    "E": {
+      "geometryKind": "ground",
+      "params": {
+        "mana": 0,
+        "cd": [
+          32,
+          29,
+          26,
+          23,
+          20
+        ],
+        "range": 1500,
+        "radius": 220,
+        "corridorRadius": 10,
+        "missileSpeed": 800,
+        "duration": 5,
+        "castSeconds": 0.12
+      },
+      "display": {
+        "name": "鹰击长空",
+        "shortDesc": "鹰灵向目标飞行并揭示落点视野",
+        "details": "派出鹰灵飞向最多{range}距离的目标点，飞行沿途揭示视野，抵达后揭示{radius}半径内视野{duration}s，不造成伤害。",
+        "stats": "射程 {range} | 视野半径 {radius} | 持续 {duration}s | CD {cd}s",
+        "castType": "ground"
+      }
+    },
+    "R": {
+      "geometryKind": "line",
+      "params": {
+        "mana": 100,
+        "cd": [
+          90,
+          75,
+          60
+        ],
+        "range": 1700,
+        "corridorRadius": 28.6,
+        "missileSpeed": 900,
+        "damage": [
+          200,
+          300,
+          400
+        ],
+        "minStun": 1,
+        "maxStun": 2.6,
+        "splashRadius": 115,
+        "splashDamageRatio": 0.5,
+        "splashSlowPct": 0.45,
+        "splashSlowDuration": 2,
+        "castSeconds": 0.25
+      },
+      "display": {
+        "name": "魔法水晶箭",
+        "shortDesc": "远距离巨箭，眩晕首个命中的敌方英雄",
+        "details": "朝指定方向射出巨型冰箭，无视小兵，命中首个敌方英雄；伤害并按飞行距离眩晕{minStun}-{maxStun}s，附近敌人受{pct:splashDamageRatio}伤害及{pct:splashSlowPct}减速。",
+        "stats": "射程 {range} | 魔法伤害 {damage} | 扩散半径 {splashRadius} | CD {cd}s",
+        "castType": "direction"
+      }
+    }
+  },
+  "growth": {
+    "perLevel": {
+      "critChancePct": 0.009,
+      "abilityHaste": 0.4,
+      "skillAmpPct": 0.004
+    },
+    "perKill": {
+      "maxHp": 18,
+      "bonusAd": 2.15,
+      "armor": 0.7,
+      "mr": 0.55,
+      "attackSpeedPct": 0.018,
+      "critChancePct": 0.015,
+      "abilityHaste": 0.65,
+      "skillAmpPct": 0.0055
+    }
+  }
+}

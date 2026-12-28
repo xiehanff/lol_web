@@ -1,0 +1,47 @@
+{
+  "flash": {
+    "name": "闪现",
+    "description": "向指定方向瞬移，不能穿越地图边缘与建筑。",
+    "cooldown": 176.470588,
+    "range": 180
+  },
+  "ghost": {
+    "name": "疾走",
+    "description": "短时间独立提高移动速度。",
+    "cooldown": 80,
+    "duration": 6,
+    "moveSpeedPct": 0.25
+  },
+  "barrier": {
+    "name": "屏障",
+    "description": "获得吸收伤害的护盾，盾量随等级提高。",
+    "cooldown": 75,
+    "duration": 2.5,
+    "baseShield": 90,
+    "shieldPerLevel": 9
+  },
+  "exhaust": {
+    "name": "虚弱",
+    "description": "减速指定敌方英雄，并降低其非真实输出伤害。",
+    "cooldown": 85,
+    "range": 300,
+    "duration": 2.5,
+    "slowPct": 0.3,
+    "damageReduction": 0.3
+  },
+  "snowball": {
+    "name": "雪球",
+    "description": "投掷雪球标记第一个敌人；短时间再次使用可冲向被标记目标。",
+    "cooldown": 70,
+    "range": 1050,
+    "corridorRadius": 15,
+    "speed": 1000,
+    "baseDamage": 50,
+    "damagePerLevel": 5,
+    "recastWindow": 3.5,
+    "recastRange": 1275,
+    "dashSpeed": 1250,
+    "dashBaseDamage": 35,
+    "dashDamagePerLevel": 3
+  }
+}

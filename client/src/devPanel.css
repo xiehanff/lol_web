@@ -1,0 +1,14 @@
+.dev-panel {position:fixed;top:13px;left:13px;z-index:15;width:220px;pointer-events:auto;color:#e5f1ff;font-size:12px;box-shadow:0 2px 10px #09101b99;}
+.dev-panel[hidden],.dev-body[hidden]{display:none;}
+.dev-panel button {background:#18314b;border:1px solid #557da6;color:#e6f2ff;padding:6px 8px;cursor:pointer;font:inherit;font-weight:700;}
+.dev-panel button:hover,.dev-panel button.active{background:#42618a;border-color:#ffdc8d;color:#ffebbb;}
+.dev-toggle{width:100%;text-align:left;border-color:#ccaa65!important;color:#f9d98d!important;}
+.dev-body{display:flex;flex-direction:column;gap:8px;padding:10px;background:rgba(9,19,34,.96);border:1px solid #4e6d8b;border-top:0;}
+.dev-heading,.dev-row{display:flex;align-items:center;gap:5px;justify-content:space-between;}
+.dev-heading{font-weight:800;color:#ffe2a1;}
+.dev-panel small{font-size:10px;color:#a6bed9;font-weight:400;}
+.dev-panel label{display:flex;gap:7px;align-items:center;}
+.dev-panel input[type=number]{width:50px;background:#0c1a2a;border:1px solid #587991;color:#fff;padding:4px;}
+.dev-row button{flex:1;}
+.dev-divider{height:1px;background:#385671;}
+body.dev-placing canvas#game-canvas{cursor:crosshair!important;}

@@ -1,0 +1,206 @@
+{
+  "name": "易大师",
+  "title": "无极剑圣",
+  "role": "刺客 / 高速普攻收割",
+  "baseStats": {
+    "radius": 22,
+    "ms": 350,
+    "hp": 610,
+    "hpPerLv": 98,
+    "mp": 250,
+    "mpPerLv": 36,
+    "hpRegen": 6,
+    "hpRegenPerLv": 0.65,
+    "mpRegen": 7,
+    "mpRegenPerLv": 0.55,
+    "armor": 30,
+    "armorPerLv": 4.1,
+    "mr": 32,
+    "mrPerLv": 1.4
+  },
+  "basicAttack": {
+    "range": 65,
+    "ad": 64,
+    "adPerLv": 2.8,
+    "as": 0.68,
+    "asPerLvPct": 0.073,
+    "asGrowthExponent": 1.10,
+    "windupMax": 0.135,
+    "windupFactor": 0.2,
+    "animationSeconds": 0.29,
+    "windupTolerance": 16
+  },
+  "skills": {
+    "P": {
+      "params": {
+        "attackCount": 4,
+        "duration": 4,
+        "secondDamageRatio": 0.5
+      },
+      "display": {
+        "name": "双重打击",
+        "shortDesc": "连续普攻累积，周期性追加第二击",
+        "details": "连续{attackCount}次有效普攻触发独立第二击；目标切换或死亡不清空层数，若首击或附加真伤已击杀目标则保留蓄势，下一次有效第二击才消耗。第二击触发无极剑道真伤与Q冷却返还。连续{duration}s不命中或自身死亡清空层数。",
+        "stats": "第二击 {pct:secondDamageRatio} AD",
+        "castType": "passive"
+      }
+    },
+    "Q": {
+      "params": {
+        "mana": [
+          50,
+          55,
+          60,
+          65,
+          70
+        ],
+        "cd": [
+          17,
+          16,
+          15,
+          14,
+          13
+        ],
+        "range": 240,
+        "bounceRadius": 190,
+        "hitCount": 4,
+        "duration": 0.66,
+        "damage": [
+          30,
+          45,
+          60,
+          75,
+          90
+        ],
+        "adRatio": 0.43,
+        "repeatDamageRatio": 0.25,
+        "attackRefund": 0.75,
+        "maxReturnRange": 525
+      },
+      "display": {
+        "name": "阿尔法突袭",
+        "shortDesc": "重置普攻，短暂不可选中并连续斩击",
+        "details": "锁定一个敌人，{duration}s内不可被选中、伤害或控制；依次攻击首目标和附近可见敌人，最多{hitCount}次，不足时重复原目标但伤害仅{pct:repeatDamageRatio}。成功施放时重置普攻，期间不能普攻，结束返回目标附近安全位置并可立即接普攻；每次有效普攻返还Q冷却{attackRefund}s。",
+        "stats": "射程 {range} | 单次伤害 {damage} + {pct:adRatio} AD",
+        "castType": "target"
+      },
+      "geometryKind": "target"
+    },
+    "W": {
+      "params": {
+        "mana": 40,
+        "cd": [
+          15,
+          14,
+          13,
+          12,
+          11
+        ],
+        "duration": 4,
+        "healInterval": 0.25,
+        "healPerSecond": [
+          28,
+          42,
+          56,
+          70,
+          84
+        ],
+        "missingHpHealBonus": 0.7,
+        "damageReduction": [
+          0.45,
+          0.5,
+          0.55,
+          0.6,
+          0.65
+        ],
+        "turretReductionRatio": 0.5
+      },
+      "display": {
+        "name": "冥想",
+        "shortDesc": "原地引导回复生命并减伤",
+        "details": "持续冥想至多{duration}s，每{healInterval}s回复生命，按自身损失生命比例额外提高回复；减少物理和魔法伤害，塔伤减伤仅为正常的{pct:turretReductionRatio}。移动、攻击、其它施法、硬控或再按W都会中断。施法重置普攻。",
+        "stats": "每秒回复 {healPerSecond} | 减伤 {pct:damageReduction} | CD {cd}s",
+        "castType": "self"
+      },
+      "geometryKind": "empower"
+    },
+    "E": {
+      "params": {
+        "mana": 0,
+        "cd": [
+          15,
+          14,
+          13,
+          12,
+          11
+        ],
+        "duration": 5,
+        "trueDamage": [
+          20,
+          29,
+          38,
+          47,
+          56
+        ],
+        "bonusAdRatio": 0.28
+      },
+      "display": {
+        "name": "无极剑道",
+        "shortDesc": "短时间普攻附加真实伤害",
+        "details": "在{duration}s内，每次实际命中非建筑目标的普攻（包括双重打击）附加真实伤害。",
+        "stats": "真伤 {trueDamage} + {pct:bonusAdRatio} 额外AD",
+        "castType": "self"
+      },
+      "geometryKind": "empower"
+    },
+    "R": {
+      "params": {
+        "mana": 100,
+        "cd": [
+          95,
+          80,
+          65
+        ],
+        "duration": 7,
+        "maxRemaining": 12,
+        "moveSpeedPct": [
+          0.25,
+          0.3,
+          0.35
+        ],
+        "attackSpeedPct": [
+          0.35,
+          0.5,
+          0.65
+        ],
+        "takedownExtend": 4,
+        "takedownRefundPct": 0.6
+      },
+      "display": {
+        "name": "高原血统",
+        "shortDesc": "加移速攻速，免疫减速，参与击杀延续",
+        "details": "持续{duration}s提高移速和攻速，免疫移速与攻速减速，但不免疫硬控。参与英雄击杀延长{takedownExtend}s（剩余最多{maxRemaining}s），并返还Q/W/E剩余冷却{pct:takedownRefundPct}；返还在未开启R时也有效。",
+        "stats": "移速 +{pct:moveSpeedPct} | 攻速 +{pct:attackSpeedPct} | CD {cd}s",
+        "castType": "self"
+      },
+      "geometryKind": "empower"
+    }
+  },
+  "growth": {
+    "perLevel": {
+      "critChancePct": 0.006,
+      "abilityHaste": 0.7,
+      "skillAmpPct": 0.007
+    },
+    "perKill": {
+      "maxHp": 16,
+      "bonusAd": 2.5,
+      "armor": 0.65,
+      "mr": 0.55,
+      "attackSpeedPct": 0.016,
+      "critChancePct": 0.01,
+      "abilityHaste": 1.25,
+      "skillAmpPct": 0.01
+    }
+  }
+}

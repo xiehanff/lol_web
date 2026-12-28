@@ -1,0 +1,218 @@
+{
+  "name": "潘森",
+  "title": "不屈之枪",
+  "role": "战士 / 强化技能",
+  "baseStats": {
+    "radius": 25,
+    "ms": 340,
+    "hp": 655,
+    "hpPerLv": 109,
+    "mp": 320,
+    "mpPerLv": 35,
+    "hpRegen": 8,
+    "hpRegenPerLv": 0.7,
+    "mpRegen": 7,
+    "mpRegenPerLv": 0.7,
+    "armor": 33,
+    "armorPerLv": 4.35,
+    "mr": 32,
+    "mrPerLv": 2
+  },
+  "basicAttack": {
+    "range": 72,
+    "ad": 65,
+    "adPerLv": 4.05,
+    "as": 0.65,
+    "asPerLvPct": 0.025,
+    "windupMax": 0.18,
+    "windupFactor": 0.22,
+    "animationSeconds": 0.43,
+    "projectile": null,
+    "windupTolerance": 8
+  },
+  "skills": {
+    "P": {
+      "params": {
+        "maxStacks": 5
+      },
+      "display": {
+        "name": "矢志不退",
+        "shortDesc": "积攒层数强化下一次基础技能",
+        "details": "命中一次普通攻击或施放普通技能获得一层；达到{maxStacks}层时，下一次成功施放Q/W/E消耗全部层数获得强化。",
+        "stats": "层数 {maxStacks}",
+        "castType": "passive"
+      }
+    },
+    "Q": {
+      "params": {
+        "mana": 30,
+        "cd": [
+          8,
+          7.5,
+          7,
+          6.5,
+          6
+        ],
+        "range": 185,
+        "maxRange": 277.5,
+        "tapThreshold": 0.15,
+        "chargeSeconds": 0.65,
+        "maxHoldSeconds": 1.5,
+        "projectileSpeed": 1200,
+        "corridorRadius": 18,
+        "castSeconds": 0.16,
+        "damage": [
+          65,
+          90,
+          115,
+          140,
+          165
+        ],
+        "bonusAdRatio": 0.85,
+        "empoweredBonus": [
+          35,
+          48,
+          61,
+          74,
+          87
+        ],
+        "empoweredRatio": 0.5,
+        "executeThreshold": 0.2,
+        "executeBonusPct": 0.4
+      },
+      "display": {
+        "name": "贯星长枪",
+        "shortDesc": "点按突刺，长按蓄力投矛，满层强化伤害",
+        "details": "点按立即突刺；长按蓄力后释放穿透飞矛，蓄力{chargeSeconds}s达最大距离，最长{maxHoldSeconds}s自动释放。蓄力时不能移动、普攻或释放其他技能；成功释放才消耗技能资源与被动层数。对非建筑敌人造成物理伤害，低于阈值的英雄承受额外伤害，强化后额外增加伤害。",
+        "stats": "距离 {range}～{maxRange} | CD {cd}s | 伤害 {damage} + {pct:bonusAdRatio} 额外AD | 低血线 {pct:executeThreshold}",
+        "castType": "direction"
+      },
+      "geometryKind": "line"
+    },
+    "W": {
+      "params": {
+        "mana": 55,
+        "cd": [
+          13,
+          12,
+          11,
+          10,
+          9
+        ],
+        "range": 220,
+        "dashSpeed": 1000,
+        "stunDuration": 0.9,
+        "damage": [
+          55,
+          75,
+          95,
+          115,
+          135
+        ],
+        "bonusAdRatio": 0.4,
+        "empowerDuration": 4,
+        "strikeCount": 3,
+        "strikeAdRatio": 0.48
+      },
+      "display": {
+        "name": "斗盾跃击",
+        "shortDesc": "跳向敌人并眩晕；满层后强化下一击",
+        "details": "跳向敌人，命中伤害并眩晕{stunDuration}s；强化后在{empowerDuration}s内下一次普攻由{strikeCount}段伤害构成，并恢复对应层数。",
+        "stats": "距离 {range} | CD {cd}s | 伤害 {damage} | 每段 {pct:strikeAdRatio} AD",
+        "castType": "target"
+      },
+      "geometryKind": "target"
+    },
+    "E": {
+      "params": {
+        "mana": 70,
+        "cd": [
+          19,
+          18,
+          17,
+          16,
+          15
+        ],
+        "range": 135,
+        "coneHalfAngleDeg": 60,
+        "protectionHalfAngleDeg": 90,
+        "duration": 1.5,
+        "tickCount": 4,
+        "tickDamage": [
+          12,
+          17,
+          22,
+          27,
+          32
+        ],
+        "tickAdRatio": 0.1,
+        "endDamage": [
+          35,
+          50,
+          65,
+          80,
+          95
+        ],
+        "endAdRatio": 0.5,
+        "movePenaltyPct": 0.25,
+        "empoweredHastePct": 0.35,
+        "empoweredHasteDuration": 1.5,
+        "recastAfter": 0.4
+      },
+      "display": {
+        "name": "神佑枪阵",
+        "shortDesc": "向前举盾保护并攻击，强化后短时加速",
+        "details": "举盾{duration}s内免疫来自面向方向的敌人伤害（不含防御塔），期间持续攻击前方敌人，不能普攻；结束时盾击。强化结束获得移速。",
+        "stats": "CD {cd}s | 范围 {range} | 每段 {tickDamage} | 盾击 {endDamage}",
+        "castType": "direction"
+      },
+      "geometryKind": "cone"
+    },
+    "R": {
+      "params": {
+        "mana": 100,
+        "cd": [
+          115,
+          100,
+          85
+        ],
+        "range": 1100,
+        "radius": 180,
+        "windup": 1.45,
+        "damage": [
+          185,
+          260,
+          335
+        ],
+        "bonusAdRatio": 0.75,
+        "slowPct": 0.25,
+        "slowDuration": 1.25
+      },
+      "display": {
+        "name": "大荒星陨",
+        "shortDesc": "远距离预警后飞跃落地",
+        "details": "锁定落点并预警{windup}s，受硬控或沉默会打断；成功落地后造成范围伤害并获得满层被动。",
+        "stats": "距离 {range} | 半径 {radius} | CD {cd}s | 伤害 {damage} + {pct:bonusAdRatio} 额外AD",
+        "castType": "ground"
+      },
+      "geometryKind": "ground"
+    }
+  },
+  "growth": {
+    "perLevel": {
+      "critChancePct": 0.003,
+      "abilityHaste": 0.95,
+      "skillAmpPct": 0.004
+    },
+    "perKill": {
+      "maxHp": 25,
+      "bonusAd": 3.35,
+      "armor": 1.15,
+      "mr": 1.05,
+      "attackSpeedPct": 0.01,
+      "critChancePct": 0.003,
+      "abilityHaste": 1.4,
+      "skillAmpPct": 0.007
+    }
+  }
+}

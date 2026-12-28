@@ -1,0 +1,137 @@
+{
+  "shared": {
+    "moveSpeedMultiplier": 0.75,
+    "minMoveSpeed": 82.5,
+    "minAttackSpeed": 0.25,
+    "maxAttackSpeed": 2.5,
+    "minSlowMultiplier": 0.2,
+    "bushRevealSeconds": 1.5,
+    "autoTargetExtraRange": 160,
+    "projectileContactRadiusFactor": 0.65,
+    "respawnBaseSeconds": 6,
+    "respawnSecondsPerLevel": 0.6,
+    "fountainHpPerSecond": 180,
+    "fountainMpPerSecond": 160,
+    "bonusManaRegenPerSecond": 3,
+    "knockbackTimeGrace": 0.1,
+    "heroDashTimeGrace": 0.35,
+    "summonAuraTickSeconds": 0.5
+  },
+  "progression": {
+    "xpToNext": {
+      "3": 480,
+      "4": 580,
+      "5": 680,
+      "6": 780,
+      "7": 880,
+      "8": 980,
+      "9": 1080,
+      "10": 1180,
+      "11": 1280,
+      "12": 1380,
+      "13": 1480,
+      "14": 1580,
+      "15": 1680,
+      "16": 1780,
+      "17": 1880,
+      "18": 0
+    },
+    "perMinionKill": {
+      "maxHp": 2,
+      "bonusAd": 0.15,
+      "armor": 0.08,
+      "mr": 0.08,
+      "attackSpeedPct": 0.001
+    },
+    "eventWeights": {
+      "kill": 1,
+      "turretKill": 0.8,
+      "assist": 0.5,
+      "turretAssist": 0.3
+    },
+    "killAssistWindow": 10,
+    "combatCaps": {
+      "maxCritChancePct": 1,
+      "critDamageMultiplier": 1.75,
+      "maxAbilityHaste": 150,
+      "maxSkillAmpPct": 1.2
+    },
+    "experience": {
+      "nearbyRange": 1050,
+      "shareFactor": 0.8,
+      "passivePerSecond": 5.5,
+      "minion": {
+        "melee": 62,
+        "caster": 34,
+        "cannon": 100
+      },
+      "championBase": 180,
+      "championPerLevel": 45,
+      "turret": 260,
+      "lastHitBonus": {
+        "melee": 12,
+        "caster": 8,
+        "cannon": 24
+      },
+      "eventBonus": {
+        "kill": 80,
+        "turretKill": 60,
+        "assist": 40,
+        "turretAssist": 30
+      }
+    },
+    "cannonFarmMultiplier": 3,
+    "takedownManaRestorePct": 0.15,
+    "multiKillWindowSeconds": 10,
+    "recentAttackWindowSeconds": 2
+  },
+  "minions": {
+    "melee": {
+      "radius": 24,
+      "hp": 480,
+      "ad": 18,
+      "armor": 12,
+      "mr": 0,
+      "range": 30,
+      "ms": 175,
+      "animationSeconds": 0.3,
+      "as": 1.1
+    },
+    "caster": {
+      "radius": 21,
+      "hp": 300,
+      "ad": 26,
+      "armor": 4,
+      "mr": 0,
+      "range": 280,
+      "ms": 175,
+      "animationSeconds": 0.24,
+      "as": 0.72,
+      "projectileSpeed": 780,
+      "projectileRadius": 4
+    },
+    "cannon": {
+      "radius": 32,
+      "hp": 850,
+      "ad": 42,
+      "armor": 20,
+      "mr": 8,
+      "range": 310,
+      "ms": 165,
+      "animationSeconds": 0.55,
+      "as": 0.65,
+      "projectileSpeed": 650,
+      "projectileRadius": 9
+    }
+  },
+  "minionWaves": {
+    "meleeCount": 4,
+    "casterCount": 4,
+    "cannonEvery": 3,
+    "rowSpacing": 60,
+    "meleeOffsetX": 30,
+    "casterOffsetX": 30,
+    "cannonOffsetX": 30,
+    "cannonOffsetY": 155
+  }
+}

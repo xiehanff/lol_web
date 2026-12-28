@@ -1,0 +1,218 @@
+import {captureFollowEpoch,withFollowEpoch} from './skillFollow.js';
+import type { GameRoomContext, PlayerEntity, CombatUnit, MinionEntity } from './types.js';
+import type { SkillKey, Team } from './protocol.js';
+import { BRIDGE_LEFT, BRIDGE_RIGHT, BRIDGE_TOP, BRIDGE_BOTTOM } from './constants.js';
+import { clampToBridge, rayCircle } from './physics.js';
+import {COMBAT_TUNING} from './champions.js';
+import {isUntargetable} from './heroKits.js';
+import { applyCC } from './combat.js';
+import { startKnockback } from './skillDashes.js';
+
+export function beginCast(p:PlayerEntity,skill:SkillKey,mana:number,cd:number,castSeconds=0):boolean{
+  if(!p.alive||p.cooldowns[skill]>0||p.mp<mana)return false;
+  p.mp-=mana;p.cooldowns[skill]=cd;
+  if(castSeconds>0){
+    p.aaWindup=0;p.aaWindupTargetId=null;p.aaEmpoweredSnapshot=false;
+    p.castSkill=skill;p.anim='cast';p.animTimer=castSeconds;
+  }
+  return true;
+}
+export function direction(p:{x:number;y:number;facing?:number},tx:number,ty:number){
+  const length=Math.hypot(tx-p.x,ty-p.y);
+  const angle=length>.001?Math.atan2(ty-p.y,tx-p.x):p.facing??0;
+  return{dx:Math.cos(angle),dy:Math.sin(angle),angle};
+}
+export function enemyTarget(room:GameRoomContext,p:PlayerEntity,targetId:string|undefined,range:number,skill:SkillKey):CombatUnit|null{
+  const t=targetId?room.getUnit(targetId):null;
+  if(!t||!t.alive||t.team===p.team||t.kind==='structure'||(t.kind==='player'&&!room.isEnemyVisibleToTeam(t,p.team)))return null;
+  if(Math.hypot(t.x-p.x,t.y-p.y)>range+t.radius){
+    p.pendingCast={skill,targetId:t.id};p.moveTarget={x:t.x,y:t.y};p.attackTargetId=null;p.attackMoveTarget=null;p.aaWindup=0;p.aaWindupTargetId=null;
+    return null;
+  }
+  p.pendingCast=null;return t;
+}
+function enemies(room:GameRoomContext,p:PlayerEntity):CombatUnit[]{
+  return room.getTeamUnits(p.team==='blue'?'red':'blue').filter(t=>t.alive&&t.kind!=='structure');
+}
+export function enemiesInRadius(room:GameRoomContext,p:PlayerEntity,x:number,y:number,radius:number):CombatUnit[]{
+  return enemies(room,p).filter(t=>Math.hypot(t.x-x,t.y-y)<=radius+t.radius);
+}
+export function coneTargets(room:GameRoomContext,p:PlayerEntity,tx:number,ty:number,range:number,halfAngle:number):CombatUnit[]{
+  const d=direction(p,tx,ty);
+  return enemies(room,p).filter(t=>{
+    const dx=t.x-p.x,dy=t.y-p.y,len=Math.hypot(dx,dy);
+    if(len>range+t.radius)return false;
+    if(len<=t.radius)return true;
+    const angle=Math.acos(Math.max(-1,Math.min(1,(dx*d.dx+dy*d.dy)/len)));
+    return angle<=halfAngle+Math.asin(Math.min(1,t.radius/len));
+  });
+}
+function rayHit(x:number,y:number,dx:number,dy:number,target:CombatUnit,radius:number):number|null{
+  if(Math.hypot(target.x-x,target.y-y)<=target.radius+radius)return 0;
+  return rayCircle(x,y,dx,dy,target.x,target.y,target.radius+radius);
+}
+export function lineTargets(room:GameRoomContext,p:PlayerEntity,tx:number,ty:number,range:number,radius:number):CombatUnit[]{
+  const d=direction(p,tx,ty);
+  return enemies(room,p).map(t=>({t,hit:rayHit(p.x,p.y,d.dx,d.dy,t,radius)}))
+    .filter((v):v is {t:CombatUnit;hit:number}=>v.hit!==null&&v.hit<=range).sort((a,b)=>a.hit-b.hit).map(v=>v.t);
+}
+export function groundPoint(_room:GameRoomContext,p:PlayerEntity,tx:number,ty:number,range:number){
+  const d=direction(p,tx,ty);const length=Math.min(range,Math.hypot(tx-p.x,ty-p.y));
+  return {x:Math.max(BRIDGE_LEFT,Math.min(BRIDGE_RIGHT,p.x+d.dx*length)),y:Math.max(BRIDGE_TOP,Math.min(BRIDGE_BOTTOM,p.y+d.dy*length))};
+}
+export function addShield(p:PlayerEntity,amount:number,duration:number,reflect?:{sourceId:string;damage:number},contributorId?:string):void{
+  if(amount>0&&duration>0&&p.alive)p.shields.push({source:'other',amount,remaining:duration,contributorId:contributorId??reflect?.sourceId,reflect:reflect?{...reflect,hitIds:new Set()}:undefined});
+}
+export function addMagicShield(p:PlayerEntity,amount:number,duration:number,contributorId?:string,blocksControl=false):void{
+  if(amount>0&&duration>0&&p.alive)p.shields.push({source:'other',amount,remaining:duration,magicOnly:true,contributorId,blocksControl});
+}
+export function pullTarget(room:GameRoomContext,p:PlayerEntity,target:CombatUnit,stopGap:number,speed:number):void{
+  if(target.kind==='structure'||!target.alive||(target.kind==='player'&&target.unstoppable))return;
+  const dist=Math.hypot(target.x-p.x,target.y-p.y);
+  const length=Math.max(0,dist-p.radius-target.radius-stopGap);
+  if(length<=0)return;
+  startKnockback(room,target,target.x+(target.x-p.x),target.y+(target.y-p.y),length,false,0,p.id,speed);
+  applyCC(room,target,'knockback',length/speed,0,p.id);
+}
+export {applyCharm} from './charm.js';
+
+export function dashToPoint(room:GameRoomContext,p:PlayerEntity,tx:number,ty:number,range:number,speed:number,onArrive:()=>void,onStep?:(startX:number,startY:number,endX:number,endY:number)=>void):boolean{
+  if(!p.alive||p.rootRemaining>0||p.ccHardRemaining>0||p.charm||p.dash||speed<=0||!Number.isFinite(tx)||!Number.isFinite(ty))return false;
+  const d=direction(p,tx,ty),distance=Math.min(range,Math.hypot(tx-p.x,ty-p.y));
+  p.moveTarget=null;p.attackMoveTarget=null;p.pendingCast=null;p.attackTargetId=null;p.aaWindup=0;p.aaWindupTargetId=null;
+  if(distance<=.001){onArrive();return true;}
+  p.dash={kind:'hero_dash',startX:p.x,startY:p.y,targetX:p.x+d.dx*distance,targetY:p.y+d.dy*distance,dirX:d.dx,dirY:d.dy,maxDist:distance,traveled:0,speed,elapsed:0,maxDuration:distance/speed+COMBAT_TUNING.heroDashTimeGrace,onPointArrive:onArrive,onStep};
+  p.facing=d.angle;p.anim='dash';return true;
+}
+
+export function dashToTarget(room:GameRoomContext,p:PlayerEntity,target:CombatUnit,speed:number,onArrive:(target:CombatUnit)=>void):void{
+  const d=direction(p,target.x,target.y);const distance=Math.max(0,Math.hypot(target.x-p.x,target.y-p.y)-p.radius-target.radius);
+  if(distance<=0){onArrive(target);return;}
+  p.moveTarget=null;p.attackMoveTarget=null;p.pendingCast=null;p.attackTargetId=p.team===target.team?null:target.id;p.aaWindup=0;p.aaWindupTargetId=null;
+  p.dash={kind:'hero_dash',startX:p.x,startY:p.y,targetX:target.x,targetY:target.y,
+    dirX:d.dx,dirY:d.dy,maxDist:distance,traveled:0,speed,elapsed:0,maxDuration:distance/speed+COMBAT_TUNING.heroDashTimeGrace,targetId:target.id,onArrive};
+  p.facing=d.angle;p.anim='dash';
+}
+export interface LineOptions{
+  tx:number;ty:number;range:number;radius:number;speed:number;visual:string;
+  maxHits?:number;targetTeam?:'enemy'|'ally'|'none';championsOnly?:boolean;
+  homeToCaster?:boolean;cancelWhenOwnerReset?:boolean;
+  startX?:number;startY?:number;revealRadius?:number;onHit?:(target:CombatUnit,traveled:number)=>void;onEnd?:(x:number,y:number)=>void;
+}
+interface Shot extends LineOptions{
+  id:string;ownerId:string;team:Team;color:string;x:number;y:number;dx:number;dy:number;traveled:number;hits:Set<string>;ownerState:PlayerEntity['heroState'];
+}
+export interface ZoneOptions{
+  x:number;y:number;radius:number;duration:number;visual:string;
+  onTick?:(dt:number)=>void;onEnd?:()=>void;reveal?:boolean;cancelWhenOwnerReset?:boolean;linkedTargetIds?:string[];armSeconds?:number;
+}
+export interface Zone extends ZoneOptions{
+  id:string;ownerId:string;team:Team;color:string;remaining:number;ownerState:PlayerEntity['heroState'];
+}
+interface Runtime{shots:Shot[];zones:Zone[]}
+const runtimes=new WeakMap<GameRoomContext,Runtime>();
+function runtime(room:GameRoomContext):Runtime{
+  let r=runtimes.get(room);
+  if(!r){r={shots:[],zones:[]};runtimes.set(room,r);}
+  return r;
+}
+export function clearAbilityRuntime(room:GameRoomContext):void{runtimes.delete(room);}
+export function launchLine(room:GameRoomContext,p:PlayerEntity,o:LineOptions):void{
+  if(o.range<=0||o.speed<=0||o.radius<=0)return;
+  const x=o.startX??p.x,y=o.startY??p.y,d=direction({x,y,facing:p.facing},o.tx,o.ty);
+  const epoch=captureFollowEpoch(p);
+  const wrapped={...o,onHit:o.onHit?(target:CombatUnit,traveled:number)=>withFollowEpoch(p,epoch,()=>o.onHit!(target,traveled)):undefined,onEnd:o.onEnd?(x:number,y:number)=>withFollowEpoch(p,epoch,()=>o.onEnd!(x,y)):undefined};
+  runtime(room).shots.push({...wrapped,id:'shot_'+room.nextEntityId++,ownerId:p.id,ownerState:p.heroState,team:p.team,color:p.themeColor.light,x,y,dx:d.dx,dy:d.dy,traveled:0,hits:new Set()});
+}
+export function launchHoming(room:GameRoomContext,p:PlayerEntity,target:CombatUnit,o:{speed:number;radius:number;visual:string;damage:number;dmgType:'physical'|'magic'|'true';startX?:number;startY?:number;onHit?:(target:CombatUnit)=>void}):void{
+  room.projectiles.push({id:'proj_'+room.nextEntityId++,kind:'hero_homing',visual:o.visual,team:p.team,ownerId:p.id,ownerColor:p.themeColor.light,targetId:target.id,x:o.startX??p.x,y:o.startY??p.y,vx:0,vy:0,speed:o.speed,radius:o.radius,damage:o.damage,dmgType:o.dmgType,sourceTag:'skill',followEpoch:captureFollowEpoch(p),onHit:o.onHit});
+}
+export function addZone(room:GameRoomContext,p:PlayerEntity,o:ZoneOptions):string{
+  const epoch=captureFollowEpoch(p);
+  const wrapped={...o,onTick:o.onTick?(dt:number)=>withFollowEpoch(p,epoch,()=>o.onTick!(dt)):undefined,onEnd:o.onEnd?()=>withFollowEpoch(p,epoch,()=>o.onEnd!()):undefined};
+  const zone={...wrapped,id:'zone_'+room.nextEntityId++,ownerId:p.id,ownerState:p.heroState,team:p.team,color:p.themeColor.light,remaining:o.duration};
+  runtime(room).zones.push(zone);return zone.id;
+}
+export function findZone(room:GameRoomContext,p:PlayerEntity,visual:string):Zone|undefined{
+  return runtime(room).zones.find(z=>z.ownerId===p.id&&z.visual===visual);
+}
+export function removeZone(room:GameRoomContext,p:PlayerEntity,visual:string):boolean{
+  const r=runtime(room),i=r.zones.findIndex(z=>z.ownerId===p.id&&z.visual===visual);
+  if(i<0)return false;r.zones.splice(i,1);return true;
+}
+export function removeZoneById(room:GameRoomContext,p:PlayerEntity,id:string):boolean{
+  const r=runtime(room),i=r.zones.findIndex(z=>z.ownerId===p.id&&z.id===id);
+  if(i<0)return false;r.zones.splice(i,1);return true;
+}
+export function detonateZone(room:GameRoomContext,p:PlayerEntity,visual:string):boolean{
+  const r=runtime(room),i=r.zones.findIndex(z=>z.ownerId===p.id&&z.visual===visual);
+  if(i<0)return false;
+  const [z]=r.zones.splice(i,1);z.onEnd?.();return true;
+}
+export function hasScoutVision(room:GameRoomContext,target:PlayerEntity,team:Team):boolean{
+  const r=runtime(room);
+  return r.zones.some(z=>z.reveal&&z.team===team&&Math.hypot(z.x-target.x,z.y-target.y)<=z.radius+target.radius)||r.shots.some(s=>s.revealRadius&&s.team===team&&Math.hypot(s.x-target.x,s.y-target.y)<=s.revealRadius+target.radius);
+}
+function wallDistance(s:Shot,max:number):number{
+  let distance=max;
+  if(s.dx>1e-9)distance=Math.min(distance,(BRIDGE_RIGHT-s.radius-s.x)/s.dx);
+  if(s.dx< -1e-9)distance=Math.min(distance,(BRIDGE_LEFT+s.radius-s.x)/s.dx);
+  if(s.dy>1e-9)distance=Math.min(distance,(BRIDGE_BOTTOM-s.radius-s.y)/s.dy);
+  if(s.dy< -1e-9)distance=Math.min(distance,(BRIDGE_TOP+s.radius-s.y)/s.dy);
+  return Math.max(0,distance);
+}
+export function updateAbilityRuntime(room:GameRoomContext,dt:number):void{
+  const r=runtime(room);
+  for(const s of [...r.shots]){
+    const p=room.players.get(s.ownerId);
+    if(!p||(s.cancelWhenOwnerReset&&(!p.alive||p.heroState!==s.ownerState))){r.shots.splice(r.shots.indexOf(s),1);continue;}
+    let homeDistance=Infinity;
+    if(s.homeToCaster){
+      if(!p.alive){r.shots.splice(r.shots.indexOf(s),1);continue;}
+      homeDistance=Math.hypot(p.x-s.x,p.y-s.y);
+      if(homeDistance<=.001){r.shots.splice(r.shots.indexOf(s),1);s.onEnd?.(p.x,p.y);continue;}
+      s.dx=(p.x-s.x)/homeDistance;s.dy=(p.y-s.y)/homeDistance;
+    }
+    const requested=Math.min(s.speed*dt,s.range-s.traveled,homeDistance),length=s.homeToCaster?requested:wallDistance(s,requested);
+    const targets=s.targetTeam==='none'?[]:room.getTeamUnits(s.targetTeam==='ally'?p.team:p.team==='blue'?'red':'blue')
+      .filter(t=>t.alive&&t.id!==p.id&&t.kind!=='structure'&&(t.kind!=='player'||!isUntargetable(t))&&(!s.championsOnly||t.kind==='player')&&!s.hits.has(t.id))
+      .map(t=>({t,d:rayHit(s.x,s.y,s.dx,s.dy,t,s.radius)}))
+      .filter((v):v is {t:CombatUnit;d:number}=>v.d!==null&&v.d<=length)
+      .sort((a,b)=>a.d-b.d);
+    let finished=false;
+    for(const {t,d} of targets){
+      if(!t.alive)continue;
+      s.hits.add(t.id);s.onHit?.(t,s.traveled+d);
+      if(s.hits.size>=(s.maxHits??Infinity)){
+        s.x+=s.dx*d;s.y+=s.dy*d;s.traveled+=d;finished=true;break;
+      }
+    }
+    if(!finished){s.x+=s.dx*length;s.y+=s.dy*length;s.traveled+=length;}
+    if(finished||length<requested-.001||s.traveled>=s.range-.001||length>=homeDistance-.001){
+      r.shots.splice(r.shots.indexOf(s),1);s.onEnd?.(s.x,s.y);
+    }
+  }
+  for(const z of [...r.zones]){
+    if(!r.zones.includes(z))continue;
+    const p=room.players.get(z.ownerId);
+    if(!p||(z.cancelWhenOwnerReset&&(!p.alive||p.heroState!==z.ownerState))){r.zones.splice(r.zones.indexOf(z),1);continue;}
+    const elapsed=Math.min(dt,z.remaining);z.remaining-=dt;z.onTick?.(elapsed);
+    if(z.remaining<=0&&r.zones.includes(z)){r.zones.splice(r.zones.indexOf(z),1);z.onEnd?.();}
+  }
+}
+export function abilitySnapshot(room:GameRoomContext,viewerTeam:Team){
+  const r=runtime(room);
+  return{
+    projectiles:r.shots.map(s=>({id:s.id,kind:'hero_skillshot' as const,visual:s.visual,ownerId:s.ownerId,team:s.team,ownerColor:s.color,x:s.x,y:s.y,vx:s.dx*s.speed,vy:s.dy*s.speed,radius:s.radius})),
+    zones:r.zones.filter(z=>!z.reveal||z.team===viewerTeam||z.visual!=='ashe_vision').map(z=>({id:z.id,ownerId:z.ownerId,team:z.team,visual:z.visual,color:z.color,x:z.x,y:z.y,radius:z.radius,remaining:z.remaining,duration:z.duration,...(z.armSeconds===undefined?{}:{armed:z.duration-z.remaining+1e-8>=z.armSeconds}),linkedTargetIds:z.linkedTargetIds?.filter(id=>{const t=room.getUnit(id);return t?.alive&&(t.kind!=='player'||room.isEnemyVisibleToTeam(t,viewerTeam,true));})}))
+  };
+}
+export function summonTibbers(room:GameRoomContext,p:PlayerEntity,o:{x:number;y:number;duration:number;hp:number;radius:number;ad:number;armor:number;mr:number;range:number;as:number;ms:number;auraRadius:number;auraDps:number}):void{
+  for(const m of room.minions.values())if(m.summon?.ownerId===p.id)room.minions.delete(m.id);
+  const pos=clampToBridge(room,o.x,o.y,o.radius);
+  const m:MinionEntity={kind:'minion',id:'tibbers_'+room.nextEntityId++,team:p.team,minionType:'melee',attackTimer:0,
+    ...pos,z:0,radius:o.radius,facing:p.facing,hp:o.hp,maxHp:o.hp,ad:o.ad,armor:o.armor,mr:o.mr,range:o.range,as:o.as,ms:o.ms,aaCooldown:0,alive:true,
+    ccHardType:null,ccHardRemaining:0,rootRemaining:0,slowPct:0,slowRemaining:0,asSlowPct:0,asSlowRemaining:0,armorShredRemaining:0,knockback:null,
+    vayneWStacksBy:new Map(),viWStacksBy:new Map(),recentDamagers:new Map(),summon:{ownerId:p.id,remaining:o.duration,auraRadius:o.auraRadius,auraDps:o.auraDps,auraTimer:0}};
+  room.minions.set(m.id,m);
+}

@@ -1,0 +1,200 @@
+{
+  "name": "盖伦",
+  "title": "德玛西亚之力",
+  "role": "战士 / 回血处决",
+  "baseStats": {
+    "radius": 26,
+    "ms": 340,
+    "hp": 675,
+    "hpPerLv": 112,
+    "mp": 0,
+    "mpPerLv": 0,
+    "hpRegen": 8,
+    "hpRegenPerLv": 0.7,
+    "mpRegen": 0,
+    "mpRegenPerLv": 0,
+    "armor": 36,
+    "armorPerLv": 4.6,
+    "mr": 32,
+    "mrPerLv": 2.25
+  },
+  "basicAttack": {
+    "range": 64,
+    "ad": 65,
+    "adPerLv": 3.8,
+    "as": 0.625,
+    "asPerLvPct": 0.024,
+    "windupMax": 0.18,
+    "windupFactor": 0.22,
+    "animationSeconds": 0.43,
+    "projectile": null,
+    "windupTolerance": 8
+  },
+  "skills": {
+    "P": {
+      "params": {
+        "recharge": 7,
+        "regenPctPerSecondMin": 0.004,
+        "regenPctPerSecondMax": 0.012,
+        "levelCap": 18
+      },
+      "display": {
+        "name": "坚韧",
+        "shortDesc": "脱离敌方英雄或防御塔伤害后持续回血",
+        "details": "未受敌方英雄或防御塔伤害{recharge}s后，每秒额外恢复最大生命值{pct:regenPctPerSecondMin}～{pct:regenPctPerSecondMax}（随等级提高）。普通小兵伤害不会打断。",
+        "stats": "恢复间隔 {recharge}s | 最大生命/秒 {pct:regenPctPerSecondMin}～{pct:regenPctPerSecondMax}",
+        "castType": "passive"
+      }
+    },
+    "Q": {
+      "geometryKind": "empower",
+      "params": {
+        "mana": 0,
+        "cd": [
+          8,
+          8,
+          8,
+          8,
+          8
+        ],
+        "speedPct": 0.3,
+        "speedDuration": [
+          1.5,
+          1.9,
+          2.3,
+          2.7,
+          3.1
+        ],
+        "empowerDuration": 4,
+        "bonusRange": 12,
+        "bonusDmg": [
+          30,
+          47,
+          64,
+          81,
+          98
+        ],
+        "adRatio": 0.4,
+        "silenceDuration": 1.5
+      },
+      "display": {
+        "name": "致命打击",
+        "shortDesc": "解除减速并加速，重置普攻后强化一击沉默",
+        "details": "立即移除当前移速减速，提升{pct:speedPct}移动速度，并重置普攻。下一次普通攻击额外伤害并沉默敌方英雄{silenceDuration}s；强化有效{empowerDuration}s，额外射程{bonusRange}。",
+        "stats": "CD {cd}s | 加速时长 {speedDuration}s | 附伤 {bonusDmg} + {pct:adRatio} AD",
+        "castType": "self"
+      }
+    },
+    "W": {
+      "params": {
+        "mana": 0,
+        "cd": [
+          17,
+          16,
+          15,
+          14,
+          13
+        ],
+        "duration": 2.5,
+        "magicShield": [60, 85, 110, 135, 160],
+        "magicShieldMaxHpPct": 0.06,
+        "damageReductionPct": [
+          0.28,
+          0.31,
+          0.34,
+          0.37,
+          0.4
+        ],
+        "tenacityDuration": 0.65,
+        "tenacityPct": 0.6
+      },
+      "display": {
+        "name": "勇气",
+        "shortDesc": "短暂减伤与魔法护盾，前段高韧性",
+        "details": "减免物理及魔法伤害，并获得仅吸收魔法伤害的护盾，均持续{duration}s。护盾优先吸收减伤后的魔法伤害，破盾后剩余伤害才扣生命。前{tenacityDuration}s获得{pct:tenacityPct}韧性，缩短新施加的眩晕、禁锢、沉默和减速，不能缩短击飞/击退，不减真实伤害。可在移动中激活。",
+        "stats": "CD {cd}s | 减伤 {pct:damageReductionPct} | 魔法盾 {magicShield} + {pct:magicShieldMaxHpPct} 最大生命 | 高韧性 {tenacityDuration}s",
+        "castType": "self"
+      }
+    },
+    "E": {
+      "geometryKind": "area",
+      "params": {
+        "mana": 0,
+        "cd": [
+          10,
+          9.5,
+          9,
+          8.5,
+          8
+        ],
+        "radius": 105,
+        "duration": 3,
+        "tickCount": 6,
+        "cancelAfter": 0.75,
+        "dmgPerTick": [
+          16,
+          20,
+          24,
+          28,
+          32
+        ],
+        "adRatio": 0.24,
+        "nearestBonusPct": 0.25
+      },
+      "display": {
+        "name": "审判",
+        "shortDesc": "移动中持续旋转，对附近敌人分段伤害",
+        "details": "旋转{duration}s，造成{tickCount}段物理伤害，最近目标每段额外承受{pct:nearestBonusPct}伤害。期间可以移动但不能普攻，不命中建筑；经过{cancelAfter}s后再次施放可结束旋转。",
+        "stats": "半径 {radius} | CD {cd}s | 每段 {dmgPerTick} + {pct:adRatio} AD",
+        "castType": "self"
+      }
+    },
+    "R": {
+      "geometryKind": "target",
+      "params": {
+        "mana": 0,
+        "cd": [
+          100,
+          85,
+          70
+        ],
+        "range": 165,
+        "damage": [
+          125,
+          200,
+          275
+        ],
+        "missingHpRatio": [
+          0.18,
+          0.23,
+          0.28
+        ],
+        "castSeconds": 0.32
+      },
+      "display": {
+        "name": "德玛西亚正义",
+        "shortDesc": "锁定敌方英雄，按目标已损失生命值造成真实伤害",
+        "details": "结束旋转状态，向指定敌方英雄降下裁决，伤害随目标已损失的生命值增加。仅能对敌方英雄使用。",
+        "stats": "CD {cd}s | 距离 {range} | 真伤 {damage} + {pct:missingHpRatio} 目标已损失生命值",
+        "castType": "target"
+      }
+    }
+  },
+  "growth": {
+    "perLevel": {
+      "critChancePct": 0.0025,
+      "abilityHaste": 0.95,
+      "skillAmpPct": 0.004
+    },
+    "perKill": {
+      "maxHp": 28,
+      "bonusAd": 3.1,
+      "armor": 1.3,
+      "mr": 1.2,
+      "attackSpeedPct": 0.008,
+      "critChancePct": 0.003,
+      "abilityHaste": 1.3,
+      "skillAmpPct": 0.006
+    }
+  }
+}

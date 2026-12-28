@@ -1,0 +1,167 @@
+{
+  "name": "盲僧",
+  "title": "李青",
+  "role": "战士 / 灵活切入",
+  "baseStats": {
+    "radius": 24,
+    "ms": 345,
+    "hp": 640,
+    "hpPerLv": 102,
+    "mp": 200,
+    "mpPerLv": 0,
+    "hpRegen": 7.5,
+    "hpRegenPerLv": 0.6,
+    "mpRegen": 35,
+    "mpRegenPerLv": 0,
+    "armor": 33,
+    "armorPerLv": 4.5,
+    "mr": 32,
+    "mrPerLv": 2
+  },
+  "basicAttack": {
+    "range": 63,
+    "ad": 61,
+    "adPerLv": 4.1,
+    "as": 0.65,
+    "asPerLvPct": 0.03,
+    "windupMax": 0.18,
+    "windupFactor": 0.22,
+    "animationSeconds": 0.43,
+    "projectile": null,
+    "windupTolerance": 8
+  },
+  "skills": {
+    "P": {
+      "params": {
+        "attackCount": 2,
+        "attackSpeedPct": 0.4,
+        "firstEnergyRefund": 20,
+        "secondEnergyRefund": 10,
+        "duration": 3
+      },
+      "display": {
+        "name": "疾风骤雨",
+        "shortDesc": "施法后两次普攻加速并恢复能量",
+        "details": "每段成功释放技能后刷新{duration}s内的{attackCount}次强化普攻，攻速提升{pct:attackSpeedPct}。首次命中恢复{firstEnergyRefund}能量，第二次恢复{secondEnergyRefund}能量（建筑不触发恢复或消耗次数）。",
+        "stats": "攻速 +{pct:attackSpeedPct} | 回能 {firstEnergyRefund}/{secondEnergyRefund}",
+        "castType": "passive"
+      }
+    },
+    "Q": {
+      "geometryKind": "line",
+      "params": {
+        "range": 561.6,
+        "corridorRadius": 12,
+        "speed": 1100,
+        "mana": 50,
+        "cd": [10, 9, 8, 7, 6],
+        "damage": [55, 80, 105, 130, 155],
+        "bonusAdRatio": 0.55,
+        "castSeconds": 0.2,
+        "recastWindow": 3,
+        "recastRange": 702,
+        "recastMana": 30,
+        "dashSpeed": 1050,
+        "recastDamage": [55, 75, 95, 115, 135],
+        "recastBonusAdRatio": 0.45,
+        "missingHpRatio": 0.08,
+        "minionMissingHpCap": 50
+      },
+      "display": {
+        "name": "天音波 / 回音击",
+        "shortDesc": "命中标记首个敌人，再施放追击目标",
+        "details": "发射天音波命中首个敌人造成物理伤害；存活目标被标记{recastWindow}s。标记期间可以消耗{recastMana}能量追击该唯一目标（追击范围{recastRange}，遇地形停止），抵达时再造成伤害并附加其{pct:missingHpRatio}已损生命值伤害（小兵额外伤害上限{minionMissingHpCap}）。未命中不开放二段。",
+        "stats": "射程 {range} | 能量 {mana}/{recastMana} | CD {cd}s | 一段 {damage} / 二段 {recastDamage}",
+        "castType": "direction"
+      }
+    },
+    "W": {
+      "geometryKind": "target",
+      "params": {
+        "range": 300,
+        "mana": 40,
+        "cd": [12, 11, 10, 9, 8],
+        "shield": [60, 82, 104, 126, 148],
+        "shieldDuration": 2,
+        "dashSpeed": 950,
+        "recastWindow": 3,
+        "recastMana": 25,
+        "lifestealPct": [0.15, 0.175, 0.2, 0.225, 0.25],
+        "lifestealDuration": 3.5
+      },
+      "display": {
+        "name": "金钟罩 / 铁布衫",
+        "shortDesc": "友军突进并获得护盾，二段普攻回复",
+        "details": "获得持续{shieldDuration}s的护盾，可向{range}内友方英雄或小兵突进，实际抵达友方英雄时为其提供同额护盾；空目标时自我套盾。{recastWindow}s内可再次施放进入{lifestealDuration}s的恢复状态，按对敌方非建筑的普攻实际生命损失回复{pct:lifestealPct}，不对护盾或过量伤害计算。",
+        "stats": "能量 {mana}/{recastMana} | CD {cd}s | 护盾 {shield} | 回复 {pct:lifestealPct}",
+        "castType": "target"
+      }
+    },
+    "E": {
+      "geometryKind": "area",
+      "params": {
+        "range": 150,
+        "mana": 50,
+        "cd": [9.5, 9, 8.5, 8, 7.5],
+        "damage": [70, 95, 120, 145, 170],
+        "bonusAdRatio": 0.5,
+        "castSeconds": 0.2,
+        "recastWindow": 3,
+        "recastRange": 230,
+        "recastMana": 30,
+        "slowPct": [0.25, 0.3, 0.35, 0.4, 0.45],
+        "slowDuration": 1.5,
+        "recastCastSeconds": 0.1
+      },
+      "display": {
+        "name": "天雷破 / 摧筋断骨",
+        "shortDesc": "区域伤害标记敌人，二段减速标记目标",
+        "details": "震击{range}范围造成魔法伤害，存活的命中目标被标记{recastWindow}s。二段只会减速仍被标记且在{recastRange}范围内的敌人，持续{slowDuration}s。",
+        "stats": "能量 {mana}/{recastMana} | CD {cd}s | 伤害 {damage} | 减速 {pct:slowPct}",
+        "castType": "self"
+      }
+    },
+    "R": {
+      "geometryKind": "target",
+      "params": {
+        "range": 130,
+        "mana": 0,
+        "cd": [100, 85, 70],
+        "damage": [175, 265, 355],
+        "bonusAdRatio": 1.1,
+        "castSeconds": 0.24,
+        "knockbackDistance": 200,
+        "knockbackSpeed": 870,
+        "primaryHoldMin": 0.2,
+        "corridorRadius": 9,
+        "secondaryDamage": [90, 145, 200],
+        "secondaryBonusAdRatio": 0.6,
+        "secondaryKnockup": 0.85
+      },
+      "display": {
+        "name": "猛龙摆尾",
+        "shortDesc": "踢退目标，撞击路径内敌方英雄",
+        "details": "对指定英雄造成物理伤害，将其向远离自身的方向击退{knockbackDistance}（地形可缩短距离）。被踢目标的实际可通行路径中，每个敌方英雄受到一次额外物理伤害和{secondaryKnockup}s击飞。",
+        "stats": "范围 {range} | CD {cd}s | 主伤害 {damage} | 次级伤害 {secondaryDamage}",
+        "castType": "target"
+      }
+    }
+  },
+  "growth": {
+    "perLevel": {
+      "critChancePct": 0.003,
+      "abilityHaste": 1.15,
+      "skillAmpPct": 0.005
+    },
+    "perKill": {
+      "maxHp": 22,
+      "bonusAd": 3.8,
+      "armor": 0.9,
+      "mr": 0.9,
+      "attackSpeedPct": 0.011,
+      "critChancePct": 0.005,
+      "abilityHaste": 1.75,
+      "skillAmpPct": 0.007
+    }
+  }
+}
