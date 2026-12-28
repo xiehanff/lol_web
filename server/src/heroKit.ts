@@ -8,7 +8,7 @@ export interface HeroKit {
   onLeaveCombat?(room:GameRoomContext,p:PlayerEntity):void;
   tick?(room:GameRoomContext,p:PlayerEntity,dt:number):void;
   modifyStats?(p:PlayerEntity,stats:ComputedStats):void;
-  onAttack?(room:GameRoomContext,p:PlayerEntity,target:CombatUnit):{damage?:number;onHit?:(target:CombatUnit)=>void;visual?:string;projectileRadius?:number;projectileSpeed?:number}|void;
+  onAttack?(room:GameRoomContext,p:PlayerEntity,target:CombatUnit):{damage?:number;onHit?:(target:CombatUnit,dealt:number)=>void;visual?:string;projectileRadius?:number;projectileSpeed?:number}|void;
   canAttack?(p:PlayerEntity):boolean;
   canMove?(p:PlayerEntity):boolean;
   canReceiveOrders?(p:PlayerEntity):boolean;

@@ -47,9 +47,9 @@ function triggerMark(room:GameRoomContext,p:PlayerEntity,target:CombatUnit,owner
 function damage(room:GameRoomContext,p:PlayerEntity,target:CombatUnit,amount:number,type:'physical'|'magic',ownerLife=p.heroState):void {
   if(applyDamage(room,p,target,amount,type,'skill')>0)triggerMark(room,p,target,ownerLife);
 }
-function refundDash(p:PlayerEntity,target:CombatUnit,ownerLife=p.heroState):void {
-  if(!p.alive||p.heroState!==ownerLife||target.kind==='structure')return;
-  const refund=target.kind==='player'?E.passiveChampionHitRefund:E.passiveHitRefund;
+function refundDash(p:PlayerEntity,target:CombatUnit,ownerLife:PlayerEntity['heroState'],dealt:number,ordinary=false):void {
+  if(!p.alive||p.heroState!==ownerLife||p.ranks.E<=0||target.kind!=='player'||target.team===p.team||dealt<=0)return;
+  const refund=ordinary?E.basicChampionHitRefund:E.passiveChampionHitRefund;
   p.cooldowns.E=Math.max(0,p.cooldowns.E-refund);
 }
 
@@ -63,7 +63,7 @@ function fireAftershot(room:GameRoomContext,p:PlayerEntity,target:CombatUnit,ori
     ownerId:p.id,ownerColor:p.themeColor.light,targetId:target.id,
     x:origin.x,y:origin.y,vx:0,vy:0,speed:P.secondProjectileSpeed,radius:P.secondProjectileRadius,
     damage:amount,critical:false,dmgType:'physical',sourceTag:'aa',
-    onHit(hit){refundDash(p,hit,ownerLife);triggerMark(room,p,hit,ownerLife);}
+    onHit(hit,dealt){refundDash(p,hit,ownerLife,dealt);triggerMark(room,p,hit,ownerLife);}
   });
 }
 
@@ -171,15 +171,15 @@ export const lucianKit:HeroKit={
   onAttack(room,p,target){
     const ownerLife=p.heroState;
     const armed=(p.heroState.lucianPassiveRemaining??0)>0;
-    if(!armed)return {onHit(hit){triggerMark(room,p,hit,ownerLife);}};
+    if(!armed)return {onHit(hit,dealt){refundDash(p,hit,ownerLife,dealt,true);triggerMark(room,p,hit,ownerLife);}};
     p.heroState.lucianPassiveRemaining=0;
     const ratio=target.kind==='structure'?P.structureSecondDamageRatio:
       Math.min(P.maxSecondDamageRatio,P.secondDamageRatio+(p.level-1)*P.secondDamagePerLevel);
     const secondDamage=p.stats.ad*ratio,origin={x:p.x,y:p.y};
     return {
-      onHit(hit){
+      onHit(hit,dealt){
         triggerMark(room,p,hit,ownerLife);
-        refundDash(p,hit,ownerLife);
+        refundDash(p,hit,ownerLife,dealt);
         fireAftershot(room,p,hit,origin,secondDamage,ownerLife);
       }
     };

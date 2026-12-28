@@ -108,6 +108,7 @@ export const xinzhaoKit:HeroKit={
     return {};
   },
   onAttack(room,p,target){
+    p.heroState.qOtherRefundReady=0;
     // Structures do not consume or grant empowered strike stacks.
     if(target.kind==='structure')return;
     const pStacks=(p.heroState.passiveStacks??0)+1;
@@ -115,6 +116,9 @@ export const xinzhaoKit:HeroKit={
     const qCharges=p.heroState.qCharges??0;
     const qActive=qCharges>0&&p.ranks.Q>0;
     const qProc=qActive&&qCharges===1;
+    // The generic melee pipeline calls onAttackHit only for positive damage.
+    // Keep whether this specific strike was empowered, even if it consumes the third charge.
+    p.heroState.qOtherRefundReady=qActive?1:0;
     const damage=p.stats.ad+
       (pProc?p.stats.ad*P.bonusAdRatio:0)+
       (qActive?Q.bonusDmg[p.ranks.Q-1]+p.stats.bonusAd*Q.bonusAdRatio:0);
@@ -128,8 +132,6 @@ export const xinzhaoKit:HeroKit={
           circleEffect(room,p,p.x,p.y,p.radius+8,'xinzhao_p');
         }
         if(qActive){
-          p.cooldowns.W=Math.max(0,p.cooldowns.W-Q.otherCooldownRefund);
-          p.cooldowns.E=Math.max(0,p.cooldowns.E-Q.otherCooldownRefund);
           p.heroState.qCharges=qCharges-1;
           if(qProc){
             clearQ(p);
@@ -140,6 +142,16 @@ export const xinzhaoKit:HeroKit={
         challenge(p,hit,P.challengeDuration);
       }
     };
+  },
+  onAttackHit(_room,p,target){
+    const empowered=(p.heroState.qOtherRefundReady??0)>0;
+    p.heroState.qOtherRefundReady=0;
+    if(!p.alive||target.kind!=='player'||target.team===p.team||p.ranks.Q<=0)return;
+    p.cooldowns.Q=Math.max(0,p.cooldowns.Q-Q.attackCooldownRefund);
+    if(empowered){
+      p.cooldowns.W=Math.max(0,p.cooldowns.W-Q.otherCooldownRefund);
+      p.cooldowns.E=Math.max(0,p.cooldowns.E-Q.otherCooldownRefund);
+    }
   },
   beforeDamage(_room,p,amount,attacker,_sourceTag){
     if((p.heroState.rRemaining??0)<=0||!attacker||attacker.kind==='structure'||attacker.team===p.team)return amount;

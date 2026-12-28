@@ -18,7 +18,7 @@ function player(room:GameRoom,id:ChampionId){
 }
 
 test('all five ADC retain monotonic 1–18 base curves and the enhanced attack-speed endpoint',()=>{
-  const endpoints={vayne:.658*(1+.06*17),ashe:.658*(1+.065*17),lucian:.804*(1+.055*17),missfortune:.64*(1+.062*17),jinx:.64*(1+.068*17)};
+  const endpoints={vayne:.658*(1+.08*17),ashe:.658*(1+.07*17),lucian:.804*(1+.055*17),missfortune:.64*(1+.068*17),jinx:.64*(1+.068*17)};
   for(const id of marksmen){
     const room=new GameRoom(),p=player(room,id);
     const def=CHAMPIONS[id],aa=basicAttackOf(id);
@@ -34,7 +34,7 @@ test('all five ADC retain monotonic 1–18 base curves and the enhanced attack-s
       previous=p.stats;
     }
     near(p.stats.as,endpoints[id]);
-    assert.ok(aa.asGrowthExponent===1.15);
+    assert.ok(aa.asGrowthExponent===(id==='vayne'?1.30:1.15));
   }
 });
 

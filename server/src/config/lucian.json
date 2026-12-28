@@ -153,14 +153,15 @@
         ],
         "range": 125,
         "speed": 660,
-        "passiveHitRefund": 1,
-        "passiveChampionHitRefund": 2
+        "passiveHitRefund": 0,
+        "passiveChampionHitRefund": 2,
+        "basicChampionHitRefund": 0.5
       },
       "display": {
         "name": "冷酷追击",
         "shortDesc": "短距离滑步，重置普攻",
-        "details": "向选定方向位移至多{range}距离，地形和地图边缘能截断位移；施法成功重置普攻；按全英雄公共的近期普攻与技能命中追击规则自动续接攻击。被动双枪每发命中英雄减少冷却{passiveChampionHitRefund}s，命中小兵减少{passiveHitRefund}s。",
-        "stats": "耗蓝 {mana} | CD {cd}s | 位移距离 {range}",
+        "details": "向选定方向位移至多{range}距离，地形和地图边缘能截断位移；施法成功重置普攻；按全英雄公共的近期普攻与技能命中追击规则自动续接攻击。普通普攻命中敌方英雄减少冷却{basicChampionHitRefund}s；被动双枪每发实际命中敌方英雄减少{passiveChampionHitRefund}s，不重复计算普通普攻返还。小兵和建筑不返还。",
+        "stats": "耗蓝 {mana} | CD {cd}s | 位移距离 {range} | 普攻英雄返还 {basicChampionHitRefund}s",
         "castType": "direction"
       }
     },

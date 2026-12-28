@@ -1,6 +1,6 @@
 import {
   COMBAT_TUNING,
-  MINION_BALANCE, MINION_WAVES, resourceTypeOf
+  MINION_BALANCE, MINION_WAVES, resourceTypeOf, VAYNE_Q
 } from './champions.js';
 import {
   applyCC,
@@ -361,12 +361,20 @@ export function updateProjectiles(ctx: GameRoom, dt: number): void {
       if (dist <= step + target.radius * COMBAT_TUNING.projectileContactRadiusFactor + pr.radius) {
         // Projectile hit!
         const owner = ctx.getUnit(pr.ownerId);
-        const impact=()=>{const dealt=applyDamage(ctx,owner,target,pr.damage,pr.dmgType,pr.sourceTag,pr.critical);if(owner?.kind==='player')pr.onHit?.(target,dealt);};
+        let dealt=0;
+          const impact=()=>{dealt=applyDamage(ctx,owner,target,pr.damage,pr.dmgType,pr.sourceTag,pr.critical);if(owner?.kind==='player')pr.onHit?.(target,dealt);};
         if(owner?.kind==='player')withFollowEpoch(owner,pr.followEpoch??null,impact);else impact();
 
         if (owner && owner.kind === 'player') {
           const currentLife=owner.alive&&(!pr.ownerLife||pr.ownerLife===owner.heroState);
-          if (pr.applyVayneW&&currentLife) {
+          // Only same-life, actual AA impacts on enemy heroes reduce running Q.
+            // A Q awaiting its enhanced shot never earns an early refund.
+            if(currentLife&&pr.ownerLife===owner.heroState&&pr.kind==='vayne_aa'&&pr.sourceTag==='aa'
+              &&owner.championId==='vayne'&&owner.ranks.Q>0&&!owner.vayneQWaitingCd
+              &&target.kind==='player'&&target.team!==owner.team&&dealt>0){
+              owner.cooldowns.Q=Math.max(0,owner.cooldowns.Q-VAYNE_Q.championHitRefund);
+            }
+            if (pr.applyVayneW&&currentLife) {
             applyVayneWStack(ctx, owner, target);
           }
           if (pr.kind === 'vayne_e' && pr.vayneEKnockback && target.alive) {

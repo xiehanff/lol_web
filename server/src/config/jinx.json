@@ -83,7 +83,7 @@
         ],
         "rocketSplashRadius": 80,
         "rocketDamageRatio": 1.1,
-        "rocketAttackSpeedMultiplier": 0.82,
+        "rocketAttackSpeedMultiplier": 0.88,
         "rocketSpeed": 950,
         "rocketRadius": 10,
         "minigunMaxStacks": 3,

@@ -410,10 +410,10 @@ export function firePlayerAutoAttack(ctx: GameRoom, p: PlayerEntity, target: Com
     if(projectile){
       ctx.projectiles.push({id:'proj_'+ctx.nextEntityId++,kind:'hero_aa',ownerLife,visual:attack?.visual??(flurry?'ashe_q':p.championId+'_aa'),team:p.team,
         ownerId:p.id,ownerColor:p.themeColor.light,targetId:target.id,x:p.x,y:p.y,vx:0,vy:0,
-        speed:attack?.projectileSpeed??projectile.speed,radius:attack?.projectileRadius??(flurry?projectile.empoweredRadius:projectile.radius),damage:hit.damage,critical:hit.critical,dmgType:'physical',sourceTag:'aa',onHit:(t,dealt)=>{attack?.onHit?.(t);if(dealt>0&&currentLife())heroKitFor(p.championId)?.onAttackHit?.(ctx,p,t,hit.critical);}});
+        speed:attack?.projectileSpeed??projectile.speed,radius:attack?.projectileRadius??(flurry?projectile.empoweredRadius:projectile.radius),damage:hit.damage,critical:hit.critical,dmgType:'physical',sourceTag:'aa',onHit:(t,dealt)=>{attack?.onHit?.(t,dealt);if(dealt>0&&currentLife())heroKitFor(p.championId)?.onAttackHit?.(ctx,p,t,hit.critical);}});
     }else{
       const dealt=applyDamage(ctx,p,target,hit.damage,'physical','aa',hit.critical);
-      if(currentLife())attack?.onHit?.(target);if(dealt>0&&currentLife())heroKitFor(p.championId)?.onAttackHit?.(ctx,p,target,hit.critical);
+      if(currentLife())attack?.onHit?.(target,dealt);if(dealt>0&&currentLife())heroKitFor(p.championId)?.onAttackHit?.(ctx,p,target,hit.critical);
     }
   }
 

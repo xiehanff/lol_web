@@ -70,12 +70,13 @@
         ],
         "bonusAdRatio": 0.2,
         "knockupDuration": 0.75,
+        "attackCooldownRefund": 0.5,
         "otherCooldownRefund": 1
       },
       "display": {
         "name": "三重爪击",
         "shortDesc": "重置普攻并强化三击，第三击击飞",
-        "details": "重置普攻，接下来{duration}s内{attackCount}次普攻增加伤害、减少W/E冷却{otherCooldownRefund}s，第三击击飞敌人{knockupDuration}s。建筑不消耗强化。",
+        "details": "普通或强化普攻命中敌方英雄时减少Q冷却{attackCooldownRefund}s。施放重置普攻，接下来{duration}s内{attackCount}次普攻增加伤害，强化普攻命中敌方英雄还减少W/E冷却{otherCooldownRefund}s，第三击击飞敌人{knockupDuration}s。小兵与建筑不返还冷却，建筑不消耗强化。",
         "stats": "耗蓝 {mana} | CD {cd}s | 额外伤害 {bonusDmg}",
         "castType": "self"
       }

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import type {WebSocket} from 'ws';
 import {GameRoom} from '../src/gameRoom.js';
 import {applyDamage,applyCC} from '../src/combat.js';
+import {spawnMinionWave} from '../src/roomWorld.js';
 import {executeCast,updatePlayerDash,targetedCastRange} from '../src/skills.js';
 import type {ChampionId} from '../src/champions.js';
 import {DT,LANE_Y} from '../src/constants.js';
@@ -32,6 +33,7 @@ test('Xin Q resets AA and grants exactly three strikes, third knocks up and pass
   assert.equal(p.heroState.qCharges,0);
   assert.equal(enemy.ccHardType,'knockup');
   assert.equal(enemy.ccHardRemaining,Q.knockupDuration);
+  assert.equal(p.cooldowns.Q,Q.cd[0]-Q.attackCount*Q.attackCooldownRefund);
   assert.equal(p.cooldowns.W,5-Q.attackCount*Q.otherCooldownRefund);
   assert.equal(p.cooldowns.E,5-Q.attackCount*Q.otherCooldownRefund);
   assert.equal(p.heroState.passiveStacks,0);
@@ -144,4 +146,42 @@ test('Xin W pending second hit is canceled by hard control or death',()=>{
     for(let i=0;i<Math.ceil(W.thrustDelay/DT)+2;i++)room.step(DT);
     assert.ok(e.hp>=700);assert.equal(p.heroMarks.size,0);
   }
+});
+
+test('Xin normal hero AA refunds Q only; minion/building/blocked/invalid AA cannot refund any cooldown',()=>{
+  const room=new GameRoom(),p=player(room,'xinzhao','blue',3000),enemy=player(room,'vayne','red',3070);
+  p.cooldowns={Q:6,W:7,E:8,R:9};
+  room.firePlayerAutoAttack(p,enemy,false);
+  assert.deepEqual(p.cooldowns,{Q:6-Q.attackCooldownRefund,W:7,E:8,R:9});
+  const expected={...p.cooldowns};
+  room.minions.clear();spawnMinionWave(room);
+  const minion=[...room.minions.values()].find(m=>m.team==='red')!;minion.x=3050;minion.y=p.y;minion.hp=10000;
+  room.firePlayerAutoAttack(p,minion,false);assert.deepEqual(p.cooldowns,expected);
+  room.firePlayerAutoAttack(p,room.structures.get('red_turret')!,false);assert.deepEqual(p.cooldowns,expected);
+  p.blindRemaining=1;room.firePlayerAutoAttack(p,enemy,false);assert.deepEqual(p.cooldowns,expected);p.blindRemaining=0;
+  const pan=player(room,'pantheon','red',3060);assert.ok(executeCast(room,pan,'E',p.x,p.y));const hp=pan.hp;
+  room.firePlayerAutoAttack(p,pan,false);assert.equal(pan.hp,hp);assert.deepEqual(p.cooldowns,expected);
+});
+
+test('Xin Q empowered hits on minions retain damage, third-hit control and passive but grant no cooldown rewards',()=>{
+  const room=new GameRoom(),p=player(room,'xinzhao','blue',3000);
+  room.minions.clear();spawnMinionWave(room);
+  const minion=[...room.minions.values()].find(m=>m.team==='red')!;minion.x=3050;minion.y=p.y;minion.hp=10000;
+  p.hp=100;p.cooldowns.W=7;p.cooldowns.E=8;p.cooldowns.R=9;
+  assert.ok(executeCast(room,p,'Q'));const paid={...p.cooldowns},hp=minion.hp;
+  for(let i=0;i<Q.attackCount;i++)room.firePlayerAutoAttack(p,minion,false);
+  assert.deepEqual(p.cooldowns,paid);assert.equal(p.heroState.qCharges,0);
+  assert.ok(minion.hp<hp);assert.equal(minion.ccHardType,'knockup');assert.equal(p.heroState.passiveStacks,0);assert.ok(p.hp>100);
+});
+
+test('Xin Q refunds clamp at zero and stale/dead attacker cannot gain cooldown on an old hit',()=>{
+  const room=new GameRoom(),p=player(room,'xinzhao','blue',3000),enemy=player(room,'vayne','red',3070);
+  assert.ok(executeCast(room,p,'Q'));p.cooldowns.Q=.1;p.cooldowns.W=.1;p.cooldowns.E=.1;
+  room.firePlayerAutoAttack(p,enemy,false);assert.equal(p.cooldowns.Q,0);assert.equal(p.cooldowns.W,0);assert.equal(p.cooldowns.E,0);
+  p.cooldowns.Q=5;p.cooldowns.W=5;p.cooldowns.E=5;
+  applyDamage(room,enemy,p,100000,'true','skill');assert.equal(p.alive,false);
+  const expected={...p.cooldowns};room.firePlayerAutoAttack(p,enemy,false);assert.deepEqual(p.cooldowns,expected);
+  p.respawnTimer=DT;room.step(DT);assert.equal(p.alive,true);assert.equal(p.heroState.qCharges??0,0);
+  const after={...p.cooldowns};room.firePlayerAutoAttack(p,enemy,false);
+  assert.equal(p.cooldowns.Q,Math.max(0,after.Q-Q.attackCooldownRefund));assert.equal(p.cooldowns.W,after.W);assert.equal(p.cooldowns.E,after.E);
 });

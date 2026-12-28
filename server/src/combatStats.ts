@@ -107,6 +107,9 @@ export function computeStats(p: PlayerEntity, room?: GameRoomContext): void {
     bonusAsPct += p.viWAsBuffPct;
   }
   let as = def.as * (1 + bonusAsPct);
+  if(p.championId==='vayne'&&p.vayneRRemaining>0&&p.ranks.R>0){
+    as*=1+VAYNE_R.attackSpeedBonusPct[p.ranks.R-1];
+  }
   if (p.asSlowRemaining > 0) {
     as *= Math.max(COMBAT_TUNING.minSlowMultiplier, 1 - p.asSlowPct);
   }
