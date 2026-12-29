@@ -1,3 +1,5 @@
+import {visibleEffectsForTeam} from './effectVisibility.js';
+import {BRAUM_PASSIVE_MAX_STACKS,braumStacksFor} from './braumPassive.js';
 import {canSendSnapshot,sendPacket} from './socketDelivery.js';
 import {hasLeeQMark} from './leesinSkills.js';
 import {summonerSnapshot,hasSummonerMark} from './summonerSpells.js';
@@ -18,7 +20,8 @@ import {
   getStructureInvulnerable,
   getTotalShield, getMagicShield,
   hasMalphiteShield,
-  hasViShield
+  hasViShield,
+  isMinionExecutable
 } from './combat.js';
 import {
   RELIC_HEAL_RADIUS,
@@ -160,6 +163,7 @@ export function broadcastSnapshots(ctx: GameRoom): void {
 
     const joinedPlayers = Array.from(ctx.players.values()).filter((x) => x.joined);
     const playersNeeded = Math.max(1, Math.ceil(joinedPlayers.filter(p=>!p.trainingDummy&&p.ws.readyState===WebSocket.OPEN).length / 2));
+    const effectsByTeam = {blue:visibleEffectsForTeam(ctx,'blue'),red:visibleEffectsForTeam(ctx,'red')};
 
     for (const viewer of ctx.players.values()) {
       if (!viewer.joined||viewer.ws.readyState !== WebSocket.OPEN) continue;
@@ -167,18 +171,20 @@ export function broadcastSnapshots(ctx: GameRoom): void {
       // WS is ordered/reliable on a live connection. Critical one-shot events
       // have their own packet when the disposable state frame is skipped.
       if(!canSendSnapshot(viewer.ws)){
-        if(ctx.effects.length)sendPacket(viewer.ws,{type:'battle_effects',tick:ctx.tick,effects:ctx.effects});
+        const visibleEffects=effectsByTeam[viewer.team];
+        if(visibleEffects.length)sendPacket(viewer.ws,{type:'battle_effects',tick:ctx.tick,effects:visibleEffects});
         continue;
       }
       const viewerTeam = viewer.team;
       const abilities=abilitySnapshot(ctx,viewerTeam);
       const teamPlayers=joinedPlayers.filter(p=>p.alive&&p.team===viewerTeam);
-      const marked=(id:string)=>{if(!ctx.getUnit(id)?.alive)return {};const kinds=new Set<string>();
+      const marked=(id:string)=>{const target=ctx.getUnit(id);if(!target?.alive)return {};const kinds=new Set<string>();
         if(teamPlayers.some(p=>hasSummonerMark(p,id)))kinds.add('snowball');
         if(teamPlayers.some(p=>hasLeeQMark(p,id)))kinds.add('leesin');
         if(viewer.alive&&((viewer.heroMarks.get(id)??0)>ctx.time||(viewer.heroTarget===id&&(viewer.heroState.challengeRemaining??0)>0)))kinds.add(viewer.championId==='leesin'?'leesin_e':viewer.championId);
         if(teamPlayers.some(p=>p.championId==='leona'&&(p.heroMarks.get(id)??0)>ctx.time))kinds.add('leona');
-        const list=[...kinds];return list.length?{heroMark:list[0],heroMarks:list}:{};};
+        const list=[...kinds],braumStacks=braumStacksFor(target,viewerTeam,ctx.time);
+        return {...(list.length?{heroMark:list[0],heroMarks:list}:{}),...(braumStacks?{braumStacks,braumMaxStacks:BRAUM_PASSIVE_MAX_STACKS}:{})};};
 
       const visiblePlayers: SnapshotPlayer[] = [];
       for (const p of joinedPlayers) {
@@ -321,12 +327,12 @@ export function broadcastSnapshots(ctx: GameRoom): void {
         rematchVotes: ctx.rematchVotes.size,
         playersNeeded,
         players: visiblePlayers,
-        minions: minionsSnap.map(m=>({...m,...marked(m.id)})),
+        minions: minionsSnap.map(m=>{const live=ctx.minions.get(m.id);return {...m,...marked(m.id),...(live&&isMinionExecutable(viewer,live)?{lastHit:true}:{})};}),
         structures: structuresSnap,
         projectiles: [...projectilesSnap,...abilities.projectiles],
         zones:abilities.zones,
         relics: relicsSnap,
-        effects: ctx.effects,
+        effects: effectsByTeam[viewerTeam],
       };
       ctx.sendJson(viewer.ws, snap);
     }

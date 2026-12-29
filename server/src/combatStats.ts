@@ -13,8 +13,10 @@ import {
 } from './champions.js';
 import {participationStats} from './growthStats.js';
 import { heroKitFor } from './heroKits.js';
+import {applyResistance} from './timedEffects.js';
 import type {
   GameRoomContext,
+  MinionEntity,
   PlayerEntity,
   ShieldEntry,
   StructureEntity
@@ -25,6 +27,16 @@ export function applyAttackDamageReduction(p:PlayerEntity,amount:number,duration
   if(!p.attackDamageReduction||p.attackDamageReduction.remaining<=0||amount>=p.attackDamageReduction.amount)p.attackDamageReduction={amount,remaining:duration};
   computeStats(p);
 }
+/** One timed dual-resistance effect per hero; stronger grants take priority. */
+export function applyResistanceBuff(p:PlayerEntity,amount:number,duration:number,sourceId:string,room?:GameRoomContext):void{
+  if(!p.alive||amount<=0||duration<=0)return;
+  applyResistance(p,amount,duration,sourceId);
+  computeStats(p,room);
+}
+/** Cancel only the unfinished attack and restart the attack timer.
+ * Already launched projectiles/damage, attack orders and movement are untouched.
+ * Call after a resetting skill has successfully been paid for.
+ */
 export function resetBasicAttack(p: PlayerEntity): void {
   p.aaCooldown = 0;
   p.aaWindup = 0;
@@ -99,7 +111,8 @@ export function computeStats(p: PlayerEntity, room?: GameRoomContext): void {
     armor *= 1 - VI_W.armorShredPct;
   }
 
-  const mr = def.mr + def.mrPerLv * lvScale + farm * FARM_GROWTH.mr + growth.mr;
+  let mr = def.mr + def.mrPerLv * lvScale + farm * FARM_GROWTH.mr + growth.mr;
+  if(p.resistanceBuff&&p.resistanceBuff.remaining>0){armor+=p.resistanceBuff.amount;mr+=p.resistanceBuff.amount;}
 
   // Attack Speed calculation
   let bonusAsPct = levelAttackSpeedBonus(p.championId,p.level) + farm * FARM_GROWTH.attackSpeedPct + growth.attackSpeedPct;
@@ -174,4 +187,14 @@ export function computeStats(p: PlayerEntity, room?: GameRoomContext): void {
 
 export function getStructureInvulnerable(room: GameRoomContext, s: StructureEntity): boolean {
   return s.protectedBy.some(id=>room.structures.get(id)?.alive===true);
+}
+
+/** Authoritative single-AA last-hit check for client minion HP bar highlight. */
+export function isMinionExecutable(attacker:PlayerEntity,minion:MinionEntity):boolean{
+  if(!attacker.alive||attacker.trainingDummy||minion.summon||minion.team===attacker.team||!minion.alive)return false;
+  let raw=attacker.stats.ad;
+  if(attacker.exhaust&&attacker.exhaust.remaining>0)raw*=1-attacker.exhaust.damageReduction;
+  const armor=minion.armor*(minion.armorShredRemaining>0?1-VI_W.armorShredPct:1);
+  const dmg=armor>=0?raw*(100/(100+armor)):raw*(2-100/(100-armor));
+  return minion.hp<=dmg+1e-9;
 }

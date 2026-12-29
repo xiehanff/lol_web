@@ -96,7 +96,7 @@ export const leonaKit:HeroKit={
     if(expires===undefined||expires<=room.time)return;
     p.heroMarks.delete(t.id);
     applyDamage(room,p,t,P.baseDamage+P.damagePerLevel*(p.level-1),'magic','leona_passive');
-    room.emitEffect({kind:'hero_area',visual:'leona_p',x:t.x,y:t.y,radius:t.radius,color:GOLD});
+    room.emitEffect({kind:'hero_area',visual:'leona_p',x:t.x,y:t.y,radius:t.radius,color:GOLD},t.kind==='player'?{subjectId:t.id}:undefined);
   },
   modifyStats(p,stats){
     if(state(p,'qEmpower')>0)stats.range+=Q.bonusRange;

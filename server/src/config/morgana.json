@@ -61,7 +61,7 @@
         ],
         "range": 611,
         "corridorRadius": 17,
-        "missileSpeed": 720,
+        "missileSpeed": 504,
         "maxHits": 1,
         "damage": [
           75,
@@ -83,7 +83,7 @@
         "name": "暗之禁锢",
         "shortDesc": "飞弹命中第一个敌人并长时间禁锢",
         "details": "向指定方向投出暗能量，命中首个敌方英雄或小兵时造成魔法伤害并禁锢。",
-        "stats": "射程 {range} | CD {cd}s | 伤害 {damage} | 禁锢 {rootDuration}s",
+        "stats": "射程 {range} | 弹速 {missileSpeed} | CD {cd}s | 伤害 {damage} | 禁锢 {rootDuration}s",
         "castType": "direction"
       }
     },

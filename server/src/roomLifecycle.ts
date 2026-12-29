@@ -1,3 +1,4 @@
+import {clearAsSlows,clearResistances,clearSlows} from './timedEffects.js';
 import {normalizeSummoners,resetSummoners} from './summonerSpells.js';
 import { WebSocket } from 'ws';
 import {resetFollow} from './skillFollow.js';
@@ -135,10 +136,8 @@ export function resetPlayerForMatch(ctx: GameRoom, p: PlayerEntity): void {
     p.ccHardType = null;
     p.ccHardRemaining = 0;
     p.ccHardTotal = 0;
-    p.slowPct = 0;
-    p.slowRemaining = 0;
-    p.asSlowPct = 0;
-    p.asSlowRemaining = 0;
+    clearSlows(p);
+    clearAsSlows(p);
     p.hastePct = 0;
     p.hasteRemaining = 0;
     p.armorShredRemaining = 0;
@@ -181,7 +180,7 @@ export function resetPlayerForMatch(ctx: GameRoom, p: PlayerEntity): void {
     p.vayneWStacksBy.clear();
     p.viWStacksBy.clear();
 
-    p.rootRemaining=0;p.silenceRemaining=0;p.blindRemaining=0;p.charm=undefined;p.attackDamageReduction=undefined;p.heroMatchState={};resetHeroState(p);
+    p.rootRemaining=0;p.silenceRemaining=0;p.blindRemaining=0;p.charm=undefined;p.attackDamageReduction=undefined;clearResistances(p);p.heroMatchState={};resetHeroState(p);
     computeStats(p, ctx);
     p.hp = p.stats.maxHp;
     p.mp = resourceTypeOf(p.championId)==='rage'?0:p.stats.maxMp;

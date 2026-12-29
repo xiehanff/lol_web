@@ -1,3 +1,4 @@
+import {clearSlows} from './timedEffects.js';
 import hero from './config/garen.json' with { type: 'json' };
 import type { HeroKit } from './heroKit.js';
 import { addMagicShield, beginCast, direction, enemiesInRadius, enemyTarget } from './heroRuntime.js';
@@ -58,13 +59,12 @@ export const garenKit: HeroKit = {
       case 'Q':
         if (state(p, 'qEmpower') > 0 || !beginCast(p, skill, Q.mana, Q.cd[i])) return false;
         // Cleanses only current movement slow, not hard CC or future slows.
-        p.slowRemaining = 0;
-        p.slowPct = 0;
+        clearSlows(p);
         p.heroState.qSpeed = Q.speedDuration[i];
         p.heroState.qEmpower = Q.empowerDuration;
         p.heroState.qRank = i;
         resetBasicAttack(p);
-        room.emitEffect({ kind: 'hero_area',visual:'garen_q', x: p.x, y: p.y, radius: p.radius, color: '#fcd34d' });
+        room.emitEffect({ kind: 'hero_area',visual:'garen_q', x: p.x, y: p.y, radius: p.radius, color: '#fcd34d' },{subjectId:p.id});
         return true;
 
       case 'W':
@@ -73,7 +73,7 @@ export const garenKit: HeroKit = {
         p.heroState.tenacity = W.tenacityDuration;
         p.heroState.wRank = i;
         addMagicShield(p, W.magicShield[i] + p.stats.maxHp * W.magicShieldMaxHpPct, W.duration, p.id);
-        room.emitEffect({ kind: 'hero_area',visual:'garen_w', x: p.x, y: p.y, radius: p.radius, color: '#93c5fd' });
+        room.emitEffect({ kind: 'hero_area',visual:'garen_w', x: p.x, y: p.y, radius: p.radius, color: '#93c5fd' },{subjectId:p.id});
         return true;
 
       case 'E': {

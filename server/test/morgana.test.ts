@@ -179,7 +179,7 @@ test('Morgana W applies 20% slow before first damage tick, refreshes while insid
   const target=player(room,'vayne','red',3500,780);
   const hp=target.hp;
   assert.deepEqual(W.damage,[19,27,35,43,51]);
-  assert.equal(Q.range,611);assert.equal(Q.missileSpeed,720);assert.equal(W.slowPct,.2);
+  assert.equal(Q.range,611);assert.equal(Q.missileSpeed,504);assert.equal(W.slowPct,.2);
   assert.ok(executeCast(room,p,'W',3270,780));
   step(room,DT);near(target.slowRemaining,0);
   target.x=3270;step(room,DT);
@@ -210,4 +210,13 @@ test('Morgana W cannot overwrite stronger slow and applies its own slow after st
   assert.ok(executeCast(room,p,'W',enemy.x,enemy.y));
   step(room,.4);near(enemy.slowPct,.6);
   step(room,.8);near(enemy.slowPct,W.slowPct);assert.ok(enemy.slowRemaining>0);
+});
+
+test('Morgana slower Q leaves a reaction window for a walking hero to dodge sideways',()=>{
+ const room=new GameRoom(),p=player(room,'morgana','blue',3000),target=player(room,'vayne','red',3350);
+ const hp=target.hp;assert.ok(executeCast(room,p,'Q',3800,780));
+ step(room,.27);
+ room.handleMessage(target.id,JSON.stringify({type:'move',x:target.x,y:target.y-140}));
+ step(room,1);
+ near(target.hp,hp);assert.equal(target.rootRemaining,0);
 });

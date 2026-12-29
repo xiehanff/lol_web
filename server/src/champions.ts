@@ -1,4 +1,4 @@
-export type ChampionId = 'vayne' | 'malphite' | 'vi' | 'blitzcrank' | 'lux' | 'ashe' | 'annie' | 'xinzhao' | 'garen' | 'leesin' | 'swain' | 'ahri' | 'lucian' | 'missfortune' | 'jinx' | 'tryndamere' | 'pantheon' | 'syndra' | 'veigar' | 'akali' | 'masteryi' | 'maokai' | 'leona' | 'morgana';
+export type ChampionId = 'vayne' | 'malphite' | 'vi' | 'blitzcrank' | 'lux' | 'ashe' | 'annie' | 'xinzhao' | 'garen' | 'leesin' | 'swain' | 'ahri' | 'lucian' | 'missfortune' | 'jinx' | 'tryndamere' | 'pantheon' | 'syndra' | 'veigar' | 'akali' | 'masteryi' | 'maokai' | 'leona' | 'morgana' | 'braum';
 
 export interface ChampionStatsDef {
   id: ChampionId;
@@ -51,7 +51,8 @@ import masteryi from './config/masteryi.json' with {type:'json'};
 import maokai from './config/maokai.json' with {type:'json'};
 import leona from './config/leona.json' with {type:'json'};
 import morgana from './config/morgana.json' with {type:'json'};
-const balance={...sharedBalance,champions:{vayne,malphite,vi,blitzcrank,lux,ashe,annie,xinzhao,garen,leesin,swain,ahri,lucian,missfortune,jinx,tryndamere,pantheon,syndra,veigar,akali,masteryi,maokai,leona,morgana}};
+import braum from './config/braum.json' with {type:'json'};
+const balance={...sharedBalance,champions:{vayne,malphite,vi,blitzcrank,lux,ashe,annie,xinzhao,garen,leesin,swain,ahri,lucian,missfortune,jinx,tryndamere,pantheon,syndra,veigar,akali,masteryi,maokai,leona,morgana,braum}};
 export function isChampionId(id:unknown):id is ChampionId{
   return typeof id==='string'&&Object.hasOwn(balance.champions,id);
 }
@@ -67,6 +68,7 @@ const v=balance.champions.vayne;
 const m=balance.champions.malphite;
 const i=balance.champions.vi;
 export const COMBAT_TUNING=balance.shared;
+export const WORLD_COMBAT=balance.world;
 export const MINION_BALANCE=balance.minions;
 export const MINION_WAVES=balance.minionWaves;
 export const CANNON_FARM_MULTIPLIER=balance.progression.cannonFarmMultiplier;
@@ -130,6 +132,8 @@ function validateNumbers(value:unknown,path:string):void{
   throw new Error(`Expected numeric balance field: ${path}`);
 }
 validateNumbers(balance.shared,'shared');
+validateNumbers(balance.world,'world');
+if(WORLD_COMBAT.turretCombat.projectileSpeed<=0||WORLD_COMBAT.turretCombat.projectileRadius<=0||WORLD_COMBAT.minionAi.minSlowMultiplier<=0||WORLD_COMBAT.minionAi.minSlowMultiplier>1)throw new Error('Invalid world combat config');
 validateNumbers(balance.minions,'minions');
 validateNumbers(MINION_WAVES,'minionWaves');
 if(![MINION_WAVES.meleeCount,MINION_WAVES.casterCount,MINION_WAVES.cannonEvery].every(n=>Number.isInteger(n)&&n>0)||CANNON_FARM_MULTIPLIER<1)throw new Error('Invalid minion wave configuration');
@@ -138,14 +142,29 @@ for(const [kind,m] of Object.entries(balance.minions)){
 }
 validateNumbers(balance.progression,'progression');
 if(!(GROWTH_WEIGHTS.kill>GROWTH_WEIGHTS.turretKill&&GROWTH_WEIGHTS.turretKill>GROWTH_WEIGHTS.assist&&GROWTH_WEIGHTS.assist>GROWTH_WEIGHTS.turretAssist&&GROWTH_WEIGHTS.turretAssist>0))throw new Error('Invalid growth reward order');
+const POSITIVE_PARAM_KEY=/(Spacing|Interval|Tick|tickSeconds|Duration|duration|Speed|speed|Count|count|Waves|waves|Spheres|Range|range|RechargeCd|rechargeCd|Threshold|threshold|ForMax|MaxDistance|DecaySeconds|MaxStacks|CorridorRadius|corridorRadius|BranchRadius|branchRadius|Delay|delay)$/;
+export function validateSkillParams(id:string,key:string,params:Record<string,number|number[]>):void{
+  validateNumbers(params,`${id}.${key}.params`);
+  for(const [field,val] of Object.entries(params)){
+    if(Array.isArray(val)&&val.length!==(key==='R'?3:5))throw new Error(`Invalid rank table: ${id}.${key}.${field}`);
+    if(POSITIVE_PARAM_KEY.test(field)){
+      const values=Array.isArray(val)?val:[val];
+      if(values.some(n=>typeof n!=='number'||n<=0))throw new Error(`Expected positive balance field: ${id}.${key}.params.${field}`);
+    }
+  }
+  const num=(name:string)=>typeof params[name]==='number'?params[name] as number:undefined;
+  const spacing=num('fissureSpacing'),range=num('range');
+  if(spacing!==undefined&&range!==undefined&&range/spacing>64)throw new Error(`Too many segments: ${id}.${key}.params.fissureSpacing`);
+  const duration=num('duration'),firstWaveDelay=num('firstWaveDelay');
+  if(duration!==undefined&&firstWaveDelay!==undefined&&duration<=firstWaveDelay)throw new Error(`Invalid wave timing: ${id}.${key}`);
+  const tap=num('tapThreshold'),charge=num('chargeSeconds');
+  if(tap!==undefined&&charge!==undefined&&charge<=tap)throw new Error(`Invalid charge timing: ${id}.${key}`);
+}
 for(const [id,hero] of Object.entries(balance.champions)){
   validateNumbers(hero.baseStats,`${id}.baseStats`);validateNumbers(hero.basicAttack,`${id}.basicAttack`);validateNumbers(hero.growth,`${id}.growth`);
   if(hero.baseStats.hp<=0||hero.basicAttack.as<=0||hero.baseStats.radius<=0||hero.basicAttack.animationSeconds<=0)throw new Error(`Invalid base stats: ${id}`);
   for(const [key,skill] of Object.entries(hero.skills)){
-    validateNumbers(skill.params,`${id}.${key}.params`);
-    for(const [field,val] of Object.entries(skill.params)){
-      if(Array.isArray(val)&&val.length!==(key==='R'?3:5))throw new Error(`Invalid rank table: ${id}.${key}.${field}`);
-    }
+    validateSkillParams(id,key,skill.params as Record<string,number|number[]>);
   }
 }
 if(VI_Q.minDist>VI_Q.maxDist||VI_Q.maxPowerTime<=0||VI_Q.maxPowerTime>VI_Q.maxChargeTime||VI_Q.dashSpeed<=0||VAYNE_Q.dashSpeed<=0||MALPHITE_R.dashSpeed<=0||VI_R.chaseSpeed<=0||VI_P.maxLevel<=1||VI_E.maxCharges<1)throw new Error('Invalid skill geometry/timing');
@@ -206,6 +225,9 @@ export interface SkillGeometry {
   laneSnapAngleDeg?:number;
   branchRadius?:number;
   branchCount?:number;
+  shieldOffset?:number;
+  shieldHalfWidth?:number;
+  wallMargin?:number;
 }
 
 export function getSkillGeometry(champion: ChampionId, skill: 'Q' | 'W' | 'E' | 'R'): SkillGeometry | undefined {
@@ -226,6 +248,6 @@ export function getSkillGeometry(champion: ChampionId, skill: 'Q' | 'W' | 'E' | 
     if(!kind)return undefined;
     const n=(key:string)=>typeof s.params[key]==='number'?s.params[key] as number:undefined;
     return {kind,range:n('range')??n('radius')??basicAttackOf(champion).range,radius:n('radius'),
-      corridorRadius:n('corridorRadius'),closeRadius:n('closeRadius'),secondaryRange:n('slashRange')??n('lineRange'),knockbackDistance:n('knockbackDistance'),halfAngle:n('coneHalfAngleDeg')===undefined?undefined:n('coneHalfAngleDeg')!*Math.PI/180,bonusRange:n('bonusRange'),trapCount:n('trapCount'),trapSpacing:n('spacing'),innerRadius:n('innerRadius'),laneSnapAngleDeg:n('laneSnapAngleDeg'),branchRadius:n('branchRadius'),branchCount:n('branchCount')};
+      corridorRadius:n('corridorRadius'),closeRadius:n('closeRadius'),secondaryRange:n('slashRange')??n('lineRange'),knockbackDistance:n('knockbackDistance'),halfAngle:n('coneHalfAngleDeg')===undefined?undefined:n('coneHalfAngleDeg')!*Math.PI/180,bonusRange:n('bonusRange'),trapCount:n('trapCount'),trapSpacing:n('spacing'),innerRadius:n('innerRadius'),laneSnapAngleDeg:n('laneSnapAngleDeg'),branchRadius:n('branchRadius'),branchCount:n('branchCount'),shieldOffset:n('shieldOffset'),shieldHalfWidth:n('shieldHalfWidth'),...(champion==='braum'&&skill==='R'?{wallMargin:0}:{})};
   }
 }

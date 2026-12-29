@@ -23,7 +23,7 @@ export const tryndamereKit:HeroKit={
         const heal=Q.healBase[rank]+p.mp*Q.healPerRage[rank];
         p.mp=0;
         applyHeal(room,p,heal);
-        room.emitEffect({kind:'hero_area',visual:'tryndamere_q',x:p.x,y:p.y,radius:p.radius,color:'#86efac'});
+        room.emitEffect({kind:'hero_area',visual:'tryndamere_q',x:p.x,y:p.y,radius:p.radius,color:'#86efac'},{subjectId:p.id});
         return true;
       }
       case 'W':{
@@ -62,7 +62,7 @@ export const tryndamereKit:HeroKit={
         if(!beginCast(p,skill,R.mana,R.cd[rank]))return false;
         p.heroState.undyingRemaining=R.duration;
         gainRage(p,R.rageGain[rank]);
-        room.emitEffect({kind:'hero_area',visual:'tryndamere_r',x:p.x,y:p.y,radius:p.radius,color:'#fb923c'});
+        room.emitEffect({kind:'hero_area',visual:'tryndamere_r',x:p.x,y:p.y,radius:p.radius,color:'#fb923c'},{subjectId:p.id});
         return true;
       default:return false;
     }

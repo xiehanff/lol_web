@@ -106,7 +106,7 @@ export function castSummoner(room:GameRoomContext,p:PlayerEntity,slot:SummonerSl
     dashToTarget(room,p,target,config.snowball.dashSpeed,arrived=>{
       if(!p.alive||!arrived.alive)return;
       applyDamage(room,p,arrived,config.snowball.dashBaseDamage+config.snowball.dashDamagePerLevel*(p.level-1),'true','summoner');
-      room.emitEffect({kind:'hero_area',x:arrived.x,y:arrived.y,radius:arrived.radius,color:'#c7e9ff'});
+      room.emitEffect({kind:'hero_area',x:arrived.x,y:arrived.y,radius:arrived.radius,color:'#c7e9ff'},arrived.kind==='player'?{subjectId:arrived.id}:undefined);
     });
     return true;
   }
@@ -121,21 +121,21 @@ export function castSummoner(room:GameRoomContext,p:PlayerEntity,slot:SummonerSl
       if(distance<=1e-6)return false;
       spend();clearOrders(p);
       const x=p.x,y=p.y;p.x+=aim.dx*distance;p.y+=aim.dy*distance;p.facing=aim.angle;
-      room.emitEffect({kind:'hero_area',x,y,radius:p.radius,color:'#fef08a'});
-      room.emitEffect({kind:'hero_line',x,y,x2:p.x,y2:p.y,radius:p.radius/3,color:'#fef08a'});
-      room.emitEffect({kind:'hero_area',x:p.x,y:p.y,radius:p.radius,color:'#fef08a'});
+      room.emitEffect({kind:'hero_area',x,y,radius:p.radius,color:'#fef08a'},{subjectId:p.id});
+      room.emitEffect({kind:'hero_line',x,y,x2:p.x,y2:p.y,radius:p.radius/3,color:'#fef08a'},{subjectId:p.id});
+      room.emitEffect({kind:'hero_area',x:p.x,y:p.y,radius:p.radius,color:'#fef08a'},{subjectId:p.id});
       return true;
     }
     case 'ghost':
       if(state(p,slot,'ghost')>0)return false;
       spend();set(p,slot,'ghost',config.ghost.duration);
-      room.emitEffect({kind:'hero_area',x:p.x,y:p.y,radius:p.radius,color:'#93c5fd'});
+      room.emitEffect({kind:'hero_area',x:p.x,y:p.y,radius:p.radius,color:'#93c5fd'},{subjectId:p.id});
       return true;
     case 'barrier':
       if(state(p,slot,'barrier')>0)return false;
       spend();set(p,slot,'barrier',config.barrier.duration);
       addShield(p,config.barrier.baseShield+config.barrier.shieldPerLevel*(p.level-1),config.barrier.duration,undefined,p.id);
-      room.emitEffect({kind:'hero_area',x:p.x,y:p.y,radius:p.radius,color:'#fde68a'});
+      room.emitEffect({kind:'hero_area',x:p.x,y:p.y,radius:p.radius,color:'#fde68a'},{subjectId:p.id});
       return true;
     case 'exhaust':{
       const target=targetId?room.getUnit(targetId):null;
@@ -145,7 +145,7 @@ export function castSummoner(room:GameRoomContext,p:PlayerEntity,slot:SummonerSl
       target.exhaust={remaining:config.exhaust.duration,damageReduction:config.exhaust.damageReduction};
       recordControlContribution(room,target,p.id);
       applyCC(room,target,'slow',config.exhaust.duration,config.exhaust.slowPct,p.id);
-      room.emitEffect({kind:'hero_area',x:target.x,y:target.y,radius:target.radius,color:'#a5b4fc'});
+      room.emitEffect({kind:'hero_area',x:target.x,y:target.y,radius:target.radius,color:'#a5b4fc'},{subjectId:target.id});
       return true;
     }
     case 'snowball':{
@@ -159,7 +159,7 @@ export function castSummoner(room:GameRoomContext,p:PlayerEntity,slot:SummonerSl
           if(!p.alive||p.summonerState!==ownerState)return;
           applyDamage(room,p,target,snow.baseDamage+snow.damagePerLevel*(p.level-1),'true','summoner');
           if(target.alive){set(p,slot,'mark',snow.recastWindow);p.summonerTargets[slot]=target.id;}
-          room.emitEffect({kind:'hero_area',x:target.x,y:target.y,radius:target.radius,color:'#e0f2fe'});
+          room.emitEffect({kind:'hero_area',x:target.x,y:target.y,radius:target.radius,color:'#e0f2fe'},target.kind==='player'?{subjectId:target.id}:undefined);
         },
         onEnd(){if(p.summonerState===ownerState)set(p,slot,'flight',0);}
       });

@@ -65,7 +65,7 @@ function firstQ(room:GameRoomContext,p:PlayerEntity,tx:number,ty:number,rank:num
       if(p.alive&&p.heroState===state&&target.alive){
         p.heroTarget=target.id;
         p.heroState.leeQRemaining=Q.recastWindow;
-        room.emitEffect({kind:'text',x:target.x,y:target.y-30,text:'天音标记',color:p.themeColor.light});
+        room.emitEffect({kind:'text',x:target.x,y:target.y-30,text:'天音标记',color:p.themeColor.light},target.kind==='player'?{subjectId:target.id}:undefined);
       }
     }
   });
@@ -98,12 +98,12 @@ function firstW(room:GameRoomContext,p:PlayerEntity,rank:number,targetId?:string
   activatePassive(p);
   p.heroState.leeWRemaining=W.recastWindow;
   addShield(p,W.shield[rank],W.shieldDuration);
-  room.emitEffect({kind:'hero_area',visual:'leesin_w',x:p.x,y:p.y,radius:p.radius,color:p.themeColor.light});
+  room.emitEffect({kind:'hero_area',visual:'leesin_w',x:p.x,y:p.y,radius:p.radius,color:p.themeColor.light},{subjectId:p.id});
   if(target.id!==p.id){
     dashToTarget(room,p,target,W.dashSpeed,arrived=>{
       if(arrived.kind!=='player'||!arrived.alive)return;
       addShield(arrived,W.shield[rank],W.shieldDuration,undefined,p.id);
-      room.emitEffect({kind:'hero_area',visual:'leesin_w',x:arrived.x,y:arrived.y,radius:arrived.radius,color:p.themeColor.light});
+      room.emitEffect({kind:'hero_area',visual:'leesin_w',x:arrived.x,y:arrived.y,radius:arrived.radius,color:p.themeColor.light},{subjectId:arrived.id});
     });
     // Generic dashes are predominantly offensive; a ward hop must not order an allied attack.
     p.attackTargetId=null;

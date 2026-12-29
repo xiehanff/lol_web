@@ -16,7 +16,7 @@ export function applyCharm(room:GameRoomContext,source:PlayerEntity,target:Comba
   }else target.attackTimer=0;
   if(!target.charm||duration>=target.charm.remaining)target.charm={sourceId:source.id,remaining:duration,speedPct};
   recordControlContribution(room,target,source.id);
-  room.emitEffect({kind:'text',x:target.x,y:target.y-44,text:'魅惑!',color:'#f69ec9'});
+  room.emitEffect({kind:'text',x:target.x,y:target.y-44,text:'魅惑!',color:'#f69ec9'},target.kind==='player'?{subjectId:target.id}:undefined);
   return true;
 }
 

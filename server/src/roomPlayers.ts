@@ -1,8 +1,9 @@
+import {tickAsSlows,tickResistances,tickSlows} from './timedEffects.js';
 import {tickSummoners} from './summonerSpells.js';
 import {interruptViQCharge} from './viCharge.js';
 import {
   CHAMPIONS, XP_REWARDS,
-  COMBAT_TUNING,
+  COMBAT_TUNING, GROWTH_CAPS,
   VAYNE_Q,
   VI_Q,
   basicAttackOf,resourceTypeOf
@@ -95,14 +96,8 @@ export function updatePlayer(ctx: GameRoom, p: PlayerEntity, dt: number): void {
     }
 
     // Status timers
-    if (p.slowRemaining > 0) {
-      p.slowRemaining = Math.max(0, p.slowRemaining - dt);
-      if (p.slowRemaining <= 0) p.slowPct = 0;
-    }
-    if (p.asSlowRemaining > 0) {
-      p.asSlowRemaining = Math.max(0, p.asSlowRemaining - dt);
-      if (p.asSlowRemaining <= 0) p.asSlowPct = 0;
-    }
+    tickSlows(p,dt);
+    tickAsSlows(p,dt);
     if (p.hasteRemaining > 0) {
       p.hasteRemaining = Math.max(0, p.hasteRemaining - dt);
       if (p.hasteRemaining <= 0) p.hastePct = 0;
@@ -165,6 +160,7 @@ export function updatePlayer(ctx: GameRoom, p: PlayerEntity, dt: number): void {
     p.silenceRemaining=Math.max(0,p.silenceRemaining-dt);
     p.blindRemaining=Math.max(0,(p.blindRemaining??0)-dt);
     if(p.attackDamageReduction){p.attackDamageReduction.remaining-=dt;if(p.attackDamageReduction.remaining<=0)p.attackDamageReduction=undefined;}
+    tickResistances(p,dt);
     heroKitFor(p.championId)?.tick?.(ctx,p,dt);
     refreshTrainingResources(p);
     // Recompute stats dynamically before movement/combat
@@ -333,7 +329,7 @@ export function updatePlayer(ctx: GameRoom, p: PlayerEntity, dt: number): void {
 export function firePlayerAutoAttack(ctx: GameRoom, p: PlayerEntity, target: CombatUnit, _snapshotFlag: boolean): void {
     if(!p.alive||p.charm||!target.alive||(target.kind==='player'&&isUntargetable(target))||heroKitFor(p.championId)?.canAttack?.(p)===false)return;
     // Blind consumes the actual attack, but the fired attack misses.
-    if((p.blindRemaining??0)>0){ctx.emitEffect({kind:'text',x:p.x,y:p.y-42,text:'未命中',color:'#f5dda0'});return;}
+    if((p.blindRemaining??0)>0){ctx.emitEffect({kind:'text',x:p.x,y:p.y-42,text:'未命中',color:'#f5dda0'},{subjectId:p.id});return;}
     recordPrimaryAttack(ctx,p,target);
     // Breaking stealth / bush reveal on AA
     p.invisibleRemaining = 0;
@@ -401,6 +397,7 @@ export function firePlayerAutoAttack(ctx: GameRoom, p: PlayerEntity, target: Com
 
     const attack=heroKitFor(p.championId)?.onAttack?.(ctx,p,target);
     const hit=basicAttackDamage(p,target,attack?.damage??p.stats.ad);
+    const critScale=hit.critical?GROWTH_CAPS.critDamageMultiplier:1;
     const projectile=basicAttackOf(p.championId).projectile;
     const ownerLife=p.heroState;
     const currentLife=()=>p.alive&&p.heroState===ownerLife&&ctx.players.get(p.id)===p;
@@ -408,9 +405,11 @@ export function firePlayerAutoAttack(ctx: GameRoom, p: PlayerEntity, target: Com
     if(projectile){
       ctx.projectiles.push({id:'proj_'+ctx.nextEntityId++,kind:'hero_aa',ownerLife,visual:attack?.visual??(flurry?'ashe_q':p.championId+'_aa'),team:p.team,
         ownerId:p.id,ownerColor:p.themeColor.light,targetId:target.id,x:p.x,y:p.y,vx:0,vy:0,
-        speed:attack?.projectileSpeed??projectile.speed,radius:attack?.projectileRadius??(flurry?projectile.empoweredRadius:projectile.radius),damage:hit.damage,critical:hit.critical,dmgType:'physical',sourceTag:'aa',onHit:(t,dealt)=>{attack?.onHit?.(t,dealt);if(dealt>0&&currentLife())heroKitFor(p.championId)?.onAttackHit?.(ctx,p,t,hit.critical);}});
+        speed:attack?.projectileSpeed??projectile.speed,radius:attack?.projectileRadius??(flurry?projectile.empoweredRadius:projectile.radius),damage:hit.damage,
+        resolveDamage:attack?.resolveDamage?(t)=>attack.resolveDamage!(t)*critScale:undefined,critical:hit.critical,dmgType:'physical',sourceTag:'aa',onHit:(t,dealt)=>{attack?.onHit?.(t,dealt);if(dealt>0&&currentLife())heroKitFor(p.championId)?.onAttackHit?.(ctx,p,t,hit.critical);}});
     }else{
-      const dealt=applyDamage(ctx,p,target,hit.damage,'physical','aa',hit.critical);
+      const raw=attack?.resolveDamage?attack.resolveDamage(target)*critScale:hit.damage;
+      const dealt=applyDamage(ctx,p,target,raw,'physical','aa',hit.critical);
       if(currentLife())attack?.onHit?.(target,dealt);if(dealt>0&&currentLife())heroKitFor(p.championId)?.onAttackHit?.(ctx,p,target,hit.critical);
     }
   }

@@ -13,20 +13,22 @@ const timer = (p:PlayerEntity,key:string) => p.heroState[key] ?? 0;
 const channeling = (p:PlayerEntity) => timer(p,'mfChannel') > 0;
 const COLOR = '#ff896a';
 
-function switchTargetBonus(p:PlayerEntity,target:CombatUnit):number {
+function switchTargetBonus(p:PlayerEntity,target:CombatUnit,ad=p.stats.ad,level=p.level,ownerLife=p.heroState):number {
   if (target.kind === 'structure') return 0;
-  const switched = p.heroTarget !== target.id;
-  p.heroTarget = target.id;
-  return switched ? p.stats.ad * (passive.bonusAdRatio + (p.level-1)*passive.bonusPerLevel) : 0;
+  const live = p.heroState === ownerLife;
+  const switched = live && p.heroTarget !== target.id;
+  if (live) p.heroTarget = target.id;
+  return switched ? ad * (passive.bonusAdRatio + (level-1)*passive.bonusPerLevel) : 0;
 }
 
 function doubleUp(room:GameRoomContext,p:PlayerEntity,target:CombatUnit,rank:number):void {
   const launchDir = direction(p,target.x,target.y);
-  const launchDamage = q.damage[rank] + p.stats.ad*q.adRatio;
+  const launchAd = p.stats.ad, launchLevel = p.level, ownerLife = p.heroState;
+  const launchDamage = q.damage[rank] + launchAd*q.adRatio;
   p.facing = launchDir.angle;
-  const damage = launchDamage + switchTargetBonus(p,target);
   launchHoming(room,p,target,{
-    speed:q.missileSpeed,radius:q.projectileRadius,visual:'missfortune_q',damage,dmgType:'physical',
+    speed:q.missileSpeed,radius:q.projectileRadius,visual:'missfortune_q',damage:launchDamage,dmgType:'physical',
+    resolveDamage:hit=>launchDamage+switchTargetBonus(p,hit,launchAd,launchLevel,ownerLife),
     onHit(first) {
       const origin={x:first.x,y:first.y};
       const halfAngle=q.bounceHalfAngleDeg*Math.PI/180;
@@ -38,10 +40,12 @@ function doubleUp(room:GameRoomContext,p:PlayerEntity,target:CombatUnit,rank:num
         })
         .sort((a,b)=>Math.hypot(a.x-origin.x,a.y-origin.y)-Math.hypot(b.x-origin.x,b.y-origin.y))[0];
       if(!second)return;
-      const bounceDamage=launchDamage*(first.alive?1:q.bounceKillMultiplier)+switchTargetBonus(p,second);
+      const bounceAd=p.stats.ad,bounceLevel=p.level;
+      const bounceBase=launchDamage*(first.alive?1:q.bounceKillMultiplier);
       launchHoming(room,p,second,{
         startX:origin.x,startY:origin.y,speed:q.bounceSpeed,radius:q.projectileRadius,
-        visual:'missfortune_q_bounce',damage:bounceDamage,dmgType:'physical',
+        visual:'missfortune_q_bounce',damage:bounceBase,dmgType:'physical',
+        resolveDamage:hit=>bounceBase+switchTargetBonus(p,hit,bounceAd,bounceLevel,ownerLife),
       });
     },
   });
@@ -126,8 +130,9 @@ export const missfortuneKit:HeroKit={
       p.heroState.mfLastThreat=w.passiveDelay;
     }
   },
-  onAttack(_room,p,target){
-    return {damage:p.stats.ad+switchTargetBonus(p,target)};
+  onAttack(_room,p,_target){
+    const ad=p.stats.ad,level=p.level,ownerLife=p.heroState;
+    return {damage:ad,resolveDamage:hit=>ad+switchTargetBonus(p,hit,ad,level,ownerLife)};
   },
   canMove(p){return !channeling(p);},
   canAttack(p){return !channeling(p);},

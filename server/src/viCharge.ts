@@ -45,7 +45,7 @@ export function interruptViQCharge(room:GameRoomContext,p:PlayerEntity,showEffec
   cancelFollow(p);
   p.mp=Math.min(p.stats.maxMp,p.mp+VI_Q.mana[p.ranks.Q-1]*VI_Q.interruptedManaRefund);
   p.cooldowns.Q=VI_Q.interruptedCooldown;
-  if(showEffect)room.emitEffect({kind:'text',x:p.x,y:p.y-48,text:'蓄力打断!',color:'#f87171'});
+  if(showEffect)room.emitEffect({kind:'text',x:p.x,y:p.y-48,text:'蓄力打断!',color:'#f87171'},{subjectId:p.id});
 }
 
 export function releaseViQ(

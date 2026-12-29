@@ -7,9 +7,9 @@ import {executeCast} from '../src/skills.js';
 import {DT,LANE_Y} from '../src/constants.js';
 import {CHAMPIONS, getChampionCatalog, getSkillGeometry} from '../src/champions.js';
 
-test('all twenty-four heroes are registered, new ranged AA shorter than tower range',()=>{
+test('all twenty-five heroes are registered, new ranged AA shorter than tower range',()=>{
  const catalog=getChampionCatalog();
- assert.equal(Object.keys(catalog).length,24);
+ assert.equal(Object.keys(catalog).length,25);
  for(const id of Object.keys(catalog))assert.equal(Object.keys(catalog[id].skills).length,5);
  assert.equal(CHAMPIONS.vayne.range,340);assert.equal(CHAMPIONS.ashe.range,355);
  assert.equal(getSkillGeometry('lux','Q')?.kind,'line');

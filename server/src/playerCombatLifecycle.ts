@@ -1,3 +1,4 @@
+import {clearAsSlows,clearResistances,clearSlows} from './timedEffects.js';
 import {MALPHITE_P,VI_E,VI_Q} from './champions.js';
 import {hasMalphiteShield} from './combatStats.js';
 import {cooldownRate} from './growthStats.js';
@@ -66,8 +67,8 @@ export function clearLifeCombatState(room:GameRoomContext,p:PlayerEntity):void {
   p.dash=null;p.knockback=null;p.unstoppable=false;
   p.shields=[];p.ccHardType=null;p.ccHardRemaining=0;p.ccHardTotal=0;
   p.rootRemaining=0;p.silenceRemaining=0;p.blindRemaining=0;p.charm=undefined;
-  p.slowPct=0;p.slowRemaining=0;p.asSlowPct=0;p.asSlowRemaining=0;
-  p.hastePct=0;p.hasteRemaining=0;p.armorShredRemaining=0;p.attackDamageReduction=undefined;
+  clearSlows(p);clearAsSlows(p);
+  p.hastePct=0;p.hasteRemaining=0;p.armorShredRemaining=0;p.attackDamageReduction=undefined;clearResistances(p);
   p.invisibleRemaining=0;p.inBush=false;p.bushRevealTimer=0;p.moveSpeedBonusActive=false;
   p.lastDamagedTime=-99;p.recentVictimsDamaged.clear();
   p.summonerState={};p.summonerTargets={};p.exhaust=undefined;

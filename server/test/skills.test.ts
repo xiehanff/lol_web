@@ -49,6 +49,14 @@ test('Malphite E circle hits hull overlap but excludes one unit beyond range; R 
   const hp=inside.hp, hp2=outside.hp;assert.ok(executeCast(room,p,'E'));assert.ok(inside.hp<hp);assert.equal(outside.hp,hp2);
   p.x=500;p.y=330;assert.ok(executeCast(room,p,'R',2400,330));drain(room,p);near(p.x,500+MALPHITE_R.range);near(p.y,330);
 });
+test('Malphite R uses reduced base cooldown at all three ranks',()=>{
+  assert.deepEqual(MALPHITE_R.cd,[110,85,60]);
+  for(const [index,level] of [6,11,18].entries()){
+    const room=new GameRoom(),p=player(room,'malphite');p.level=level;p.ranks.R=index+1;
+    assert.ok(executeCast(room,p,'R',p.x+100,p.y));
+    assert.equal(p.cooldowns.R,[110,85,60][index]);
+  }
+});
 test('Malphite R can ground-cast at own position without drifting; Vi R locks only enemy champions',()=>{
   const room=new GameRoom(),p=player(room,'malphite');p.x=1400;
   assert.ok(executeCast(room,p,'R',p.x,p.y));drain(room,p);near(p.x,1400);near(p.y,560);

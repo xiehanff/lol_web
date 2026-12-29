@@ -5,6 +5,7 @@ import {sendPacket} from './socketDelivery.js';
 import {hasLeeQMark} from './leesinSkills.js';
 import {hasSummonerMark} from './summonerSpells.js';
 import {isUntargetable} from './heroKits.js';
+import {tagEffect,type EffectScope} from './effectVisibility.js';
 import { WebSocket } from 'ws';
 import {hasScoutVision,updateAbilityRuntime} from './heroRuntime.js';
 import {
@@ -118,8 +119,10 @@ export class GameRoom implements GameRoomContext {
 
   broadcastLobby(): void { return roomMessages.broadcastLobby(this); }
 
-  emitEffect(event: Omit<VfxEvent, 'id'>): void {
-    this.effects.push({ ...event, id: this.nextEffectId++ });
+  emitEffect(event: Omit<VfxEvent, 'id'>, scope?: EffectScope): void {
+    const evt:VfxEvent={ ...event, id: this.nextEffectId++ };
+    tagEffect(evt,scope);
+    this.effects.push(evt);
   }
 
   getUnit(id: string): CombatUnit | null {
@@ -147,7 +150,7 @@ export class GameRoom implements GameRoomContext {
     if (target.invisibleRemaining > 0) return false; // Vayne R+Q invisibility
     if (target.bushRevealTimer > 0 || hasScoutVision(this,target,viewerTeam)) return true;
 
-    // Check if any alive allied champion is in the same bush OR an allied turret reveals them
+    // Check if any alive allied champion is in the same bush
     const bush = BUSHES.find(
       (b) => target.x >= b.x && target.x <= b.x + b.w && target.y >= b.y && target.y <= b.y + b.h
     );
@@ -211,14 +214,14 @@ export class GameRoom implements GameRoomContext {
         y: p.y,
         radius: 56,
         color: '#fde047',
-      });
+      },{subjectId:p.id});
       this.emitEffect({
         kind: 'text',
         x: p.x,
         y: p.y - 56,
         text: `升级 Lv.${p.level}!`,
         color: '#fef08a',
-      });
+      },{subjectId:p.id});
       req = XP_TO_NEXT[p.level] ?? 0;
     }
     if(p.level>=18)p.xp=0;

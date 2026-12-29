@@ -144,7 +144,7 @@ export function updatePlayerDash(
       applyDamage(room, p, u, dmg, 'physical', 'skill');
       applyViWStack(room, p, u);
       triggerViPassiveShield(room, p);
-      room.emitEffect({ kind: 'vi_q_hit', x: u.x, y: u.y, radius: 42, color: p.themeColor.light });
+      room.emitEffect({ kind: 'vi_q_hit', x: u.x, y: u.y, radius: 42, color: p.themeColor.light },u.kind==='player'?{subjectId:u.id}:undefined);
       if (u.kind === 'player') {
         step = distance;
         const hitX = ox + d.dirX * step, hitY = oy + d.dirY * step;
@@ -162,8 +162,8 @@ export function updatePlayerDash(
     d.traveled += step;
     if (p.dash && (terrainStopped || d.traveled >= d.maxDist - 0.0001 || d.elapsed >= d.maxDuration)) {
       if (terrainStopped) {
-        room.emitEffect({kind:'vi_q_blocked',x:p.x,y:p.y,radius:36,color:'#ffbb79'});
-        room.emitEffect({kind:'text',x:p.x,y:p.y-62,text:'碰撞中止',color:'#ffbb79'});
+        room.emitEffect({kind:'vi_q_blocked',x:p.x,y:p.y,radius:36,color:'#ffbb79'},{subjectId:p.id});
+        room.emitEffect({kind:'text',x:p.x,y:p.y-62,text:'碰撞中止',color:'#ffbb79'},{subjectId:p.id});
       }
       p.dash = null;
       p.anim = 'idle';
@@ -226,7 +226,7 @@ export function updatePlayerDash(
         y: target.y,
         radius: VI_R.pathHitRadius,
         color: p.themeColor.hex,
-      });
+      },{subjectId:target.id});
     } else if(d.traveled>=d.maxDist-0.001) {
       p.dash=null;p.unstoppable=false;p.anim='idle';
     }
@@ -306,14 +306,14 @@ export function updateUnitKnockback(
           y: unit.y,
           radius: 56,
           color: '#fde047',
-        });
+        },unit.kind==='player'?{subjectId:unit.id}:undefined);
         room.emitEffect({
           kind: 'text',
           x: unit.x,
           y: unit.y - 62,
           text: '钉墙眩晕 1.5s!',
           color: '#fbbf24',
-        });
+        },unit.kind==='player'?{subjectId:unit.id}:undefined);
         applyCC(room, unit, 'stun', VAYNE_E.stunDuration, 0, kb.sourceId);
         applyDamage(room, attacker, unit, kb.wallSlamBonusDmg ?? 0, 'physical', 'skill');
       }

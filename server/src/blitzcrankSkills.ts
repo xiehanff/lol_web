@@ -42,14 +42,14 @@ export const blitzcrankKit: HeroKit = {
         if (!beginCast(p, skill, W.mana, W.cd[i])) return false;
         p.heroState.overdrive = W.duration;
         p.heroState.overdriveSlow = 0;
-        room.emitEffect({ kind: 'hero_area',visual:'blitzcrank_w', x: p.x, y: p.y, radius: p.radius, color: '#fbbf24' });
+        room.emitEffect({ kind: 'hero_area',visual:'blitzcrank_w', x: p.x, y: p.y, radius: p.radius, color: '#fbbf24' },{subjectId:p.id});
         return true;
       case 'E':
         // Empowerment is not allowed to be refreshed before it is consumed.
         if (state(p, 'powerFist') > 0 || !beginCast(p, skill, E.mana, E.cd[i])) return false;
         p.heroState.powerFist = E.duration;
         resetBasicAttack(p);
-        room.emitEffect({ kind: 'hero_area',visual:'blitzcrank_e', x: p.x, y: p.y, radius: p.radius, color: '#93c5fd' });
+        room.emitEffect({ kind: 'hero_area',visual:'blitzcrank_e', x: p.x, y: p.y, radius: p.radius, color: '#93c5fd' },{subjectId:p.id});
         return true;
       case 'R':
         if (!beginCast(p, skill, R.mana, R.cd[i], R.castSeconds)) return false;
@@ -138,7 +138,7 @@ export const blitzcrankKit: HeroKit = {
     p.heroState.barrier = P.duration;
     // This hook runs before the shared shield absorption stage.
     addShield(p, shield, P.duration);
-    room.emitEffect({ kind: 'hero_area',visual:'blitzcrank_p', x: p.x, y: p.y, radius: p.radius, color: '#38bdf8' });
+    room.emitEffect({ kind: 'hero_area',visual:'blitzcrank_p', x: p.x, y: p.y, radius: p.radius, color: '#38bdf8' },{subjectId:p.id});
     return amount;
   },
 

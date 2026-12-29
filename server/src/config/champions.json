@@ -1,4 +1,25 @@
 {
+  "world": {
+    "relic": {
+      "pickupHpRatio": 0.08,
+      "pickupMpRatio": 0.1,
+      "aoeHpRatio": 0.12,
+      "aoeMissingHpRatio": 0.14,
+      "aoeMpRatio": 0.16
+    },
+    "minionAi": {
+      "acquireRange": 420,
+      "championAcquirePadding": 85,
+      "nonPriorityPenalty": 450,
+      "minSlowMultiplier": 0.3
+    },
+    "turretCombat": {
+      "rampMaxStacks": 3,
+      "rampPerStackPct": 0.4,
+      "projectileSpeed": 920,
+      "projectileRadius": 9
+    }
+  },
   "shared": {
     "moveSpeedMultiplier": 0.5625,
     "minMoveSpeed": 82.5,

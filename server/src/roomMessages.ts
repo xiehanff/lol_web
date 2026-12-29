@@ -130,7 +130,7 @@ export function applyBattleMessage(ctx:GameRoom,playerId:string,msg:ClientMessag
           y: p.y - 54,
           text: `${msg.skill} Lv.${p.ranks[msg.skill]}`,
           color: '#fde047',
-        });
+        },{subjectId:p.id});
       }
       return;
     }

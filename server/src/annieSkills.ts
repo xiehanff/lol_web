@@ -106,7 +106,7 @@ export const annieKit: HeroKit = {
         target.hastePct = E.hastePct[rank];
         target.hasteRemaining = E.hasteDuration;
       }
-      room.emitEffect({ kind: 'hero_area',visual:'annie_q', x: target.x, y: target.y, radius: target.radius, color: '#ffac44' });
+      room.emitEffect({ kind: 'hero_area',visual:'annie_q', x: target.x, y: target.y, radius: target.radius, color: '#ffac44' },{subjectId:target.id});
       return true;
     }
 

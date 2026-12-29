@@ -1,5 +1,6 @@
+import {clearAsSlows,clearSlows} from './timedEffects.js';
 import config from './config/masteryi.json' with {type:'json'};
-import {applyDamage,applyHeal,resetBasicAttack} from './combat.js';
+import {applyDamage,applyAttackBonusDamage,applyHeal,resetBasicAttack} from './combat.js';
 import type {HeroKit} from './heroKit.js';
 import {beginCast,direction,enemiesInRadius,enemyTarget} from './heroRuntime.js';
 import {clampToBridge} from './physics.js';
@@ -23,7 +24,7 @@ function stopW(p:PlayerEntity):void {
   p.heroState.yiW=0;p.heroState.yiWHealClock=0;
   if(p.castSkill==='W'&&p.anim==='cast'){p.anim='idle';p.animTimer=0;}
 }
-function clearSlow(p:PlayerEntity):void {p.slowPct=0;p.slowRemaining=0;p.asSlowPct=0;p.asSlowRemaining=0;}
+function clearSlow(p:PlayerEntity):void {clearSlows(p);clearAsSlows(p);}
 function valid(room:GameRoomContext,p:PlayerEntity,t:CombatUnit):boolean {
   return t.alive&&t.team!==p.team&&room.getUnit(t.id)===t&&t.kind!=='structure'&&(t.kind!=='player'||room.isEnemyVisibleToTeam(t,p.team));
 }
@@ -79,7 +80,7 @@ function tickQ(room:GameRoomContext,p:PlayerEntity,dt:number):void {
 function attackEffects(room:GameRoomContext,p:PlayerEntity,target:CombatUnit,trueDamage:number):void {
   if(!p.alive||target.kind==='structure')return;
   p.cooldowns.Q=Math.max(0,p.cooldowns.Q-Q.attackRefund);
-  if(target.alive&&trueDamage>0)applyDamage(room,p,target,trueDamage,'true','aa');
+  if(target.alive&&trueDamage>0)applyAttackBonusDamage(room,p,target,trueDamage,'true');
 }
 
 export const masteryiKit:HeroKit={

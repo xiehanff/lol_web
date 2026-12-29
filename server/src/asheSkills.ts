@@ -165,13 +165,12 @@ export const asheKit: HeroKit = {
 
   onAttack(room, p, target) {
     const flurry = remaining(p, FLURRY_TIMER) > 0 && p.ranks.Q > 0;
-    const frosted = target.kind !== 'structure' && (p.heroMarks.get(target.id) ?? 0) > room.time;
-    const damage = p.stats.ad
-      * (flurry ? Q.flurryDamageRatio[p.ranks.Q - 1] : 1)
-      * (frosted ? 1 + P.frostDamageBonusPct : 1);
+    const base = p.stats.ad * (flurry ? Q.flurryDamageRatio[p.ranks.Q - 1] : 1);
     const origin = { x: p.x, y: p.y },ownerLife=p.heroState;
+    const frostDamage=(t:CombatUnit)=>base*(t.kind!=='structure'&&p.heroState===ownerLife&&(p.heroMarks.get(t.id)??0)>room.time?1+P.frostDamageBonusPct:1);
     return {
-      damage,
+      damage:frostDamage(target),
+      resolveDamage:frostDamage,
       onHit(hitTarget) {
         // A flurry is one aggregate hit, preventing duplicated on-hit effects and CS.
         frost(room,p,hitTarget,0,P.slowDuration,ownerLife);

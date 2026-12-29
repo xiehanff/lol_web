@@ -168,19 +168,19 @@ export const lucianKit:HeroKit={
     }
     return {};
   },
-  onAttack(room,p,target){
+  onAttack(room,p,_target){
     const ownerLife=p.heroState;
     const armed=(p.heroState.lucianPassiveRemaining??0)>0;
     if(!armed)return {onHit(hit,dealt){refundDash(p,hit,ownerLife,dealt,true);triggerMark(room,p,hit,ownerLife);}};
     p.heroState.lucianPassiveRemaining=0;
-    const ratio=target.kind==='structure'?P.structureSecondDamageRatio:
-      Math.min(P.maxSecondDamageRatio,P.secondDamageRatio+(p.level-1)*P.secondDamagePerLevel);
-    const secondDamage=p.stats.ad*ratio,origin={x:p.x,y:p.y};
+    const baseAd=p.stats.ad,level=p.level,origin={x:p.x,y:p.y};
     return {
       onHit(hit,dealt){
+        const ratio=hit.kind==='structure'?P.structureSecondDamageRatio:
+          Math.min(P.maxSecondDamageRatio,P.secondDamageRatio+(level-1)*P.secondDamagePerLevel);
         triggerMark(room,p,hit,ownerLife);
         refundDash(p,hit,ownerLife,dealt);
-        fireAftershot(room,p,hit,origin,secondDamage,ownerLife);
+        fireAftershot(room,p,hit,origin,baseAd*ratio,ownerLife);
       }
     };
   },

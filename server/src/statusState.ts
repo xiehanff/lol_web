@@ -21,6 +21,7 @@ export function buildStatuses(unit:PlayerEntity|MinionEntity):SnapshotStatus[]{
     if(isUntargetable(unit))status.push({kind:'untargetable'});
     if((heroKitFor(unit.championId)?.minHealth?.(unit)??0)>0)status.push({kind:'undying'});
     if(unit.attackDamageReduction&&unit.attackDamageReduction.remaining>0)status.push({kind:'ad_down',amount:Math.round(unit.attackDamageReduction.amount),remaining:unit.attackDamageReduction.remaining});
+    if(unit.resistanceBuff&&unit.resistanceBuff.remaining>0)status.push({kind:'resistance',amount:unit.resistanceBuff.amount,remaining:unit.resistanceBuff.remaining});
     const ghost=summonerGhostRemaining(unit),haste=Math.max(unit.hasteRemaining,ghost);
     if(unit.exhaust&&unit.exhaust.remaining>0)status.push({kind:'exhaust',remaining:unit.exhaust.remaining});
     if(unit.moveSpeedBonusActive||haste>0)status.push({kind:'haste',...(haste>0?{remaining:haste}:{})});

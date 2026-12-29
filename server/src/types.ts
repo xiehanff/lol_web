@@ -2,6 +2,7 @@ import type {SummonerId,SummonerSlot} from './summonerSpells.js';
 import type { WebSocket } from 'ws';
 import type { ChampionId } from './champions.js';
 import type { ThemeColorDef } from './constants.js';
+import type {EffectScope} from './effectVisibility.js';
 import type { CCType, SkillKey, Team, VfxEvent, MinionKind } from './protocol.js';
 
 export interface ShieldEntry {
@@ -127,6 +128,8 @@ export interface PlayerEntity {
   heroState: Record<string,number>;
   heroMatchState: Record<string,number>;
   attackDamageReduction?:{amount:number;remaining:number};
+  resistanceBuff?:{amount:number;remaining:number;sourceId:string};
+  resistanceBuffs?:{amount:number;remaining:number;sourceId:string}[];
   charm?:CharmStatus;
   heroMarks: Map<string,number>;
   heroTarget?: string;
@@ -142,8 +145,10 @@ export interface PlayerEntity {
   ccHardTotal: number;
   slowPct: number;
   slowRemaining: number;
+  slows?:{pct:number;remaining:number}[];
   asSlowPct: number;
   asSlowRemaining: number;
+  asSlows?:{pct:number;remaining:number}[];
   hastePct: number;
   hasteRemaining: number;
   armorShredRemaining: number;
@@ -226,8 +231,10 @@ export interface MinionEntity {
   ccHardRemaining: number;
   slowPct: number;
   slowRemaining: number;
+  slows?:{pct:number;remaining:number}[];
   asSlowPct: number;
   asSlowRemaining: number;
+  asSlows?:{pct:number;remaining:number}[];
   armorShredRemaining: number;
   knockback: ActiveDash | null;
   vayneWStacksBy: Map<string, number>;
@@ -279,6 +286,7 @@ export interface ProjectileEntity {
   speed: number;
   radius: number;
   damage: number;
+  resolveDamage?:(target:CombatUnit)=>number;
   dmgType: 'physical' | 'magic' | 'true';
   critical?:boolean;
   sourceTag: string;
@@ -318,7 +326,7 @@ export interface GameRoomContext {
   matchState: 'playing' | 'ended';
   winner: Team | null;
   rematchVotes: Set<string>;
-  emitEffect(event: Omit<VfxEvent, 'id'>): void;
+  emitEffect(event: Omit<VfxEvent, 'id'>, scope?: EffectScope): void;
   getUnit(id: string): CombatUnit | null;
   getTeamUnits(team: Team): CombatUnit[];
   broadcastKillFeed(killer: CombatUnit | null, victim: PlayerEntity,assistants:PlayerEntity[],multiKill:number): void;

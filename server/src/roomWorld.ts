@@ -1,5 +1,6 @@
+import {tickAsSlows,tickSlows} from './timedEffects.js';
 import {
-  COMBAT_TUNING,
+  COMBAT_TUNING, WORLD_COMBAT,
   MINION_BALANCE, MINION_WAVES, resourceTypeOf, VAYNE_Q
 } from './champions.js';
 import {
@@ -35,6 +36,8 @@ import type {
   MinionEntity,
   ProjectileEntity
 } from './types.js';
+
+import {emitBraumBlock,findBraumIntercept,withProjectileDirection} from './braumDefense.js';
 
 import type { GameRoom } from './gameRoom.js';
 
@@ -102,9 +105,9 @@ export function updateRelics(ctx: GameRoom, dt: number): void {
             if (!p.joined || !p.alive) continue;
             if (Math.hypot(p.x - r.x, p.y - r.y) <= RELIC_HEAL_RADIUS) {
               const missing = Math.max(0, p.stats.maxHp - p.hp);
-              const healAmt = p.stats.maxHp * 0.12 + missing * 0.14;
+              const healAmt = p.stats.maxHp * WORLD_COMBAT.relic.aoeHpRatio + missing * WORLD_COMBAT.relic.aoeMissingHpRatio;
               applyHeal(ctx, p, healAmt);
-              if(resourceTypeOf(p.championId)!=='rage')p.mp = Math.min(p.stats.maxMp, p.mp + p.stats.maxMp * 0.16);
+              if(resourceTypeOf(p.championId)!=='rage')p.mp = Math.min(p.stats.maxMp, p.mp + p.stats.maxMp * WORLD_COMBAT.relic.aoeMpRatio);
             }
           }
         }
@@ -131,8 +134,8 @@ export function updateRelics(ctx: GameRoom, dt: number): void {
         r.healingActive = true;
         r.healTimer = RELIC_HEAL_DELAY;
         r.healTriggerTeam = winner.team;
-        applyHeal(ctx, winner, winner.stats.maxHp * 0.08);
-        if(resourceTypeOf(winner.championId)!=='rage')winner.mp = Math.min(winner.stats.maxMp, winner.mp + winner.stats.maxMp * 0.1);
+        applyHeal(ctx, winner, winner.stats.maxHp * WORLD_COMBAT.relic.pickupHpRatio);
+        if(resourceTypeOf(winner.championId)!=='rage')winner.mp = Math.min(winner.stats.maxMp, winner.mp + winner.stats.maxMp * WORLD_COMBAT.relic.pickupMpRatio);
       }
     }
   }
@@ -158,14 +161,8 @@ export function updateMinions(ctx: GameRoom, dt: number): void {
       m.blindRemaining=Math.max(0,(m.blindRemaining??0)-dt);
       m.attackTimer = Math.max(0,m.attackTimer-dt);
       if (m.aaCooldown > 0) m.aaCooldown = Math.max(0, m.aaCooldown - dt);
-      if (m.slowRemaining > 0) {
-        m.slowRemaining = Math.max(0, m.slowRemaining - dt);
-        if (m.slowRemaining <= 0) m.slowPct = 0;
-      }
-      if (m.asSlowRemaining > 0) {
-        m.asSlowRemaining = Math.max(0, m.asSlowRemaining - dt);
-        if (m.asSlowRemaining <= 0) m.asSlowPct = 0;
-      }
+      tickSlows(m,dt);
+      tickAsSlows(m,dt);
       if (m.armorShredRemaining > 0) m.armorShredRemaining = Math.max(0, m.armorShredRemaining - dt);
       for (const [k, v] of m.viWStacksBy.entries()) {
         v.timer -= dt;
@@ -194,9 +191,10 @@ export function updateMinions(ctx: GameRoom, dt: number): void {
         const d = Math.hypot(u.x - m.x, u.y - m.y);
         // Keep the wave on the lane: minions first, then a nearby champion or structure.
         // Do not chase champions across the bridge while opposing minions are nearby.
-        const acquire = u.kind === 'player' ? Math.min(420,m.range + u.radius + 85) : 420;
+        const {acquireRange,championAcquirePadding,nonPriorityPenalty}=WORLD_COMBAT.minionAi;
+        const acquire = u.kind === 'player' ? Math.min(acquireRange,m.range + u.radius + championAcquirePadding) : acquireRange;
         if (u.kind === 'structure' && getStructureInvulnerable(ctx,u)) continue;
-        const adj = d + (m.summon?(u.kind==='player'?0:450):(u.kind === 'minion' ? 0 : 450));
+        const adj = d + (m.summon?(u.kind==='player'?0:nonPriorityPenalty):(u.kind === 'minion' ? 0 : nonPriorityPenalty));
         if (d <= acquire && adj < bestDist) {
           bestDist = adj;
           target = u;
@@ -208,7 +206,7 @@ export function updateMinions(ctx: GameRoom, dt: number): void {
         m.facing = Math.atan2(target.y - m.y, target.x - m.x);
         if (dist <= m.range + target.radius) {
           if (m.aaCooldown <= 0) {
-            const effAs = m.as * (m.asSlowRemaining > 0 ? Math.max(0.3, 1 - m.asSlowPct) : 1);
+            const effAs = m.as * (m.asSlowRemaining > 0 ? Math.max(WORLD_COMBAT.minionAi.minSlowMultiplier, 1 - m.asSlowPct) : 1);
             m.aaCooldown = 1 / effAs;
             m.attackTimer = MINION_BALANCE[m.minionType].animationSeconds;
             if((m.blindRemaining??0)>0){ctx.emitEffect({kind:'text',x:m.x,y:m.y-35,text:'未命中',color:'#f5dda0'});continue;}
@@ -238,7 +236,7 @@ export function updateMinions(ctx: GameRoom, dt: number): void {
           continue;
         }
         if(m.rootRemaining>0)continue;
-        const effMs = m.ms * (m.slowRemaining > 0 ? Math.max(0.3, 1 - m.slowPct) : 1);
+        const effMs = m.ms * (m.slowRemaining > 0 ? Math.max(WORLD_COMBAT.minionAi.minSlowMultiplier, 1 - m.slowPct) : 1);
         const step = Math.min(effMs * dt, dist);
         const clamped = walkToward(ctx,m.x,m.y,target.x,target.y,m.radius,step,target.kind==='structure'?target.id:undefined);
         m.x = clamped.x;
@@ -252,7 +250,7 @@ export function updateMinions(ctx: GameRoom, dt: number): void {
         const dy = goalY - m.y;
         const dist = Math.hypot(dx, dy);
         if (dist > 10) {
-          const effMs = m.ms * (m.slowRemaining > 0 ? Math.max(0.3, 1 - m.slowPct) : 1);
+          const effMs = m.ms * (m.slowRemaining > 0 ? Math.max(WORLD_COMBAT.minionAi.minSlowMultiplier, 1 - m.slowPct) : 1);
           const step = Math.min(effMs * dt, dist);
           const next=walkToward(ctx,m.x,m.y,goalX,goalY,m.radius,step);
           m.x=next.x;m.y=next.y;
@@ -316,12 +314,12 @@ export function updateStructures(ctx: GameRoom, dt: number): void {
         let dmg = s.ad;
         if (target.kind === 'player') {
           if (s.rampTargetId === target.id) {
-            s.rampStacks = Math.min(3, s.rampStacks + 1);
+            s.rampStacks = Math.min(WORLD_COMBAT.turretCombat.rampMaxStacks, s.rampStacks + 1);
           } else {
             s.rampTargetId = target.id;
             s.rampStacks = 0;
           }
-          dmg *= 1 + s.rampStacks * 0.4;
+          dmg *= 1 + s.rampStacks * WORLD_COMBAT.turretCombat.rampPerStackPct;
         } else {
           s.rampTargetId = null;
           s.rampStacks = 0;
@@ -337,8 +335,8 @@ export function updateStructures(ctx: GameRoom, dt: number): void {
           y: s.y - 38,
           vx: 0,
           vy: 0,
-          speed: 920,
-          radius: 9,
+          speed: WORLD_COMBAT.turretCombat.projectileSpeed,
+          radius: WORLD_COMBAT.turretCombat.projectileRadius,
           damage: dmg,
           dmgType: 'physical',
           sourceTag: 'turret',
@@ -350,19 +348,32 @@ export function updateStructures(ctx: GameRoom, dt: number): void {
 export function updateProjectiles(ctx: GameRoom, dt: number): void {
     const keep: ProjectileEntity[] = [];
     for (const pr of ctx.projectiles) {
-      const target = ctx.getUnit(pr.targetId);
-      if (!target || !target.alive||(target.kind==='player'&&isUntargetable(target))) {
+      const original = ctx.getUnit(pr.targetId);
+      if (!original || !original.alive||(original.kind==='player'&&isUntargetable(original))) {
         continue;
       }
-      const dx = target.x - pr.x;
-      const dy = target.y - pr.y;
+      const dx = original.x - pr.x;
+      const dy = original.y - pr.y;
       const dist = Math.hypot(dx, dy);
       const step = pr.speed * dt;
-      if (dist <= step + target.radius * COMBAT_TUNING.projectileContactRadiusFactor + pr.radius) {
+      const contact=Math.max(0,dist-original.radius*COMBAT_TUNING.projectileContactRadiusFactor-pr.radius);
+      const ux=dist>1e-6?dx/dist:0,uy=dist>1e-6?dy/dist:0;
+      const intercept=pr.kind!=='turret_shot'&&dist>1e-6
+        ?findBraumIntercept(ctx,pr.team,pr.x,pr.y,ux,uy,Math.min(step,contact),pr.radius):undefined;
+      const target=intercept?.target??original;
+      if(intercept){
+        pr.x+=ux*intercept.distance;pr.y+=uy*intercept.distance;
+        emitBraumBlock(ctx,pr.x,pr.y,pr.radius);
+      }
+      if (intercept||contact<=step) {
         // Projectile hit!
         const owner = ctx.getUnit(pr.ownerId);
         let dealt=0;
-          const impact=()=>{dealt=applyDamage(ctx,owner,target,pr.damage,pr.dmgType,pr.sourceTag,pr.critical);if(owner?.kind==='player')pr.onHit?.(target,dealt);};
+          const impact=()=>withProjectileDirection(target,ux,uy,()=>{
+            const rawDamage=pr.resolveDamage?pr.resolveDamage(target):pr.damage;
+            dealt=applyDamage(ctx,owner,target,rawDamage,pr.dmgType,pr.sourceTag,pr.critical);
+            if(owner?.kind==='player')pr.onHit?.(target,dealt);
+          });
         if(owner?.kind==='player')withFollowEpoch(owner,pr.followEpoch??null,impact);else impact();
 
         if (owner && owner.kind === 'player') {

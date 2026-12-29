@@ -28,9 +28,9 @@ export function awardGrowth(room:GameRoomContext,p:PlayerEntity,type:GrowthEvent
     const before=p.mp;
     p.mp=Math.min(p.stats.maxMp,p.mp+p.stats.maxMp*TAKEDOWN_MANA_RESTORE_PCT);
     const restored=Math.round(p.mp-before);
-    if(restored>0)room.emitEffect({kind:'text',x:p.x,y:p.y-45,text:'蓝量 +'+restored,color:'#8bcaff'});
+    if(restored>0)room.emitEffect({kind:'text',x:p.x,y:p.y-45,text:'蓝量 +'+restored,color:'#8bcaff'},{subjectId:p.id});
   }
-  room.emitEffect({kind:'text',x:p.x,y:p.y-70,text:labels[type]+' +'+GROWTH_WEIGHTS[type]+' · EXP +'+XP_REWARDS.eventBonus[type],color:'#f5d68a'});
+  room.emitEffect({kind:'text',x:p.x,y:p.y-70,text:labels[type]+' +'+GROWTH_WEIGHTS[type]+' · EXP +'+XP_REWARDS.eventBonus[type],color:'#f5d68a'},{subjectId:p.id});
 }
 export function recordControlContribution(room:GameRoomContext,target:CombatUnit,sourceId?:string):void{
   if(target.kind!=='player'||!sourceId||!eligible(room,sourceId,target))return;
@@ -66,7 +66,7 @@ export function awardChampionTakedown(room:GameRoomContext,killer:CombatUnit|nul
     const damageTime=victim.recentDamagers.get(id);
     if(p.championId==='vayne'&&p.vayneRRemaining>0&&damageTime!==undefined&&room.time-damageTime<=VAYNE_R.takedownWindow){
       p.vayneRRemaining=Math.min(p.vayneRMaxDuration,p.vayneRRemaining+VAYNE_R.takedownExtend);
-      room.emitEffect({kind:'text',x:p.x,y:p.y-54,text:'终极时刻 延长!',color:'#c084fc'});
+      room.emitEffect({kind:'text',x:p.x,y:p.y-54,text:'终极时刻 延长!',color:'#c084fc'},{subjectId:p.id});
     }
   }
   for(const p of room.players.values())p.recentVictimsDamaged.delete(victim.id);

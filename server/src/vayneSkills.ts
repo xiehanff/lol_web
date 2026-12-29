@@ -64,7 +64,7 @@ export function castVayne(room: GameRoomContext, p: PlayerEntity, skill: SkillKe
         x2: p.x + dx * trail,
         y2: p.y + dy * trail,
         color: p.themeColor.light,
-      });
+      },{subjectId:p.id});
       p.anim = 'dash';
       return true;
     }
@@ -147,14 +147,14 @@ export function castVayne(room: GameRoomContext, p: PlayerEntity, skill: SkillKe
         y: p.y,
         radius: 64,
         color: p.themeColor.hex,
-      });
+      },{subjectId:p.id});
       room.emitEffect({
         kind: 'text',
         x: p.x,
         y: p.y - 54,
         text: '终极时刻!',
         color: p.themeColor.light,
-      });
+      },{subjectId:p.id});
       return true;
     }
 

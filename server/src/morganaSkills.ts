@@ -48,7 +48,7 @@ function torment(room:GameRoomContext,p:PlayerEntity,tx:number,ty:number,rank:nu
     onTick:dt=>{
       if(!p.alive||p.heroState!==castState)return;
       pending+=dt;elapsed+=dt;
-      while(pending+1e-9>=W.tickSeconds){
+      while(W.tickSeconds>0&&pending+1e-9>=W.tickSeconds){
         pending=Math.max(0,pending-W.tickSeconds);
         for(const t of enemiesInRadius(room,p,x,y,W.radius)){
           if(t.kind==='structure'||!t.alive)continue;
@@ -82,7 +82,7 @@ function blackShield(room:GameRoomContext,p:PlayerEntity,rank:number,targetId?:s
     Math.hypot(target.x-p.x,target.y-p.y)>E.range+target.radius)return false;
   if(!beginCast(p,'E',E.mana,E.cd[rank]))return false;
   addMagicShield(target,E.shield[rank],E.duration,p.id,true);
-  room.emitEffect({kind:'hero_area',visual:'morgana_e',x:target.x,y:target.y,radius:target.radius,color:DARK});
+  room.emitEffect({kind:'hero_area',visual:'morgana_e',x:target.x,y:target.y,radius:target.radius,color:DARK},{subjectId:target.id});
   return true;
 }
 

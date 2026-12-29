@@ -38,8 +38,8 @@ test('Lucian and Vi base AS +20% at all levels; growth and existing 2.5 cap rema
   }
 });
 
-test('Morgana Q +30% range and -20% travel speed affect actual projectile and snapshot',()=>{
-  const Q=morgana.skills.Q.params;near(Q.range,470*1.3);near(Q.missileSpeed,900*.8);
+test('Morgana Q +30% range and successive 20%/30% travel speed reductions affect actual projectile and snapshot',()=>{
+  const Q=morgana.skills.Q.params;near(Q.range,470*1.3);near(Q.missileSpeed,900*.8*.7);
   for(const hit of [true,false]){
     const room=new GameRoom(),p=player(room,'morgana','blue'),enemy=player(room,'vayne','red',3550);
     if(!hit)enemy.x=p.x+Q.range+enemy.radius+Q.corridorRadius+2;

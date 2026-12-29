@@ -1,5 +1,5 @@
 import config from './config/jinx.json' with { type: 'json' };
-import { applyCC, applyDamage, computeStats } from './combat.js';
+import { applyCC, applyDamage,applyAttackBonusDamage, computeStats } from './combat.js';
 import { BRIDGE_LEFT, BRIDGE_RIGHT, BRIDGE_TOP, BRIDGE_BOTTOM } from './constants.js';
 import type { HeroKit } from './heroKit.js';
 import { addZone, beginCast, direction, enemiesInRadius, groundPoint, launchLine, removeZoneById } from './heroRuntime.js';
@@ -15,7 +15,7 @@ function activatePassive(room:GameRoomContext,p:PlayerEntity):void{
   if(!p.alive)return;
   p.heroState.jinxExcited=passive.duration;
   p.heroState.jinxMoveTimer=passive.moveDecaySeconds;
-  room.emitEffect({kind:'hero_area',visual:'jinx_p',x:p.x,y:p.y,radius:p.radius,color:GOLD});
+  room.emitEffect({kind:'hero_area',visual:'jinx_p',x:p.x,y:p.y,radius:p.radius,color:GOLD},{subjectId:p.id});
   computeStats(p,room);
 }
 
@@ -129,7 +129,7 @@ export const jinxKit:HeroKit={
         onHit(primary){
           // Splash is an independent non-critical AA hit; never applies to other towers.
           for(const other of enemiesInRadius(room,p,primary.x,primary.y,q.rocketSplashRadius)){
-            if(other.id!==primary.id)applyDamage(room,p,other,damage,'physical','aa');
+            if(other.id!==primary.id)applyAttackBonusDamage(room,p,other,damage,'physical');
           }
           room.emitEffect({kind:'hero_area',visual:'jinx_q',x:primary.x,y:primary.y,radius:q.rocketSplashRadius,color:GOLD});
         },

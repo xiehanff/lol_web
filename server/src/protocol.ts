@@ -6,7 +6,7 @@ export type Team = 'blue' | 'red';
 export type MinionKind='melee'|'caster'|'cannon';
 export type SkillKey = 'Q' | 'W' | 'E' | 'R';
 export type CCType = 'stun' | 'knockup' | 'knockback' | 'slow' | 'as_slow' | 'root' | 'silence' | 'charm' | 'blind' | null;
-export type CombatStatusKind=Exclude<CCType,null>|'haste'|'shield'|'magicShield'|'unstoppable'|'untargetable'|'undying'|'ad_down'|'exhaust'|'controlShield';
+export type CombatStatusKind=Exclude<CCType,null>|'haste'|'shield'|'magicShield'|'unstoppable'|'untargetable'|'undying'|'ad_down'|'exhaust'|'controlShield'|'resistance';
 export interface SnapshotStatus{kind:CombatStatusKind;remaining?:number;amount?:number;}
 
 export type DevCommand =
@@ -94,6 +94,8 @@ export interface SnapshotPlayer {
   resourceType?:'mana'|'energy'|'rage'|'none';
   heroMark?:string;
   heroMarks?:string[];
+  braumStacks?:number;
+  braumMaxStacks?:number;
   attackPhase?: 'windup' | 'attack' | 'recover';
   castSkill?: SkillKey;
   dashKind?: 'vayne_q' | 'malphite_r' | 'vi_q' | 'vi_r' | 'knockback' | 'hero_dash';
@@ -183,6 +185,9 @@ export interface SnapshotMinion {
   summonRemaining?:number;
   heroMark?:string;
   heroMarks?:string[];
+  braumStacks?:number;
+  braumMaxStacks?:number;
+  lastHit?:boolean;
   armor: number;
   attackProgress: number;
   id: string;

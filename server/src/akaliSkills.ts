@@ -1,5 +1,5 @@
 import config from './config/akali.json' with {type:'json'};
-import {applyCC,applyDamage,resetBasicAttack} from './combat.js';
+import {applyCC,applyDamage,applyAttackBonusDamage,resetBasicAttack} from './combat.js';
 import type {HeroKit} from './heroKit.js';
 import {addZone,beginCast,coneTargets,dashToPoint,dashToTarget,direction,enemyTarget,launchLine,lineTargets,removeZone} from './heroRuntime.js';
 import {sweepTerrain} from './physics.js';
@@ -146,7 +146,7 @@ export const akaliKit:HeroKit={
     if(n(p,'akaliP')<=0||target.kind==='structure')return;
     p.heroState.akaliP=0;
     const amount=P.damage+(p.level-1)*P.damagePerLevel+p.stats.bonusAd*P.bonusAdRatio;
-    return {onHit(t){if(t.alive)applyDamage(room,p,t,amount,'magic','aa');}};
+    return {onHit(t){if(t.alive)applyAttackBonusDamage(room,p,t,amount,'magic');}};
   },
   passive(p){const armed=n(p,'akaliP')>0;return {cd:0,maxCd:0,active:armed,stacks:armed?2:n(p,'akaliRing')>0?1:0,maxStacks:2};},
   requiresMobility(p,skill){return skill==='E'||skill==='R';},

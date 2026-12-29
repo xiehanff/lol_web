@@ -12,6 +12,7 @@ import {TRAINING_DUMMY_RESPAWN} from './training.js';
 import { amplifiedSkillDamage } from './growthStats.js';
 import {awardChampionTakedown,awardTurretDestroy,recordControlContribution} from './growthRewards.js';
 import { heroKitFor,isUntargetable } from './heroKits.js';
+import {applyAsSlow,applySlow} from './timedEffects.js';
 import { computeStats,getStructureInvulnerable,hasControlShield,canShieldAbsorb } from './combatStats.js';
 import type {
   CombatUnit,
@@ -20,11 +21,6 @@ import type {
 } from './types.js';
 export * from './combatStats.js';
 
-/** Cancel only the unfinished attack and restart the attack timer.
- * Already launched projectiles/damage, attack orders and movement are untouched.
- * Call after a resetting skill has successfully been paid for.
- */
-
 export function applyDamage(
   room: GameRoomContext,
   attacker: CombatUnit | null,
@@ -32,7 +28,7 @@ export function applyDamage(
   rawAmount: number,
   dmgType: 'physical' | 'magic' | 'true',
   sourceTag: string,
-  critical=false,onHealthDamage?:(amount:number)=>void
+  critical=false,onHealthDamage?:(amount:number)=>void,basicAttackHit=sourceTag==='aa'
 ): number {
   if (!target.alive || rawAmount <= 0 || room.matchState === 'ended'||(target.kind==='player'&&isUntargetable(target))) return 0;
 
@@ -70,6 +66,8 @@ export function applyDamage(
       attacker.damageDealt += displayDmg;
       target.recentDamagers.set(attacker.id, room.time);
       attacker.recentVictimsDamaged.set(target.id, room.time);
+      if(dmgType!=='true'&&target.resistanceBuff&&target.resistanceBuff.remaining>0&&target.resistanceBuff.sourceId!==target.id)
+        recordControlContribution(room,attacker,target.resistanceBuff.sourceId);
       // Turret aggro switch when damaging an enemy champion
       room.switchTurretAggro(attacker, target);
     } else if(target.kind==='structure'&&target.structureType==='turret'&&target.team!==attacker.team){
@@ -98,9 +96,9 @@ export function applyDamage(
       s.amount -= absorbed;
       if(absorbed>0&&attacker?.kind==='player'&&s.contributorId&&s.contributorId!==target.id)recordControlContribution(room,attacker,s.contributorId);
       remaining -= absorbed;
-      if(s.amount<=0&&s.magicOnly)room.emitEffect({kind:'hero_area',x:target.x,y:target.y,radius:target.radius+14,color:'#c9a2ff'});
+      if(s.amount<=0&&s.magicOnly)room.emitEffect({kind:'hero_area',x:target.x,y:target.y,radius:target.radius+14,color:'#c9a2ff'},{subjectId:target.id});
       if (s.amount <= 0 && s.source === 'malphite_p') {
-        room.emitEffect({ kind: 'malphite_shield_break', x: target.x, y: target.y, radius: 42 });
+        room.emitEffect({ kind: 'malphite_shield_break', x: target.x, y: target.y, radius: 42 },{subjectId:target.id});
       }
     }
     target.shields = target.shields.filter((s) => s.amount > 0&&s.remaining>0);
@@ -115,6 +113,7 @@ export function applyDamage(
   onHealthDamage?.(Math.max(0,hpBefore-target.hp));
 
   // Emit floating damage number
+  const targetScope=target.kind==='player'?{subjectId:target.id}:undefined;
   room.emitEffect({
     kind: 'dmg',
     x: target.x + (Math.random() - 0.5) * 18,
@@ -122,7 +121,7 @@ export function applyDamage(
     text: String(displayDmg),
     dmgType,
     critical,
-  });
+  },targetScope);
 
   if (sourceTag === 'aa' || sourceTag === 'skill') {
     room.emitEffect({
@@ -130,7 +129,7 @@ export function applyDamage(
       x: target.x,
       y: target.y,
       color: attacker && attacker.kind === 'player' ? attacker.themeColor.hex : '#e2e8f0',
-    });
+    },targetScope);
   }
 
   // Handle death
@@ -144,13 +143,19 @@ export function applyDamage(
     if(!target.alive)resetLifeHeroState(target);
   }
   if(attacker?.kind==='player'&&attacker.team!==target.team&&sourceTag!=='leona_passive'&&target.alive){
-    for(const ally of room.players.values())if(ally!==attacker&&ally.joined&&ally.team===attacker.team&&ally.alive)heroKitFor(ally.championId)?.onAllyDamage?.(room,ally,attacker,target,finalDmg,sourceTag);
+    for(const ally of room.players.values())if(ally!==attacker&&ally.joined&&ally.team===attacker.team&&ally.alive)heroKitFor(ally.championId)?.onAllyDamage?.(room,ally,attacker,target,finalDmg,sourceTag,basicAttackHit);
   }
   if(attacker?.alive&&attacker.kind!=='structure')for(const ref of reflect){
     ref.hitIds.add(attacker.id);const owner=room.players.get(ref.sourceId);
     if(owner)applyDamage(room,owner,attacker,ref.damage,'magic','reflect');
   }
   return finalDmg;
+}
+
+/** Bonus damage/splash shares the original AA damage category (aggro, shields,
+ * VFX, existing passives) without representing another actual attack hit. */
+export function applyAttackBonusDamage(room:GameRoomContext,attacker:PlayerEntity,target:CombatUnit,rawAmount:number,dmgType:'physical'|'magic'|'true'):number{
+  return applyDamage(room,attacker,target,rawAmount,dmgType,'aa',false,undefined,false);
 }
 
 function handleUnitDeath(
@@ -239,7 +244,7 @@ export function applyHeal(room: GameRoomContext, target: PlayerEntity, amount: n
       y: target.y - 34,
       text: `+${actual}`,
       dmgType: 'heal',
-    });
+    },{subjectId:target.id});
   }
 }
 
@@ -249,11 +254,12 @@ export function applyCC(
   type: 'stun' | 'knockup' | 'knockback' | 'slow' | 'as_slow' | 'root' | 'silence' | 'blind',
   duration: number,
   magnitude = 0,
-  _sourceId?: string
+  sourceId?: string
 ): boolean {
   if (!target.alive || target.kind === 'structure'||(target.kind==='player'&&isUntargetable(target))) return false;
 
-  if(target.kind==='player'&&hasControlShield(target)){room.emitEffect({kind:'text',x:target.x,y:target.y-46,text:'魔法免疫控制',color:'#c9a2ff'});return false;}
+  const targetScope=target.kind==='player'?{subjectId:target.id}:undefined;
+  if(target.kind==='player'&&hasControlShield(target)){room.emitEffect({kind:'text',x:target.x,y:target.y-46,text:'魔法免疫控制',color:'#c9a2ff'},targetScope);return false;}
   if (target.kind === 'player' && target.unstoppable) {
     room.emitEffect({
       kind: 'text',
@@ -261,7 +267,7 @@ export function applyCC(
       y: target.y - 46,
       text: '不可阻挡!',
       color: '#fbbf24',
-    });
+    },targetScope);
     return false;
   }
 
@@ -269,46 +275,40 @@ export function applyCC(
   if(duration<=0)return false;
 
   if(type==='root'){
-    if(duration>0)recordControlContribution(room,target,_sourceId);
+    if(duration>0)recordControlContribution(room,target,sourceId);
     target.rootRemaining=Math.max(target.rootRemaining,duration);
     if(target.kind==='player')interruptOrdinaryDash(target);
-    room.emitEffect({kind:'text',x:target.x,y:target.y-44,text:'禁锢!',color:'#fde047'});
+    room.emitEffect({kind:'text',x:target.x,y:target.y-44,text:'禁锢!',color:'#fde047'},targetScope);
     return true;
   }
   if(type==='blind'){
-    recordControlContribution(room,target,_sourceId);
+    recordControlContribution(room,target,sourceId);
     target.blindRemaining=Math.max(target.blindRemaining??0,duration);
-    room.emitEffect({kind:'text',x:target.x,y:target.y-44,text:'失明!',color:'#f6d996'});
+    room.emitEffect({kind:'text',x:target.x,y:target.y-44,text:'失明!',color:'#f6d996'},targetScope);
     return true;
   }
 
   if(type==='silence'){
-    if(duration>0)recordControlContribution(room,target,_sourceId);
+    if(duration>0)recordControlContribution(room,target,sourceId);
     if(target.kind==='player')target.silenceRemaining=Math.max(target.silenceRemaining,duration);
-    room.emitEffect({kind:'text',x:target.x,y:target.y-44,text:'沉默!',color:'#fde047'});
+    room.emitEffect({kind:'text',x:target.x,y:target.y-44,text:'沉默!',color:'#fde047'},targetScope);
     return true;
   }
   if (type === 'slow') {
-    if (magnitude >= target.slowPct || target.slowRemaining <= 0.1) {
-      if(duration>0&&magnitude>0)recordControlContribution(room,target,_sourceId);
-      target.slowPct = magnitude;
-      target.slowRemaining = Math.max(target.slowRemaining, duration);
-    }
+    if(duration>0&&magnitude>0)recordControlContribution(room,target,sourceId);
+    applySlow(target,magnitude,duration);
     return true;
   }
 
   if (type === 'as_slow') {
-    if (magnitude >= target.asSlowPct || target.asSlowRemaining <= 0.1) {
-      if(duration>0&&magnitude>0)recordControlContribution(room,target,_sourceId);
-      target.asSlowPct = magnitude;
-      target.asSlowRemaining = Math.max(target.asSlowRemaining, duration);
-    }
+    if(duration>0&&magnitude>0)recordControlContribution(room,target,sourceId);
+    applyAsSlow(target,magnitude,duration);
     return true;
   }
 
   // Hard CC
   if (duration >= target.ccHardRemaining || target.ccHardType === null) {
-    if(duration>0)recordControlContribution(room,target,_sourceId);
+    if(duration>0)recordControlContribution(room,target,sourceId);
     target.ccHardType = type;
     target.ccHardRemaining = duration;
     if (target.kind === 'player') {
@@ -325,7 +325,7 @@ export function applyCC(
     y: target.y - 44,
     text: label,
     color: '#fde047',
-  });
+  },targetScope);
   return true;
 }
 
@@ -377,7 +377,7 @@ export function applyVayneWStack(
       y: target.y,
       radius: 44,
       color: vayne.themeColor.light,
-    });
+    },target.kind==='player'?{subjectId:target.id}:undefined);
     applyDamage(room, vayne, target, dmg, 'true', 'vayne_w');
   } else {
     target.vayneWStacksBy.set(vayne.id, cur);
@@ -420,7 +420,7 @@ export function applyViWStack(
       y: target.y,
       radius: 48,
       color: vi.themeColor.hex,
-    });
+    },target.kind==='player'?{subjectId:target.id}:undefined);
     applyDamage(room, vi, target, dmg, 'physical', 'vi_w');
   } else {
     target.viWStacksBy.set(vi.id, { count: cur, timer: VI_W.stackDuration });
@@ -447,5 +447,5 @@ export function triggerViPassiveShield(room: GameRoomContext, vi: PlayerEntity):
     y: vi.y,
     radius: 40,
     color: vi.themeColor.light,
-  });
+  },{subjectId:vi.id});
 }

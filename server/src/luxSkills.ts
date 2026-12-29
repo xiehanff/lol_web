@@ -15,7 +15,7 @@ const BEAM = 'lux_r_charge';
 function mark(room: GameRoomContext, p: PlayerEntity, target: CombatUnit): void {
   if (target.alive && target.kind !== 'structure') {
     p.heroMarks.set(target.id, room.time + P.params.duration);
-    room.emitEffect({ kind: 'hero_area',visual:'lux_p', x: target.x, y: target.y, radius: target.radius, color: LIGHT });
+    room.emitEffect({ kind: 'hero_area',visual:'lux_p', x: target.x, y: target.y, radius: target.radius, color: LIGHT },target.kind==='player'?{subjectId:target.id}:undefined);
   }
 }
 
@@ -24,7 +24,7 @@ function detonateMark(room: GameRoomContext, p: PlayerEntity, target: CombatUnit
   p.heroMarks.delete(target.id);
   if (target.alive && target.kind !== 'structure' && expires !== undefined && expires > room.time) {
     applyDamage(room, p, target, P.params.baseDmg + P.params.dmgPerLevel * (p.level - 1), 'magic', 'passive');
-    room.emitEffect({ kind: 'hero_area',visual:'lux_p', x: target.x, y: target.y, radius: target.radius, color: '#fff4c4' });
+    room.emitEffect({ kind: 'hero_area',visual:'lux_p', x: target.x, y: target.y, radius: target.radius, color: '#fff4c4' },target.kind==='player'?{subjectId:target.id}:undefined);
   }
 }
 
@@ -41,7 +41,7 @@ function castBarrier(room: GameRoomContext, p: PlayerEntity, tx: number, ty: num
     if (!isCurrent() || target.kind !== 'player' || !target.alive || target.team !== p.team || seen.has(target.id)) return;
     seen.add(target.id);
     addShield(target, shield, w.shieldDuration, undefined, p.id);
-    room.emitEffect({ kind: 'hero_area',visual:'lux_w', x: target.x, y: target.y, radius: target.radius, color: '#d3e7ff' });
+    room.emitEffect({ kind: 'hero_area',visual:'lux_w', x: target.x, y: target.y, radius: target.radius, color: '#d3e7ff' },{subjectId:target.id});
   };
   shieldOnce(p, shieldedOut);
   launchLine(room, p, {

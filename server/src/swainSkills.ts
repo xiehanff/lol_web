@@ -23,7 +23,7 @@ function soulCount(p: PlayerEntity): number {
 function healFromSoul(room: GameRoomContext, p: PlayerEntity): void {
   if (p.alive) {
     applyHeal(room, p, p.stats.maxHp * P.params.healMaxHpRatio);
-    room.emitEffect({kind:'hero_area',visual:'swain_p', x:p.x,y:p.y,radius:p.radius,color:p.themeColor.light});
+    room.emitEffect({kind:'hero_area',visual:'swain_p', x:p.x,y:p.y,radius:p.radius,color:p.themeColor.light},{subjectId:p.id});
   }
 }
 

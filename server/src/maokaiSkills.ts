@@ -106,7 +106,7 @@ function grasp(room:GameRoomContext,p:PlayerEntity,tx:number,ty:number,rank:numb
   for(const {x:startX,y:startY} of starts){
     launchLine(room,p,{
       tx:startX+d.dx*R.range,ty:startY+d.dy*R.range,startX,startY,
-      range:R.range,radius:R.branchRadius,speed:R.speed,visual:'maokai_r',championsOnly:true,maxHits:1,
+      range:R.range,radius:R.branchRadius,speed:R.speed,visual:'maokai_r',blockable:false,championsOnly:true,maxHits:1,
       cancelWhenOwnerReset:true,
       onHit:(t,traveled)=>{
         if(seen.has(t.id))return;
@@ -146,7 +146,7 @@ export const maokaiKit:HeroKit={
       p.heroState.sapCooldown=P.cd;
       const before=p.hp;
       p.hp=Math.min(p.stats.maxHp,p.hp+P.baseHeal+p.stats.maxHp*P.maxHpHealPct);
-      room.emitEffect({kind:'text',x:p.x,y:p.y-p.radius,text:'+'+Math.round(p.hp-before),color:TREE});
+      room.emitEffect({kind:'text',x:p.x,y:p.y-p.radius,text:'+'+Math.round(p.hp-before),color:TREE},{subjectId:p.id});
     }};
   },
 };
