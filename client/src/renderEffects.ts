@@ -7,6 +7,9 @@ import type {
 import type { GameRenderer } from './renderer';
 
 export function handleVfxEvent(owner: GameRenderer, eff: VfxEvent): void {
+    // The authoritative flurry is already a moving hero_aa projectile. The
+    // legacy hit-time foot-to-foot line is a duplicate, not a second shot.
+    if(eff.kind==='hero_line'&&eff.visual==='ashe_q')return;
     if (eff.kind === 'dmg' || eff.kind === 'heal' || eff.kind === 'text') {
       let color = eff.color ?? '#f8fafc';
       let size = 14;

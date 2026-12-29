@@ -10,3 +10,9 @@ export function renderDensity(width:number,height:number,deviceDensity=1):number
 export function cameraScroll(origin:number,logicalSize:number,zoom:number,density:number):number{
   return origin+logicalSize/(2*zoom)-logicalSize*density/2;
 }
+
+/** Keep the world span close to a 1080p battle even on a 4K display.
+ * This changes only camera magnification; physical canvas pixels stay native. */
+export function battleCameraZoom(logicalWidth:number):number{
+  return Math.max(1.08,Math.min(2.5,logicalWidth/1800));
+}

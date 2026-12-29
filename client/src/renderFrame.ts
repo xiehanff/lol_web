@@ -10,6 +10,7 @@ import {
 import {drawHeroProjectile,drawHeroZones} from './renderHeroEffects';
 import {drawBraumAura} from './braumEffects';
 import type { GameRenderer } from './renderer';
+import {pointInView,segmentInView,type WorldViewport} from './worldViewport';
 
 export function render(owner: GameRenderer, dt: number, keysDown: Set<string>): void {
     const w = owner.viewW;
@@ -57,6 +58,8 @@ export function render(owner: GameRenderer, dt: number, keysDown: Set<string>): 
     const shake=owner.cameraShake.advance(dt);
     owner.applyCamera(shake.x,shake.y);
     const originX=-owner.renderOriginX,originY=-owner.renderOriginY;
+    const view:WorldViewport={left:originX,right:originX+w/owner.zoom,top:originY,bottom:originY+h/owner.zoom};
+    const visible=(x:number,y:number)=>pointInView(view,x,y,180);
     owner.layers.begin(originX,originY,owner.zoom,owner.rasterDensity,ctx=>owner.mapRenderer.drawBackground(ctx,map,originX,originY,w/owner.zoom,h/owner.zoom));
     const pointer=owner.screenToWorld(owner.mouseScreenX,owner.mouseScreenY);
     owner.hoveredEnemyId=owner.mouseInCanvas?owner.findEnemyAt(pointer.x,pointer.y)?.id??null:null;
@@ -64,7 +67,7 @@ export function render(owner: GameRenderer, dt: number, keysDown: Set<string>): 
       ctx.save();ctx.scale(owner.zoom,owner.zoom);ctx.translate(owner.renderOriginX,owner.renderOriginY);
 
       // 2. Relics
-      owner.mapRenderer.drawRelics(ctx, snapshot.relics, owner.animClock);
+      owner.mapRenderer.drawRelics(ctx, snapshot.relics, owner.animClock,view);
       drawHeroZones(owner,ctx);
 
       // 3. World-unit reticles use the server's advertised geometry.
@@ -99,7 +102,7 @@ export function render(owner: GameRenderer, dt: number, keysDown: Set<string>): 
         const tgt =
           snapshot.players.find((p) => p.id === s.targetId) ??
           snapshot.minions.find((m) => m.id === s.targetId);
-        if (!tgt) continue;
+        if (!tgt||!segmentInView(view,s.x,s.y-88,tgt.x,tgt.y-12,16)) continue;
         const tp = owner.interp.get(tgt.id) ?? tgt;
         const targetingMe = tgt.id === owner.localPlayerId;
         ctx.save();
@@ -115,7 +118,7 @@ export function render(owner: GameRenderer, dt: number, keysDown: Set<string>): 
       ctx.restore();
     });
     // 6. Phaser sorts visible direct painters by world feet.
-    const visible=(x:number,y:number)=>x>=originX-180&&x<=originX+w/owner.zoom+180&&y>=originY-180&&y<=originY+h/owner.zoom+180;
+
     for(const s of snapshot.structures){
       if(!visible(s.x,s.y))continue;
       owner.layers.actor(s.id,s.y,ctx=>{
@@ -147,14 +150,14 @@ export function render(owner: GameRenderer, dt: number, keysDown: Set<string>): 
     owner.layers.finish();
     const heroes=new Map(snapshot.players.map(p=>[p.id,p.championId]));
     const displayedProjectiles=owner.projectilePlayback.sample(owner.positionInterpolator.playbackTick).map(p=>projectileVisualPoint(p,heroes.get(p.ownerId??'')));
-    owner.fx.update(dt,{left:originX,right:originX+w/owner.zoom,top:originY,bottom:originY+h/owner.zoom},
+    owner.fx.update(dt,view,
       displayedProjectiles,snapshot.zones??[],owner.interp);
     owner.layers.paintForeground(ctx=>{
       ctx.save();ctx.scale(owner.zoom,owner.zoom);ctx.translate(owner.renderOriginX,owner.renderOriginY);
 
       // 7. Bushes (over units slightly for natural stealth feel)
       const mePos = me ? owner.interp.get(me.id) ?? me : { x: -999, y: -999 };
-      owner.mapRenderer.drawBushes(ctx, map, mePos.x, mePos.y, owner.animClock);
+      owner.mapRenderer.drawBushes(ctx, map, mePos.x, mePos.y, owner.animClock,view);
 
       // The active defensive plane belongs above the carried sprite/grass,
       // while projectiles, combat text and nameplates stay above its glow.
@@ -197,13 +200,13 @@ export function render(owner: GameRenderer, dt: number, keysDown: Set<string>): 
       owner.drawFloatingTexts(ctx, dt);
 
       // 11. Drifting pixel snow
-      owner.mapRenderer.updateAndDrawSnow(ctx, dt, map.worldW, map.worldH);
+      owner.mapRenderer.updateAndDrawSnow(ctx, dt, map.worldW, map.worldH,view);
 
       // 12. Overhead nameplates ALWAYS on top (Username ID + Champion Name + HP/MP/Shield/CC)
       for (const p of snapshot.players) {
         if (!p.alive) continue;
         const ip = owner.interp.get(p.id) ?? p;
-        owner.drawChampionNameplate(ctx, p, ip);
+        if(visible(ip.x,ip.y))owner.drawChampionNameplate(ctx, p, ip);
       }
 
       ctx.restore();

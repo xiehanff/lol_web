@@ -37,7 +37,7 @@ export function drawXinV2Burst(ctx:CanvasRenderingContext2D,v:ActiveVfx,progress
     for(let i=0;i<12;i++){const a=-half+(i/11)*half*2,d=r*(.55+.44*t);ctx.save();ctx.rotate(a);spear(ctx,d,0,5+7*fade,2,WHITE);ctx.restore();}
   }else if(v.kind==='hero_line'){
     const dx=(v.x2??v.x)-v.x,dy=(v.y2??v.y)-v.y,l=Math.hypot(dx,dy);ctx.rotate(Math.atan2(dy,dx));
-    if(v.telegraph){ctx.fillStyle='rgba(233,186,105,.10)';ctx.fillRect(0,-r,l,r*2);ctx.strokeStyle=GOLD;ctx.setLineDash([7,6]);ctx.strokeRect(0,-r,l,r*2);ctx.setLineDash([]);}else softCorridor(ctx,l,r,BLUE,.4);
+    softCorridor(ctx,l,r,v.telegraph?GOLD:BLUE,v.telegraph?.14+.14*t:.4);
     ctx.globalAlpha=v.telegraph?.8:fade;for(let i=0;i<Math.max(2,Math.ceil(l/45));i++)spear(ctx,Math.min(l-8,(i+.45)*l/Math.max(2,Math.ceil(l/45))),0,7,Math.min(r*.35,4),v.telegraph?GOLD:WHITE);
     if(!v.telegraph){ctx.fillStyle=WHITE;ctx.fillRect(0,-Math.max(1,r*.13),l,Math.max(2,r*.26));}
   }else if(v.kind==='hero_area'){

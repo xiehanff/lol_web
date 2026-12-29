@@ -25,8 +25,8 @@ export function drawSyndraV2Zone(ctx:CanvasRenderingContext2D,z:SnapshotZone,clo
   if(z.visual==='syndra_sphere'){
     drawSyndraV2Sphere(ctx,r*.9,clock);ctx.strokeStyle=EDGE;ctx.lineWidth=2.5;ctx.beginPath();ctx.arc(0,0,r,-Math.PI/2,-Math.PI/2+tau*left);ctx.stroke();
   }else{
-    circle(ctx,r);ctx.fillStyle='rgba(137,75,210,.15)';ctx.fill();ctx.strokeStyle=EDGE;ctx.lineWidth=1.7;ctx.setLineDash([5,4]);ctx.stroke();ctx.setLineDash([]);ctx.clip();
-    ctx.strokeStyle=VIOLET;ctx.lineWidth=3;circle(ctx,r*(.18+.75*(1-left)));ctx.stroke();
+    softDisc(ctx,0,0,r,VIOLET,.20+.12*(1-left));circle(ctx,r);ctx.clip();
+    ctx.strokeStyle=VIOLET;ctx.lineWidth=3;circle(ctx,r*(.18+.65*(1-left)));ctx.stroke();
     ctx.lineWidth=1.5;ctx.strokeStyle=EDGE;for(let i=0;i<4;i++){const a=i*tau/4+clock*.2;ctx.beginPath();ctx.arc(0,0,r*.75,a-.15,a+.15);ctx.stroke();}
     if(z.visual.includes('minion')){ctx.fillStyle=EDGE;ctx.fillRect(-4,-r*.35,8,r*.22);ctx.beginPath();ctx.moveTo(-7,-r*.15);ctx.lineTo(0,r*.04);ctx.lineTo(7,-r*.15);ctx.stroke();}
     else drawSyndraV2Sphere(ctx,Math.min(11,r*.25),clock);

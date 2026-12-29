@@ -27,15 +27,15 @@ export function drawSwainV2Zone(owner:GameRenderer,g:CanvasRenderingContext2D,z:
   const r=z.radius,t=clamp(z.remaining/z.duration),clock=owner.animClock;
   g.save();g.translate(z.x,z.y);
   softDisc(g,0,0,r,crimson,.20);
-  if(z.visual==='swain_w')ring(g,r,crimson,1.8);
+
   if(z.visual==='swain_r'){
     for(let i=0;i<12;i++){const a=clock*1.3+i*tau/12,k=.56+.26*Math.sin(clock*2+i);feather(g,Math.cos(a)*r*k,Math.sin(a)*r*k,a+Math.PI,6);}
     for(let i=0;i<4;i++){const a=clock*.85+i*tau/4;ring(g,r-8,light,2,a,a+.55);}
   }else if(z.visual==='swain_w'){
-    ring(g,r*(.2+.8*t),'#f395ae',2.5);eye(g,r,1-t);
+    ring(g,r*(.2+.60*t),'#f395ae',2.5);eye(g,r,1-t);
     for(let i=0;i<8;i++){const a=i*tau/8;feather(g,Math.cos(a)*r*.82,Math.sin(a)*r*.82,a+Math.PI,5);}
   }else{g.globalAlpha=.5;eye(g,r,.3);g.globalAlpha=1;}
-  if(z.visual==='swain_w')ring(g,Math.max(1,r-3),light,2,-Math.PI/2,t*tau-Math.PI/2);
+
   g.restore();return true;
 }
 /** Claw is aligned to the renderer's existing projectile transform. */

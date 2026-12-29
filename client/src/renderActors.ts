@@ -257,7 +257,7 @@ export function drawChampionNameplate(owner: GameRenderer, ctx: CanvasRenderingC
     drawCombatStatuses(ctx,p.statuses,baseX,baseY-46,owner.animClock);
 
     // Static high-DPI identity badge; health and statuses remain live.
-    owner.nameplates.draw(ctx,p,Math.max(1,owner.rasterDensity),baseX,baseY-30);
+    owner.nameplates.draw(ctx,p,owner.nameplateDensity,baseX,baseY-30);
 
     // Level badge left of HP bar
     const barW = 86;

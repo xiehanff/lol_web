@@ -2,7 +2,7 @@ import {ActorNameplates} from './actorNameplates';
 import Phaser from 'phaser';
 import { SoundEngine } from './audio';
 import { BattleLayers } from './battleLayers';
-import {cameraScroll} from './renderResolution';
+import {battleCameraZoom,cameraScroll} from './renderResolution';
 import {CameraFollow,CameraShake} from './cameraMotion';
 import {FxSystem} from './fx/fxSystem';
 import { MapRenderer } from './mapRenderer';
@@ -87,7 +87,7 @@ export class GameRenderer {
   public hoveredSkill: ActionKey | null = null;
   public aimedSkill: ActionKey | null = null;
   public mouseInCanvas = false;
-  zoom = 0.86;
+  zoom = 1.08;
   renderOriginX = 0;
   renderOriginY = 0;
   public mouseScreenX = 0;
@@ -110,6 +110,7 @@ export class GameRenderer {
 
   constructor(scene:Phaser.Scene,audio:SoundEngine,public rasterDensity=1){
     this.scene=scene;this.canvas=scene.game.canvas;this.audio=audio;
+    this.zoom=battleCameraZoom(this.viewW);
     this.camera=scene.cameras.main;this.camera.setZoom(this.zoom*rasterDensity).setRoundPixels(false);
     this.layers=new BattleLayers(scene);
     this.fx=new FxSystem(scene);
@@ -117,7 +118,21 @@ export class GameRenderer {
   }
 
   prepareMap(map:MapConfig):void{this.mapRenderer.prepare(map);}
-  setRasterDensity(density:number):void{this.rasterDensity=density;this.camera.setZoom(this.zoom*density);}
+  setRasterDensity(density:number):void{
+    this.rasterDensity=density;
+    const previousZoom=this.zoom;
+    this.zoom=battleCameraZoom(this.viewW);
+    this.camera.setZoom(this.zoom*density);
+    if(previousZoom!==this.zoom&&this.cameraInitialized){
+      if(this.camLocked)this.centerCameraOnPlayer();
+      else {
+        this.camX+=this.viewW/2*(1/previousZoom-1/this.zoom);
+        this.camY+=this.viewH/2*(1/previousZoom-1/this.zoom);
+      }
+    }
+    this.clampCamera();this.applyCamera();
+  }
+  get nameplateDensity():number{return Math.max(1,Math.ceil(this.rasterDensity*this.zoom));}
   get viewW():number{return this.scene.scale.width/this.rasterDensity;}
   get viewH():number{return this.scene.scale.height/this.rasterDensity;}
 
@@ -203,16 +218,16 @@ export class GameRenderer {
     this.positionInterpolator.resume();this.projectilePlayback.resume();
     this.localPrediction.reset();
     const me=this.getLocalPlayer();
-    if(me&&this.snapshot)this.localPrediction.observe(this.snapshot.prediction,this.snapshot.inputAck??0,me);
+    if(me&&this.snapshot)this.localPrediction.observe(this.snapshot.prediction,this.snapshot.inputAck??0,me,this.snapshot.tick);
   }
 
   onSnapshot(snap: SnapshotMessage): void {
-    this.nameplates.prepare(snap.players,Math.max(1,this.rasterDensity));
+    this.nameplates.prepare(snap.players,this.nameplateDensity);
     if(this.snapshot&&snap.tick<this.snapshot.tick){this.localPrediction.reset();this.fx.reset();}
     this.snapshot = snap;
     this.projectilePlayback.observe(snap.tick,snap.projectiles,snap.projectileEnds??[]);
     const me=this.getLocalPlayer();
-    if(me)this.localPrediction.observe(snap.prediction,snap.inputAck??0,me);
+    if(me)this.localPrediction.observe(snap.prediction,snap.inputAck??0,me,snap.tick);
     this.positionInterpolator.push(snap.tick,new Map([...snap.players,...snap.minions].map(p=>[p.id,{x:p.x,y:p.y,z:p.z}])),performance.now());
     const aliveIds = new Set<string>();
 

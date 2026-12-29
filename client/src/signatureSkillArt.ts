@@ -1,4 +1,4 @@
-import {softDisc} from './skillVisualField';
+import {softDisc,softCorridor} from './skillVisualField';
 import type {ActiveVfx,GameRenderer} from './renderer';
 import type {SnapshotProjectile,SnapshotZone} from './protocol';
 
@@ -16,13 +16,11 @@ function lineFrame(ctx:CanvasRenderingContext2D,v:ActiveVfx,t:number){
   if(len<=0||r<=0)return;
   const fade=Math.min(1,(1-t)*1.65);
   ctx.translate(v.x,v.y);ctx.rotate(Math.atan2(dy,dx));
-  capsule(ctx,len,r);ctx.fillStyle='#c99a60';ctx.globalAlpha=v.telegraph?.13:fade*.13;ctx.fill();
-  ctx.strokeStyle='#ffe4a6';ctx.globalAlpha=v.telegraph?.8:fade*.72;ctx.lineWidth=1.5;
-  if(v.telegraph)ctx.setLineDash([8,7]);ctx.stroke();ctx.setLineDash([]);ctx.clip();
+  capsule(ctx,len,r);ctx.clip();softCorridor(ctx,len,r,'#c99a60',v.telegraph?.18+.14*t:fade*.22);
   if(v.telegraph){
-    // Two rails show the second-stage corridor and converge into a bright spear tip.
-    ctx.strokeStyle='#ebc47e';ctx.lineWidth=1.5;ctx.setLineDash([8,8]);ctx.lineDashOffset=-t*28;
-    ctx.beginPath();ctx.moveTo(0,-r*.62);ctx.lineTo(len,-r*.62);ctx.moveTo(0,r*.62);ctx.lineTo(len,r*.62);ctx.stroke();ctx.setLineDash([]);
+    // Central glints travel along the delayed thrust, without rails or a hitbox frame.
+    ctx.globalAlpha=.7;ctx.fillStyle='#ebc47e';
+    for(let i=0;i<6;i++){const x=len*(i+.5)/6;ctx.fillRect(x-2,Math.sin(i+t*6)*r*.24,4,2);}
     const end=len*Math.min(.98,.12+t*.86);
     ctx.globalAlpha=.9;poly(ctx,[[end-8,-r*.4],[end+4,0],[end-8,r*.4],[end-4,0]],'#ffecc0');
     return;

@@ -176,13 +176,16 @@ void Promise.all([loadViV2Art(),loadHeroV2Art(),loadWorldUnitArt()]).then(([viOk
   width:Math.round(window.innerWidth*rasterDensity),height:Math.round(window.innerHeight*rasterDensity),
   backgroundColor:'#071222',
   pixelArt:true,
+  desynchronized:true,
+  clearBeforeRender:false,
   scale:{mode:Phaser.Scale.NONE,zoom:1/rasterDensity},
   scene:[BattleScene],
 });
   const resize=()=>{
     const density=renderDensity(window.innerWidth,window.innerHeight,window.devicePixelRatio);
-    if(density!==rasterDensity){rasterDensity=density;(game.scene.getScene('battle') as BattleScene).setRasterDensity(density);game.scale.setZoom(1/density);}
+    if(density!==rasterDensity){rasterDensity=density;game.scale.setZoom(1/density);}
     game.scale.resize(Math.round(window.innerWidth*density),Math.round(window.innerHeight*density));
+    (game.scene.getScene('battle') as BattleScene).setRasterDensity(density);
   };
   game.events.once(Phaser.Core.Events.READY,()=>window.addEventListener('resize',resize));
   game.events.once(Phaser.Core.Events.DESTROY,()=>{window.removeEventListener('resize',resize);unblockMenus();});

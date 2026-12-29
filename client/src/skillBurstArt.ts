@@ -64,9 +64,9 @@ function drawCone(ctx:CanvasRenderingContext2D,v:ActiveVfx,t:number,theme:FxThem
   const r=v.radius,half=Math.max(0,Math.min(Math.PI,v.halfAngle??0)),fade=Math.min(1,(1-t)*1.55);
   if(r<=0||half<=0)return;
   ctx.translate(v.x,v.y);ctx.rotate(v.angle??0);
-  conePath(ctx,r,half);if(v.telegraph){ctx.fillStyle=theme.core;ctx.globalAlpha=.12;ctx.fill();ctx.strokeStyle=theme.edge;ctx.lineWidth=1.5;ctx.globalAlpha=.72;ctx.stroke();}ctx.clip();
+  conePath(ctx,r,half);ctx.clip();if(v.telegraph)softDisc(ctx,0,0,r,theme.core,.14+.09*t);
   // Multiple radial fronts and bounded thematic particles instead of a flat fill.
-  const front=r*(.24+.76*t);
+  const front=r*(v.telegraph?.3+.5*t:.24+.76*t);
   ctx.strokeStyle=theme.core;ctx.lineWidth=Math.min(10,2+r*.025);ctx.globalAlpha=fade*.65;
   if(v.visual!=='missfortune_r'){ctx.beginPath();ctx.arc(0,0,front,-half,half);ctx.stroke();}
   ctx.strokeStyle=theme.edge;ctx.lineWidth=2;ctx.globalAlpha=fade*.9;
@@ -90,9 +90,9 @@ function drawArea(ctx:CanvasRenderingContext2D,v:ActiveVfx,t:number,theme:FxThem
   const r=v.radius,fade=Math.min(1,(1-t)*1.55);
   if(r<=0)return;
   ctx.translate(v.x,v.y);
-  circlePath(ctx,r);if(v.telegraph){ctx.fillStyle=theme.core;ctx.globalAlpha=.13;ctx.fill();ctx.strokeStyle=theme.edge;ctx.lineWidth=2;ctx.globalAlpha=.78;ctx.setLineDash([7,6]);ctx.stroke();ctx.setLineDash([]);}else{softDisc(ctx,0,0,r,theme.core,fade*.21);circlePath(ctx,r);}ctx.clip();
+  softDisc(ctx,0,0,r,theme.core,v.telegraph?.17+.12*t:fade*.21);circlePath(ctx,r);ctx.clip();
   ctx.strokeStyle=theme.core;ctx.lineWidth=Math.min(7,Math.max(2,r*.04));ctx.globalAlpha=v.telegraph?.68:fade*.72;
-  circlePath(ctx,r*(v.telegraph?Math.max(.08,1-t):.17+.79*t));ctx.stroke();
+  circlePath(ctx,r*(v.telegraph?Math.max(.08,.78*(1-t)):.17+.79*t));ctx.stroke();
   if(v.telegraph)return;
   const n=countFor(r),size=Math.max(2,Math.min(7,r*.065));
   for(let i=0;i<n;i++){
@@ -104,7 +104,7 @@ function drawLine(ctx:CanvasRenderingContext2D,v:ActiveVfx,t:number,theme:FxThem
   const dx=(v.x2??v.x)-v.x,dy=(v.y2??v.y)-v.y,len=Math.hypot(dx,dy),r=v.radius,fade=Math.min(1,(1-t)*1.55);
   if(r<=0||len<=0)return;
   ctx.translate(v.x,v.y);ctx.rotate(Math.atan2(dy,dx));
-  linePath(ctx,len,r);if(v.telegraph){ctx.globalAlpha=.13;ctx.fillStyle=theme.core;ctx.fill();ctx.strokeStyle=theme.edge;ctx.lineWidth=1.5;ctx.globalAlpha=.7;ctx.setLineDash([9,7]);ctx.stroke();ctx.setLineDash([]);}else{softCorridor(ctx,len,r,theme.core,fade*.3);linePath(ctx,len,r);}ctx.clip();
+  linePath(ctx,len,r);ctx.clip();softCorridor(ctx,len,r,theme.core,v.telegraph?.18+.15*t:fade*.3);
   if(!v.telegraph&&(v.visual==='lux_r'||v.visual==='lucian_q')){
     const broad=v.visual==='lux_r'?r*1.55:r*.95;
     ctx.strokeStyle=theme.core;ctx.globalAlpha=fade*.6;ctx.lineWidth=broad;

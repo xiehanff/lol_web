@@ -79,8 +79,15 @@ export class MapTiles {
   }
   draw(ctx:CanvasRenderingContext2D,map:MapConfig,view:Bounds):void{
     const left=Math.max(0,view.x),right=Math.min(map.worldW,view.x+view.width),top=Math.max(0,view.y),bottom=Math.min(map.worldH,view.y+view.height);
-    if(right<=left||bottom<=top)return;
     ctx.save();
+    // Canvas is opaque. Paint only the uncovered margins before the opaque
+    // terrain bands; avoid Phaser clearing and filling the entire 4K buffer.
+    ctx.fillStyle='#071222';
+    if(right<=left||bottom<=top){ctx.fillRect(view.x,view.y,view.width,view.height);ctx.restore();return;}
+    if(view.y<top)ctx.fillRect(view.x,view.y,view.width,top-view.y);
+    if(view.y+view.height>bottom)ctx.fillRect(view.x,bottom,view.width,view.y+view.height-bottom);
+    if(view.x<left)ctx.fillRect(view.x,top,left-view.x,bottom-top);
+    if(view.x+view.width>right)ctx.fillRect(right,top,view.x+view.width-right,bottom-top);
     const paintBand=(source:HTMLCanvasElement|ImageBitmap|undefined,tile:MapTile)=>{
       const x=Math.max(tile.x,left),end=Math.min(right,tile.x+tile.width);
       if(end<=x)return;

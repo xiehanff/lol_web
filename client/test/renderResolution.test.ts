@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {renderDensity,cameraScroll,MAX_RENDER_PIXELS} from '../src/renderResolution.ts';
+import {battleCameraZoom,renderDensity,cameraScroll,MAX_RENDER_PIXELS} from '../src/renderResolution.ts';
 
 test('render density respects buffer budget while preserving logical viewport',()=>{
   for(const [w,h] of [[1280,720],[1920,1080],[2560,1440],[3840,2160],[7680,4320]]){
@@ -22,4 +22,12 @@ test('physical camera zoom keeps pointer and visible world coordinates identical
       assert.ok(Math.abs(world-(origin+logicalX/zoom))<1e-9);
     }
   }
+});
+
+test('closer camera preserves native pixel resolution and comparable world span at 1080p and 4K',()=>{
+  assert.ok(battleCameraZoom(1280)>.86);
+  assert.equal(renderDensity(3840,2160,1),1);
+  assert.ok(Math.abs(3840/battleCameraZoom(3840)-1800)<1e-9);
+  assert.ok(1920/battleCameraZoom(1920)<=1800);
+  assert.ok(battleCameraZoom(3840)>battleCameraZoom(1920));
 });

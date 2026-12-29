@@ -6,7 +6,7 @@
     "radius": 26,
     "ms": 325,
     "hp": 650,
-    "hpPerLv": 110,
+    "hpPerLv": 130,
     "mp": 320,
     "mpPerLv": 40,
     "hpRegen": 7.5,

@@ -7,7 +7,7 @@ import type {SkillGeometry,SnapshotPlayer} from '../src/protocol.ts';
 function recordingContext(){
   const calls:Array<[PropertyKey,...unknown[]]>=[];
   const ctx=new Proxy({} as CanvasRenderingContext2D,{
-    get(_target,key){return (...args:unknown[])=>{calls.push([key,...args]);};},
+    get(_target,key){if(key==='createLinearGradient')return (...args:unknown[])=>{calls.push([key,...args]);return {addColorStop:(...s:unknown[])=>calls.push(['addColorStop',...s])};};return (...args:unknown[])=>{calls.push([key,...args]);};},
   });
   return {ctx,calls};
 }
@@ -20,10 +20,11 @@ test('Braum shield preview and active line share authoritative geometry',()=>{
     assert.deepEqual(calls.find(c=>c[0]==='rotate'),['rotate',.75]);
     const axis=calls.findIndex(c=>c[0]==='moveTo'&&c[1]===44&&c[2]===-56);
     assert.ok(axis>=0);
-    assert.deepEqual(calls[axis+1],['lineTo',44,56]);
+    if(!active)assert.deepEqual(calls[axis+1],['lineTo',44,56]);
     if(active){
-      // The active barrier keeps a compact bevel centered on the authority line.
-      assert.ok(calls.some(c=>c[0]==='moveTo'&&c[1]===50&&c[2]===-50));
+      assert.ok(calls.some(c=>c[0]==='quadraticCurveTo'&&Number(c[1])>64&&c[3]===44&&c[4]===56));
+      assert.ok(calls.some(c=>c[0]==='addColorStop'&&String(c[2]).startsWith('rgba(')));
+      assert.equal(calls.some(c=>c[0]==='setLineDash'),false);
     }
     assert.equal(calls[0][0],'save');assert.equal(calls.at(-1)?.[0],'restore');
   }
@@ -34,6 +35,7 @@ test('Braum E guard follows current position but keeps cast angle while walking'
   drawBraumAura(ctx,p,310,410,.2);
   assert.deepEqual(calls.find(c=>c[0]==='translate'),['translate',310,410]);
   assert.deepEqual(calls.find(c=>c[0]==='rotate'),['rotate',.75]);
+  assert.equal(calls.some(c=>c[0]==='arc'),false); // no body-centered cone outline
   calls.length=0;
   p.skills.E.active=false;
   drawBraumAura(ctx,p,330,410,.3);

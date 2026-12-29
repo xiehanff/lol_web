@@ -44,11 +44,11 @@ const VERTICAL_BY_VISUAL:Readonly<Record<string,{down:Anchor;up:Anchor}>>={
   jinx_r:{down:[26,-27],up:[25,-54]},jinx_w:{down:[23,-28],up:[20,-48]},jinx_aa:{down:[21,-28],up:[20,-50]},
   vayne_aa:{down:[20,-40],up:[27,-59]},vayne_e:{down:[20,-40],up:[27,-59]},
 };
-const GROUND_PROJECTILES=new Set(['maokai_r','braum_r']);
+const GROUND_PROJECTILES=new Set(['maokai_r','braum_r','syndra_e_sphere']);
 const DEFAULT={side:[25,-40],down:[10,-38],up:[11,-44]} as const;
-export function muzzleAnchor(id:ChampionId,vx:number,vy:number,projectileId:string,dual=false,visual?:string):{x:number;y:number}{
+export function muzzleAnchor(id:ChampionId,vx:number,vy:number,projectileId:string,dual=false,visual?:string,fallbackVisual?:string):{x:number;y:number}{
   const profile=MUZZLE_PROFILES[id]??DEFAULT,dir=directionOf(Math.atan2(vy,vx));
-  const side=dir==='left'||dir==='right',p=side?(SIDE_BY_VISUAL[visual??'']??profile.side):(VERTICAL_BY_VISUAL[visual??'']?.[dir as 'down'|'up']??(dir==='down'?profile.down:profile.up));
+  const side=dir==='left'||dir==='right',p=side?(SIDE_BY_VISUAL[visual??'']??SIDE_BY_VISUAL[fallbackVisual??'']??profile.side):(VERTICAL_BY_VISUAL[visual??'']?.[dir as 'down'|'up']??VERTICAL_BY_VISUAL[fallbackVisual??'']?.[dir as 'down'|'up']??(dir==='down'?profile.down:profile.up));
   const sign=dir==='left'?-1:1;
   const alternate=dual&&('dual' in profile)&&Number(projectileId.split('_').at(-1))%2===1?-1:1;
   return {x:p[0]*(side?sign:alternate),y:p[1]+(side&&dual&&alternate<0?5:0)};
@@ -69,17 +69,27 @@ export function projectileVisualPoint(p:PlaybackProjectile,fallbackId:ChampionId
   }
   if(!id&&!turret&&!minion)return p;
   const returning=RETURNING.has(visual);
-  if(!l.fromCaster&&!returning&&!turret&&!minion)return p;
+  // A delayed AA can launch from the original weapon location after its
+  // caster has moved (e.g. a dual shot). A ricochet is instead an elevated
+  // secondary flight originating at the previous victim, not the caster.
+  const delayedAA=p.kind==='hero_aa'&&!l.fromCaster;
+  const ricochet=p.kind==='hero_homing'&&!l.fromCaster;
+  if(!l.fromCaster&&!returning&&!turret&&!minion&&!delayedAA&&!ricochet)return p;
   const angle=l.facing??Math.atan2(p.vy,p.vx);
   // Server spawns turret shots at s.y - 38; -50 aligns launch with the turret laser at s.y - 88.
-  const a=turret?{x:0,y:-50}:minion?{x:Math.cos(angle)*14,y:-15}:returning?{x:0,y:-40}:muzzleAnchor(id!,Math.cos(angle),Math.sin(angle),p.id,['lucian_r','lucian_p','lucian_aa','missfortune_aa'].includes(visual),visual);
+  const a=turret?{x:0,y:-50}:minion?{x:Math.cos(angle)*14,y:-15}:(returning||ricochet)?{x:0,y:-40}:muzzleAnchor(id!,Math.cos(angle),Math.sin(angle),p.id,['lucian_r','lucian_p','lucian_aa','missfortune_aa'].includes(visual),visual,p.kind==='hero_aa'?id+'_aa':undefined);
   const height=l.targetKind==='minion'?-14:l.targetKind==='structure'?-55:-40;
   const b={x:0,y:groundLanding?0:height};
   // Use only the immutable launch range, never the later-discovered impact
   // distance (which would retroactively bend or jump the visible projectile).
   const span=groundLanding?Math.max(l.distance??Infinity,1):Math.max(l.distance??Infinity,2*Math.hypot(b.x-a.x,b.y-a.y),1);
-  const traveled=Math.hypot(p.x-l.x,p.y-l.y),t=Math.min(1,traveled/span);
+  const dx=p.x-l.x,dy=p.y-l.y,traveled=Math.hypot(dx,dy),t=Math.min(1,traveled/span);
   const x=p.x+a.x+(b.x-a.x)*t,y=p.y+a.y+(b.y-a.y)*t;
-  const speed=Math.hypot(p.vx,p.vy),factor=p.kind==='hero_skillshot'&&t<1?speed/span:0;
-  return {...p,x,y,vx:p.vx+(b.x-a.x)*factor,vy:p.vy+(b.y-a.y)*factor};
+  // Homing shots can turn; project velocity onto the radial launch progress
+  // rather than using a line-only orientation correction.
+  const speed=Math.hypot(p.vx,p.vy);
+  const vx=speed>1e-6?p.vx:Math.cos(angle),vy=speed>1e-6?p.vy:Math.sin(angle);
+  const progressRate=traveled>1e-6?(dx*vx+dy*vy)/traveled:Math.hypot(vx,vy);
+  const factor=t<1?progressRate/span:0;
+  return {...p,x,y,vx:vx+(b.x-a.x)*factor,vy:vy+(b.y-a.y)*factor};
 }

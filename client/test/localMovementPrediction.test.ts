@@ -214,3 +214,80 @@ test('mobile cast keeps its authored action pose during predicted walking',()=>{
  g.observe({allowed:true,target:{x:900,y:100}},0,me);g.advance(1/60,me,map,[]);
  assert.equal(g.pose(me).anim,'cast');assert.equal(g.pose(me).castSkill,'R');
 });
+
+test('missed authority ticks during a continuous dash do not turn the segment into a teleport',()=>{
+ const g=new LocalMovementPrediction();
+ g.observe({allowed:true,target:null},0,p,100);
+ const first={...p,x:140,anim:'dash' as const,dashKind:'hero_dash' as const,dashProgress:.2};
+ g.observe({allowed:false,target:null},0,first,101);
+ g.advance(1/60,first,map,[]);assert.equal(g.advance(1/60,first,map,[]).x,140);
+ const skipped={...first,x:260,dashProgress:.8};
+ g.observe({allowed:false,target:null},0,skipped,104);
+ let x=140;
+ for(let i=0;i<6;i++){
+  const next=g.advance(1/60,skipped,map,[]).x;
+  assert.ok(next>x&&next-x<=20.000001,'unexpected stride: '+(next-x));x=next;
+ }
+ assert.equal(x,260);
+ const landed={...p,x:360};
+ g.observe({allowed:true,target:null},0,landed,107);
+ const mid=g.advance(1/60,landed,map,[]).x;
+ assert.ok(mid>260&&mid<360,'missed final dash ticks must interpolate');
+ // Receiving another idle packet at the landing position cannot interrupt playback.
+ g.observe({allowed:true,target:null},0,landed,108);
+ for(let i=0;i<6;i++)x=g.advance(1/60,landed,map,[]).x;
+ assert.equal(x,360);
+});
+
+test('ordinary teleports and implausibly large forced position changes still snap after a packet gap',()=>{
+ const g=new LocalMovementPrediction();
+ g.observe({allowed:true,target:null},0,p,100);
+ const flash={...p,x:400};
+ g.observe({allowed:true,target:null},1,flash,104);
+ assert.equal(g.advance(1/60,flash,map,[]).x,400);
+ const dash={...flash,x:440,anim:'dash' as const,dashKind:'hero_dash' as const};
+ g.observe({allowed:false,target:null},1,dash,105);
+ g.advance(1/60,dash,map,[]);g.advance(1/60,dash,map,[]);
+ const jump={...dash,x:900};
+ g.observe({allowed:false,target:null},1,jump,108);
+ assert.equal(g.advance(1/60,jump,map,[]).x,900);
+ const dead={...jump,alive:false};
+ g.observe({allowed:false,target:null},1,dead,109);
+ assert.equal(g.advance(1/60,dead,map,[]).x,900);
+ g.observe({allowed:true,target:null},1,p,115);
+ assert.equal(g.advance(1/60,p,map,[]).x,100);
+});
+
+test('a dash first seen after skipped ticks interpolates, but a stale forced sample rebases',()=>{
+ const g=new LocalMovementPrediction();g.observe({allowed:true,target:null},0,p,100);
+ const dash={...p,x:220,anim:'dash' as const,dashKind:'hero_dash' as const,dashProgress:.6};
+ g.observe({allowed:false,target:null},1,dash,103);
+ assert.equal(g.advance(1/60,dash,map,[]).x,120);
+ // At this age, keeping a remote-style replay of the long stale path hurts responsiveness.
+ const stale={...dash,x:540};
+ g.observe({allowed:false,target:null},1,stale,113);
+ assert.equal(g.advance(1/60,stale,map,[]).x,540);
+});
+
+test('fresh snapshots during skipped-tick interpolation preserve a continuous stride',()=>{
+ const g=new LocalMovementPrediction();g.observe({allowed:true,target:null},0,p,100);
+ const first={...p,x:140,anim:'dash' as const,dashKind:'hero_dash' as const};
+ g.observe({allowed:false,target:null},1,first,101);
+ g.advance(1/60,first,map,[]);g.advance(1/60,first,map,[]);
+ const gap={...first,x:260};
+ g.observe({allowed:false,target:null},1,gap,104);
+ assert.equal(g.advance(1/60,gap,map,[]).x,160);
+ assert.equal(g.advance(1/60,gap,map,[]).x,180);
+ const fresh={...gap,x:300};
+ g.observe({allowed:false,target:null},1,fresh,105);
+ assert.equal(g.advance(1/60,fresh,map,[]).x,200);
+ assert.equal(g.advance(1/60,fresh,map,[]).x,220);
+ const latest={...fresh,x:340};
+ g.observe({allowed:false,target:null},1,latest,106);
+ assert.equal(g.advance(1/60,latest,map,[]).x,240);
+ // Duplicate authority may update state but must not restart a path already being played.
+ g.observe({allowed:false,target:null},1,latest,106);
+ assert.equal(g.advance(1/60,latest,map,[]).x,260);
+ for(let i=0;i<4;i++)g.advance(1/60,latest,map,[]);
+ assert.equal(g.advance(1/60,latest,map,[]).x,340);
+});

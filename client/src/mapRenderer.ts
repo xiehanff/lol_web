@@ -2,6 +2,7 @@ import type { MapConfig, SnapshotRelic } from './protocol';
 import {BushArt} from './bushArt';
 import {IdleWarmup} from './idleWarmup';
 import {MapTiles} from './mapTiles';
+import {pointInView,type WorldViewport} from './worldViewport';
 
 export class MapRenderer {
   private readonly tiles=new MapTiles();
@@ -42,13 +43,15 @@ export class MapRenderer {
     map: MapConfig,
     localPlayerX: number,
     localPlayerY: number,
-    time: number
+    time: number,
+    view:WorldViewport
   ): void {
-    this.bushArt.draw(ctx,map,localPlayerX,localPlayerY,time);
+    this.bushArt.draw(ctx,map,localPlayerX,localPlayerY,time,view);
   }
 
-  drawRelics(ctx: CanvasRenderingContext2D, relics: SnapshotRelic[], time: number): void {
+  drawRelics(ctx: CanvasRenderingContext2D, relics: SnapshotRelic[], time: number,view:WorldViewport): void {
     for (const r of relics) {
+      if(!pointInView(view,r.x,r.y,Math.max(r.healRadius,r.pickupRadius,60)+20))continue;
       if (r.healingActive) {
         const progress = 1 - r.healTimer / 2.5;
         ctx.save();
@@ -68,7 +71,7 @@ export class MapRenderer {
         ctx.arc(r.x, r.y, r.healRadius * progress, 0, Math.PI * 2);
         ctx.fill();
 
-        ctx.fillStyle = '#ecfdf5';
+        ctx.fillStyle = '#f87171';
         ctx.font = 'bold 14px monospace';
         ctx.textAlign = 'center';
         ctx.fillText(`治疗 ${r.healTimer.toFixed(1)}s`, r.x, r.y - 12);
@@ -99,13 +102,13 @@ export class MapRenderer {
         ctx.fillStyle = 'rgba(148, 163, 184, 0.85)';
         ctx.font = 'bold 12px monospace';
         ctx.textAlign = 'center';
-        ctx.fillStyle='#b9cdd6';ctx.fillText(`符文 ${r.respawnIn}s`, r.x, r.y + 4);
+        ctx.fillStyle='#f87171';ctx.fillText(`符文 ${r.respawnIn}s`, r.x, r.y + 4);
         ctx.restore();
       }
     }
   }
 
-  updateAndDrawSnow(ctx: CanvasRenderingContext2D, dt: number, worldW: number, worldH: number): void {
+  updateAndDrawSnow(ctx: CanvasRenderingContext2D, dt: number, worldW: number, worldH: number,view:WorldViewport): void {
     ctx.save();
     ctx.fillStyle = '#e0f2fe';
     for (const f of this.snowflakes) {
@@ -113,6 +116,7 @@ export class MapRenderer {
       f.y += f.vy * dt;
       if (f.x < 0) f.x += worldW;
       if (f.y > worldH) f.y -= worldH;
+      if(!pointInView(view,f.x,f.y,f.s))continue;
       ctx.globalAlpha = f.a;
       ctx.fillRect(Math.round(f.x), Math.round(f.y), f.s, f.s);
     }

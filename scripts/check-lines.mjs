@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 const root=dirname(dirname(fileURLToPath(import.meta.url)));
 const overflow=[];
-const ignored=new Set(['.git','node_modules','dist','build','coverage','output','.playwright-cli']);
+const ignored=new Set(['.git','node_modules','dist','build','coverage','output','.playwright-cli','logs']);
 const allowed=/\.(ts|tsx|js|jsx|mjs|cjs|css|html|json)$/i;
 function walk(dir){
   for(const item of readdirSync(dir,{withFileTypes:true})){

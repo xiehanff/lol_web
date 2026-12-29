@@ -18,15 +18,15 @@ export function drawVeigarV2Q(ctx:CanvasRenderingContext2D,p:SnapshotProjectile,
 export function drawVeigarV2Meteor(ctx:CanvasRenderingContext2D,z:SnapshotZone,clock:number):boolean{
  if(z.visual!=='veigar_w_warning')return false;const r=z.radius;if(!(r>0))return true;
  const progress=1-(z.duration>0?clamp(z.remaining/z.duration):0);ctx.save();ctx.translate(z.x,z.y);
- ctx.strokeStyle=CORE;ctx.lineWidth=2;ctx.fillStyle='rgba(115,60,175,.12)';circle(ctx,r);ctx.fill();ctx.setLineDash([6,6]);ctx.stroke();ctx.setLineDash([]);
- ctx.strokeStyle=LIGHT;ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,r,-Math.PI/2,-Math.PI/2+tau*progress);ctx.stroke();
+ softDisc(ctx,0,0,r,CORE,.16+.13*progress);
+ ctx.strokeStyle=LIGHT;ctx.lineWidth=2;ctx.globalAlpha=.55;ctx.beginPath();ctx.arc(0,0,r*(.72-.48*progress),-Math.PI/2,-Math.PI/2+tau*progress);ctx.stroke();ctx.globalAlpha=1;
  for(let i=0;i<6;i++){const a=i*tau/6;ctx.fillStyle=CORE;rune(ctx,Math.cos(a)*r*.78,Math.sin(a)*r*.78,3);ctx.fill();}
  // Descending crystal body is purely decorative above the actual footprint.
  const h=120*(1-progress),size=Math.min(17,r*.28);
  ctx.save();ctx.translate(0,-h);ctx.rotate(clock*2);
  ctx.fillStyle=DARK;rune(ctx,0,0,size);ctx.fill();ctx.strokeStyle=CORE;ctx.lineWidth=2;ctx.stroke();
  ctx.fillStyle=LIGHT;rune(ctx,0,0,size*.45);ctx.fill();ctx.restore();
- ctx.strokeStyle='rgba(209,174,255,.5)';ctx.setLineDash([4,4]);ctx.beginPath();ctx.moveTo(0,-h);ctx.lineTo(0,0);ctx.stroke();ctx.restore();return true;
+ for(let i=0;i<4;i++){ctx.globalAlpha=.6*(1-i*.17);ctx.fillStyle=LIGHT;ctx.fillRect(Math.sin(clock*4+i)*2,-h*(.2+i*.18),2,3);}ctx.restore();return true;
 }
 export function drawVeigarV2Burst(ctx:CanvasRenderingContext2D,v:ActiveVfx,progress:number):boolean{
  if(v.visual!=='veigar_w')return false;const r=v.radius,t=clamp(progress);if(!(r>0))return true;

@@ -101,9 +101,9 @@ export function drawVeigarProjectile(ctx:CanvasRenderingContext2D,p:SnapshotProj
 function pillar(ctx:CanvasRenderingContext2D,x:number,y:number,w:number,h:number,warning:boolean,alpha:number){
   ctx.save();ctx.translate(x,y);ctx.globalAlpha=alpha;
   if(warning){
-    ctx.strokeStyle='#d7b7ff';ctx.lineWidth=1.2;ctx.setLineDash([3,3]);
+    ctx.fillStyle='rgba(202,160,255,.32)';
     ctx.beginPath();ctx.moveTo(-w*.63,0);ctx.lineTo(-w*.45,-h);ctx.lineTo(0,-h-w*.45);
-    ctx.lineTo(w*.45,-h);ctx.lineTo(w*.63,0);ctx.stroke();ctx.setLineDash([]);
+    ctx.lineTo(w*.45,-h);ctx.lineTo(w*.63,0);ctx.closePath();ctx.fill();
     facet(ctx,[[-w,0],[0,-w*.38],[w,0],[0,w*.38]],'rgba(130,70,193,.16)','#d8baff');
     ctx.restore();return;
   }
@@ -155,10 +155,9 @@ export function drawVeigarZone(owner:GameRenderer,ctx:CanvasRenderingContext2D,z
 
   ctx.save();ctx.translate(z.x,z.y);
   if(warning){
-    // Dashed rune circle: precise location, no live-solid fence or filled AoE.
-    ctx.setLineDash([7,7]);ctx.lineDashOffset=-clock*16;
-    ring(ctx,r,'rgba(203,157,255,.67)',2);ctx.setLineDash([]);ctx.lineDashOffset=0;
-    ring(ctx,r,'#f5d9ff',2.4,-Math.PI/2,-Math.PI/2+TAU*progress);
+    // Individual spectral columns and rune sparks warn before the actual fence.
+    for(let i=0;i<posts;i++){const a=i*TAU/posts+clock*.2,[x,y]=point(r*.96,a);ctx.fillStyle='rgba(226,185,255,.62)';ctx.fillRect(x-2,y-2,4,4);}
+
   }else{
     // Narrow, high-contrast footprint at the actual collision centerline.
     ring(ctx,r,'rgba(56,23,92,.88)',8);
@@ -167,9 +166,7 @@ export function drawVeigarZone(owner:GameRenderer,ctx:CanvasRenderingContext2D,z
     rail(ctx,r,h,clock);
     // Dim violet sparks orbit the existing authoritative rim footprint.
     for(let i=0;i<12;i++){const a=i*TAU/12+clock*.35,[x,y]=point(r,a);ctx.fillStyle=i%2?'#f6d3ff':'#ae75ff';ctx.fillRect(x-1.5,y-2,3,4);}
-    // A small countdown perimeter outside the main bright line; never fills
-    // the circle (center remains entirely walkable and visually open).
-    ring(ctx,r+5,'rgba(209,166,251,.58)',1.4,-Math.PI/2,-Math.PI/2+TAU*t);
+
   }
 
   const positions=Array.from({length:posts},(_,i)=>point(r,i*TAU/posts-Math.PI/2));

@@ -6,6 +6,8 @@ type Pending={seq:number;target:Point|null;kind:'move'|'stop'|'other';age:number
 const UNCONFIRMED_LEAD=.12;
 const CONFIRMED_LEAD=.25;
 const AUTHORITY_SNAP=90;
+const MAX_FORCED_BLEND_TICKS=3;
+const MAX_FORCED_GAP_TICKS=6;
 const MAX_PREVIEW_DISTANCE=80;
 const INPUT_TIMEOUT=.25;
 const PATH_TOLERANCE=4;
@@ -20,12 +22,15 @@ export class LocalMovementPrediction {
   private shown?:Position;
   private lastAlive?:boolean;
   private lastAuthority?:Point;
+  private lastTick?:number;
+  private lastForced=false;
   private direction?:number;
   private forcedFrom?:Position;
   private forcedTo?:Position;
   private forcedElapsed=0;
+  private forcedDuration=1/30;
   private forcedEnding=false;
-  reset():void{this.pending=undefined;this.state=undefined;this.shown=undefined;this.age=0;this.lastAlive=undefined;this.lastAuthority=undefined;this.direction=undefined;this.forcedFrom=this.forcedTo=undefined;this.forcedElapsed=0;this.forcedEnding=false;}
+  reset():void{this.pending=undefined;this.state=undefined;this.shown=undefined;this.age=0;this.lastAlive=undefined;this.lastAuthority=undefined;this.lastTick=undefined;this.lastForced=false;this.direction=undefined;this.forcedFrom=this.forcedTo=undefined;this.forcedElapsed=0;this.forcedEnding=false;}
   input(data:BattleClientMessage,seq:number,me?:SnapshotPlayer|null):void{
     if(data.type==='cast'&&me?.skills[data.skill]?.moveWhileCasting||data.type==='cast_start'&&(me?.championId==='vi'||me?.championId==='pantheon'))return;
     if(data.type==='move'&&typeof data.x==='number'&&typeof data.y==='number'){
@@ -35,24 +40,34 @@ export class LocalMovementPrediction {
       this.pending={seq,target:null,kind:'other',age:0};
     }
   }
-  observe(state:PredictionState|undefined,ack:number,me:SnapshotPlayer):void{
+  observe(state:PredictionState|undefined,ack:number,me:SnapshotPlayer,tick=(this.lastTick??0)+1):void{
     this.state=state;this.age=0;
     if(this.pending&&this.pending.seq<=ack)this.pending=undefined;
-    const teleported=this.lastAuthority&&Math.hypot(me.x-this.lastAuthority.x,me.y-this.lastAuthority.y)>AUTHORITY_SNAP;
-    const forced=forcedMotion(me);
+    const forced=forcedMotion(me),tickGap=Math.max(1,tick-(this.lastTick??tick));
+    // A dash can begin, continue or land between received snapshots. Keep the
+    // ordinary teleport threshold and bound catch-up to a short recovery window.
+    const forcedGap=forced||this.lastForced?tickGap:1;
+    const teleported=this.lastAuthority&&(forcedGap>MAX_FORCED_GAP_TICKS||
+      Math.hypot(me.x-this.lastAuthority.x,me.y-this.lastAuthority.y)>AUTHORITY_SNAP*forcedGap);
     if(!me.alive||me.alive!==this.lastAlive||teleported){this.shown=position(me);this.forcedFrom=this.forcedTo=undefined;this.forcedEnding=false;}
-    else if(!forced&&this.forcedEnding){this.forcedFrom=this.forcedTo=undefined;this.forcedEnding=false;}
+    else if(!forced&&this.forcedEnding){
+      // Repeated idle snapshots must not interrupt an unfinished landing segment.
+      if(me.x!==this.forcedTo?.x||me.y!==this.forcedTo?.y||me.z!==this.forcedTo?.z){
+        this.forcedFrom=this.forcedTo=undefined;this.forcedEnding=false;
+      }
+    }
     else if(forced||this.forcedTo){
       this.forcedEnding=!forced;
-      // Authority is 30Hz while the renderer normally runs at 60Hz. Present
-      // each actual dash/knockback segment over one tick rather than snapping
-      // twice per 60Hz frame pair. No prediction beyond a received endpoint.
-      if(forced||me.x!==this.forcedTo?.x||me.y!==this.forcedTo?.y||me.z!==this.forcedTo?.z){
+      // Preserve the unplayed time when another endpoint arrives midway,
+      // rather than cramming a backlog into the next 33ms. No extrapolation.
+      if(me.x!==this.forcedTo?.x||me.y!==this.forcedTo?.y||me.z!==this.forcedTo?.z){
+        const remaining=this.forcedTo?Math.max(0,this.forcedDuration-this.forcedElapsed):0;
         this.forcedFrom=this.shown??position(me);this.forcedTo=position(me);this.forcedElapsed=0;
+        this.forcedDuration=Math.min(MAX_FORCED_BLEND_TICKS/30,remaining+forcedGap/30);
       }
     }
     if(!me.alive||teleported||forced||!state?.allowed)this.pending=undefined;
-    this.lastAlive=me.alive;this.lastAuthority={x:me.x,y:me.y};
+    this.lastAlive=me.alive;this.lastAuthority={x:me.x,y:me.y};this.lastTick=tick;this.lastForced=forced;
   }
   advance(dt:number,me:SnapshotPlayer,map:MapConfig,structures:SnapshotStructure[]):Position{
     this.age+=dt;if(this.pending)this.pending.age+=dt;
@@ -62,7 +77,7 @@ export class LocalMovementPrediction {
     // Forced displacements interpolate received endpoints; respawns and teleports snap.
     if(!me.alive){this.shown=position(me);return {...this.shown};}
     if(this.forcedFrom&&this.forcedTo){
-      this.forcedElapsed+=dt;const t=Math.min(1,this.forcedElapsed*30),a=this.forcedFrom,b=this.forcedTo;
+      this.forcedElapsed+=dt;const t=this.forcedElapsed>=this.forcedDuration-1e-9?1:this.forcedElapsed/this.forcedDuration,a=this.forcedFrom,b=this.forcedTo;
       this.shown={x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t};
       if(t===1&&!forcedMotion(me)){this.forcedFrom=this.forcedTo=undefined;this.forcedEnding=false;}
       return {...this.shown};

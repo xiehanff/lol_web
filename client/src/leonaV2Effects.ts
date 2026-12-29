@@ -1,3 +1,4 @@
+import {softDisc} from './skillVisualField';
 import type {SnapshotPlayer,SnapshotZone} from './protocol';
 import type {ActiveVfx,InterpPos} from './renderer';
 import type {AimPoint} from './aim';
@@ -31,12 +32,11 @@ export function drawLeonaV2Zone(ctx:CanvasRenderingContext2D,z:SnapshotZone,cloc
  const r=z.radius;if(!(r>0))return true;
  const t=Math.max(0,Math.min(1,z.remaining/Math.max(.01,z.duration)));
  const center=z.visual==='leona_r_center';
- ctx.save();ctx.translate(z.x,z.y);ctx.fillStyle=center?'rgba(255,239,155,.19)':'rgba(229,165,70,.09)';ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.fill();
- ctx.strokeStyle=center?LIGHT:GOLD;ctx.lineWidth=center?2.6:1.8;arc(ctx,0,0,r);
- rays(ctx,r,Math.min(10,r*.16),center?8:16);
- ctx.globalAlpha=.56;ctx.strokeStyle=LIGHT;ctx.lineWidth=1.2;arc(ctx,0,0,r*.91);
- ctx.globalAlpha=.9;ctx.lineWidth=3;arc(ctx,0,0,r,-Math.PI/2,-Math.PI/2+TAU*t);
- if(center){ctx.globalAlpha=.8;ctx.rotate(clock*.35);sun(ctx,Math.min(19,r*.36));}
+ ctx.save();ctx.translate(z.x,z.y);
+ softDisc(ctx,0,0,r,center?LIGHT:GOLD,center?.42:.22);
+ // Core sun and moving rays communicate imminent impact, not an exact outline.
+ ctx.globalAlpha=.68;ctx.rotate(clock*.35);sun(ctx,Math.min(center?19:25,r*.34));
+ ctx.strokeStyle=center?LIGHT:GOLD;ctx.lineWidth=2;rays(ctx,r*(.55+.24*t),Math.min(9,r*.14),center?8:12,clock*.25);
  ctx.restore();return true;
 }
 export function drawLeonaV2Aura(ctx:CanvasRenderingContext2D,p:SnapshotPlayer,ip:InterpPos,clock:number){

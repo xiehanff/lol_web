@@ -1,4 +1,4 @@
-import {softCorridor} from './skillVisualField';
+import {softCorridor,softDisc} from './skillVisualField';
 import type {ActiveVfx} from './renderer';
 import type {SnapshotZone} from './protocol';
 const GOLD='#eebc6d',WHITE='#fff1bc',RED='#d8694e',TAU=Math.PI*2;
@@ -49,5 +49,5 @@ export function drawPantheonLanding(ctx:CanvasRenderingContext2D,x:number,y:numb
 }
 export function drawPantheonV2Zone(ctx:CanvasRenderingContext2D,z:SnapshotZone,clock:number):boolean{
  if(z.visual!=='pantheon_r')return false;
- drawPantheonLanding(ctx,z.x,z.y,z.radius,z.duration>0?z.remaining/z.duration:0,clock);return true;
+ const r=z.radius;if(r<=0)return true;const t=z.duration>0?Math.max(0,Math.min(1,z.remaining/z.duration)):0;ctx.save();ctx.translate(z.x,z.y);softDisc(ctx,0,0,r,RED,.18+.16*(1-t));softDisc(ctx,0,0,r*.55,GOLD,.22);for(let i=0;i<6;i++){const a=i*TAU/6+clock*.45;ctx.save();ctx.rotate(a);spear(ctx,-r*(.73-.36*(1-t)),0,r*.13,4,GOLD);ctx.restore();}ctx.restore();return true;
 }

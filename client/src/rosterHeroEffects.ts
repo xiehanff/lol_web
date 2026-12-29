@@ -104,7 +104,7 @@ export function drawRosterZone(owner:GameRenderer,ctx:CanvasRenderingContext2D,z
   ctx.save();
   {
     const warning=v.includes('warning')||v==='leona_r'||v==='leona_r_center'||v==='pantheon_r';
-    if(warning)circle(ctx,x,y,r,fill,edge,2);else softDisc(ctx,x,y,r,edge,.18);
+    softDisc(ctx,x,y,r,edge,warning?.28:.18);
     if(v==='missfortune_e'){
       // Rain marks stay inside the true circle rather than implying larger coverage.
       ctx.save();ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.clip();
@@ -119,7 +119,7 @@ export function drawRosterZone(owner:GameRenderer,ctx:CanvasRenderingContext2D,z
       ctx.save();ctx.translate(x,y);sapling(ctx,Math.min(r*.6,13));ctx.restore();
       if(v.endsWith('bush'))circle(ctx,x,y,r*.65,undefined,'#dcecaf',1.5);
     }else if(v==='leona_r'||v==='pantheon_r'||v.includes('warning')||v==='leona_r_center'){
-      circle(ctx,x,y,r*(.25+.75*(1-t)),undefined,edge,2);
+      circle(ctx,x,y,r*(.20+.62*(1-t)),undefined,edge,2);
       ctx.save();ctx.translate(x,y);
       if(v==='syndra_w_warning'){orb(ctx,Math.min(10,r*.3),'#613586',edge);ctx.strokeStyle=edge;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-4,-r*.7);ctx.lineTo(0,-r*.35);ctx.lineTo(4,-r*.7);ctx.stroke();}
       else if(v==='syndra_w_minion_warning'){const m=Math.min(12,r*.33);polygon(ctx,[[-m,-m*.35],[0,-m],[m,-m*.35],[m*.65,m*.75],[-m*.65,m*.75]],'#67518b',edge);ctx.fillStyle='#efe1ff';ctx.fillRect(-m*.46,-m*.12,m*.32,m*.3);ctx.fillRect(m*.14,-m*.12,m*.32,m*.3);ctx.strokeStyle=edge;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-5,-r*.72);ctx.lineTo(0,-r*.39);ctx.lineTo(5,-r*.72);ctx.stroke();}
@@ -131,7 +131,7 @@ export function drawRosterZone(owner:GameRenderer,ctx:CanvasRenderingContext2D,z
       ctx.save();ctx.translate(x,y);star(ctx,Math.min(r,8),edge);ctx.restore();
     }
   }
-  if(t>0&&(v.includes('warning')||v==='leona_r'||v==='leona_r_center'||v==='pantheon_r')){ctx.beginPath();ctx.arc(x,y,r,-Math.PI/2,Math.PI*2*t-Math.PI/2);ctx.strokeStyle=edge;ctx.lineWidth=3;ctx.stroke();}
+
   ctx.restore();return true;
 }
 

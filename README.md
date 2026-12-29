@@ -171,7 +171,7 @@ pnpm version:major "新增英雄或全局玩法"
 pnpm version:check
 ```
 
-游戏内右上角显示实时 FPS。两个升级命令择一执行，不会自动提交、打 tag、推送或重启。PRD 部署时运行 `pnpm prd` 重新构建；`pnpm start:prd` 只接受与当前版本一致的客户端/服务端产物。
+游戏内右上角显示实时 FPS，大窗口镜头随逻辑宽度拉近，原生 4K 不因低 FPS 自动降画质。两个升级命令择一执行，不会自动提交、打 tag、推送或重启。PRD 部署时运行 `pnpm prd` 重新构建；`pnpm start:prd` 只接受与当前版本一致的客户端/服务端产物。
 
 ## 开发与测试
 

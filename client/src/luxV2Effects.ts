@@ -51,10 +51,10 @@ export function drawLuxV2Burst(ctx:CanvasRenderingContext2D,v:ActiveVfx,progress
     const dx=(v.x2??v.x)-v.x,dy=(v.y2??v.y)-v.y,len=Math.hypot(dx,dy);
     if(len>0){
       ctx.rotate(Math.atan2(dy,dx));ctx.beginPath();ctx.moveTo(0,-r);ctx.lineTo(len,-r);ctx.arc(len,0,r,-Math.PI/2,Math.PI/2);ctx.lineTo(0,r);ctx.arc(0,0,r,Math.PI/2,Math.PI*1.5);ctx.closePath();
-      if(v.telegraph){ctx.fillStyle='rgba(255,213,117,.10)';ctx.fill();ctx.strokeStyle=GOLD;ctx.globalAlpha=.85;ctx.lineWidth=1.7;ctx.setLineDash([12,7]);ctx.stroke();ctx.setLineDash([]);ctx.clip();}else{ctx.clip();softCorridor(ctx,len,r,GOLD,fade*.55);}
+      ctx.clip();softCorridor(ctx,len,r,GOLD,v.telegraph?.18+.17*t:fade*.55);
       if(v.telegraph){
-        ctx.strokeStyle=WHITE;ctx.lineWidth=1+t*2;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(len,0);ctx.stroke();
-        ctx.fillStyle=GOLD;for(let i=0;i<8;i++){const x=len*(i+.5)/8;diamond(ctx,x,0,3+t*4);ctx.fill();}
+        ctx.globalAlpha=.58+.4*t;ctx.strokeStyle=WHITE;ctx.lineWidth=1+t*2;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(len,0);ctx.stroke();
+        ctx.fillStyle=GOLD;for(let i=0;i<8;i++){const x=len*(i+.5)/8;diamond(ctx,x,Math.sin(i*2.1+t*5)*r*.22,2+t*3);ctx.fill();}
       }else{
         ctx.globalAlpha=fade;ctx.lineCap='round';
         for(const [width,color] of [[r*1.8,'#d7974b'],[r*1.22,GOLD],[r*.64,WHITE],[Math.max(2,r*.18),'#ffffff']] as const){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(len,0);ctx.stroke();}

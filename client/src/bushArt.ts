@@ -1,4 +1,5 @@
 import type {MapConfig} from './protocol';
+import {rectInView,type WorldViewport} from './worldViewport';
 
 type Bush=MapConfig['bushes'][number];
 const PIXEL_SCALE=2;
@@ -159,10 +160,11 @@ export class BushArt {
     return jobs;
   }
 
-  draw(ctx:CanvasRenderingContext2D,map:MapConfig,x:number,y:number,time:number){
+  draw(ctx:CanvasRenderingContext2D,map:MapConfig,x:number,y:number,time:number,view?:WorldViewport){
     ctx.save();
     ctx.imageSmoothingEnabled=false;
     for(const bush of map.bushes){
+      if(view&&!rectInView(view,bush.x,bush.y,bush.w,bush.h))continue;
       const frames=this.textures.get(bush.id);
       const wind=WIND[(Math.floor(time*3+bush.x*.005)%WIND.length+WIND.length)%WIND.length];
       const texture=frames?.get(wind)??frames?.get(0)??frames?.values().next().value;
