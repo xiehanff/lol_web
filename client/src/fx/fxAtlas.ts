@@ -1,0 +1,36 @@
+import type Phaser from 'phaser';
+import type {FxPreset} from './fxPresets';
+
+// Pre-coloured transparent pixel sprites: Canvas mode does not support the
+// WebGL tint pipeline. Art exports may replace a texture without touching the
+// emitter or server contract. Pixel grid is 12 × 12.
+const palettes:Record<FxPreset,readonly [string,string,string]> = {
+  frost:['#316887','#8ce5fa','#efffff'],
+  frostDust:['#40778e','#a0d8e7','#e9fdff'],
+  shadow:['#4c225f','#a357d0','#dfb3ff'],
+  shadowSpark:['#4c236a','#b568df','#efd2ff'],
+  solar:['#cc8c36','#ffe58a','#fffce8'],
+  solarDust:['#d9a84c','#ffedac','#ffffe9'],
+};
+export function createFxTexture(scene:Phaser.Scene,preset:FxPreset):string{
+  const key='fx-pixel-'+preset;
+  if(scene.textures.exists(key))return key;
+  const t=scene.textures.createCanvas(key,12,12)!;
+  const ctx=t.context,[shadow,mid,light]=palettes[preset];
+  ctx.imageSmoothingEnabled=false;
+  const r=(x:number,y:number,w:number,h:number,c:string)=>{ctx.fillStyle=c;ctx.fillRect(x,y,w,h);};
+  if(preset==='frost'){
+    // Broken ice shard with a tapered stepped silhouette.
+    r(6,0,2,2,mid);r(4,2,5,2,shadow);r(3,4,5,3,mid);r(2,7,4,2,shadow);r(2,9,2,2,shadow);
+    r(5,2,2,3,light);r(4,5,2,3,light);r(3,8,1,1,mid);
+  }else if(preset==='shadow'){
+    r(4,1,4,2,shadow);r(2,3,8,5,shadow);r(4,8,4,2,shadow);
+    r(4,3,4,4,mid);r(5,4,2,2,light);r(2,7,3,2,mid);
+  }else{
+    // Sparse glints, distinct from the actual damaging body/beam.
+    r(5,1,2,10,shadow);r(1,5,10,2,shadow);r(4,3,4,6,mid);r(3,4,6,4,mid);
+    r(5,3,2,6,light);r(3,5,6,2,light);r(5,5,2,2,'#ffffff');
+  }
+  t.refresh();
+  return key;
+}
