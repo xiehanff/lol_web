@@ -15,15 +15,12 @@ import {drawSummonerProjectile} from './summonerArt';
 import type { GameRenderer } from './renderer';
 import {drawRosterProjectile,drawRosterAuras,drawRosterZone} from './rosterHeroEffects';
 import {drawExpandedProjectile,drawExpandedAuras,drawExpandedZone} from './expandedHeroEffects';
-import type { SnapshotProjectile } from './protocol';
+import type { SnapshotProjectile,SnapshotZone,SnapshotPlayer } from './protocol';
+import {pointInView,type WorldViewport} from './worldViewport';
 
 /** Long-lived AoE and protection rings must come from live authoritative snapshots. */
-export function drawHeroZones(owner:GameRenderer,ctx:CanvasRenderingContext2D):void{
-  if(!owner.snapshot)return;
-  for(const z of owner.snapshot.zones??[]){
-    const left=-owner.renderOriginX,top=-owner.renderOriginY,margin=z.radius+100;
-    if(owner.viewW>0&&owner.viewH>0&&(z.x+margin<left||z.x-margin>left+owner.viewW/owner.zoom||z.y+margin<top||z.y-margin>top+owner.viewH/owner.zoom))continue;
-    if(drawAsheVision(ctx,z,owner.animClock)||drawLuxV2Zone(ctx,z,owner.animClock)||drawMissFortuneRain(ctx,z,owner.animClock)||drawSyndraV2Zone(ctx,z,owner.animClock)||drawVeigarV2Meteor(ctx,z,owner.animClock)||drawVeigarZone(owner,ctx,z)||drawRosterZone(owner,ctx,z)||drawExpandedZone(owner,ctx,z))continue;
+export function drawHeroZone(owner:GameRenderer,ctx:CanvasRenderingContext2D,z:SnapshotZone):void{
+  if(drawAsheVision(ctx,z,owner.animClock)||drawLuxV2Zone(ctx,z,owner.animClock)||drawMissFortuneRain(ctx,z,owner.animClock)||drawSyndraV2Zone(ctx,z,owner.animClock)||drawVeigarV2Meteor(ctx,z,owner.animClock)||drawVeigarZone(owner,ctx,z)||drawRosterZone(owner,ctx,z)||drawExpandedZone(owner,ctx,z))return;
     const color=z.visual==='lux_e'?'#ffdf8d':z.visual==='ashe_vision'?'#91dfff':z.color;
     softDisc(ctx,z.x,z.y,z.radius,color,.18);
     ctx.save();
@@ -32,15 +29,16 @@ export function drawHeroZones(owner:GameRenderer,ctx:CanvasRenderingContext2D):v
       for(let i=0;i<8;i++){const a=owner.animClock*.9+i*Math.PI/4;ctx.fillRect(z.x+Math.cos(a)*z.radius*.76-2,z.y+Math.sin(a)*z.radius*.76-2,4,4);}
     }
     ctx.restore();
-  }
-  drawExpandedAuras(owner,ctx);drawRosterAuras(owner,ctx);
-  for(const p of owner.snapshot.players){
-    if(!p.alive||p.championId!=='xinzhao'||!p.skills.R.active)continue;
+}
+export function drawHeroAura(owner:GameRenderer,ctx:CanvasRenderingContext2D,p:SnapshotPlayer):void{
+  if(!p.alive)return;
+  drawExpandedAuras(owner,ctx,undefined,p);drawRosterAuras(owner,ctx,undefined,p);
+  if(p.championId==='xinzhao'&&p.skills.R.active){
     const ip=owner.interp.get(p.id)??p,r=p.skills.R.geometry?.range??0;
     drawXinRRange(ctx,ip.x,ip.y,r,owner.animClock);
   }
 }
-export function drawHeroProjectile(owner:GameRenderer,ctx:CanvasRenderingContext2D,p:SnapshotProjectile):void{
+export function drawHeroProjectile(owner:GameRenderer,ctx:CanvasRenderingContext2D,p:SnapshotProjectile,clock=owner.animClock):void{
   const r=Math.max(3,p.radius),visual=p.visual??'';
   if(visual==='blitz_hook'&&p.ownerId){
     const caster=owner.snapshot?.players.find(u=>u.id===p.ownerId);
@@ -53,11 +51,11 @@ export function drawHeroProjectile(owner:GameRenderer,ctx:CanvasRenderingContext
     }
   }
   ctx.translate(p.x,p.y);ctx.rotate(Math.atan2(p.vy,p.vx));
-  if(drawAnnieV2Projectile(ctx,p,owner.animClock)||drawAsheV2Projectile(ctx,p,owner.animClock)||drawLucianV2Projectile(ctx,p,owner.animClock)||drawLuxV2Projectile(ctx,p,owner.animClock)||drawMissFortuneV2Projectile(ctx,p,owner.animClock)||drawSyndraV2Projectile(ctx,p,owner.animClock)||drawVeigarV2Q(ctx,p,owner.animClock)||drawVeigarProjectile(ctx,p,owner.animClock))return;
-  if(visual!=='morgana_q'&&visual!=='braum_r')drawProjectileDetail(ctx,p,owner.animClock);
+  if(drawAnnieV2Projectile(ctx,p,clock)||drawAsheV2Projectile(ctx,p,clock)||drawLucianV2Projectile(ctx,p,clock)||drawLuxV2Projectile(ctx,p,clock)||drawMissFortuneV2Projectile(ctx,p,clock)||drawSyndraV2Projectile(ctx,p,clock)||drawVeigarV2Q(ctx,p,clock)||drawVeigarProjectile(ctx,p,clock))return;
+  if(visual!=='morgana_q'&&visual!=='braum_r')drawProjectileDetail(ctx,p,clock);
   if(drawSummonerProjectile(ctx,p)||drawRosterProjectile(ctx,p)||drawExpandedProjectile(ctx,p))return;
   if(visual==='blitz_hook'){
-    drawBlitzV2Hook(ctx,r,owner.animClock);
+    drawBlitzV2Hook(ctx,r,clock);
   }else if(visual==='lux_e_flight'){
     ctx.fillStyle='rgba(255,213,103,.32)';ctx.beginPath();ctx.arc(0,0,r*1.45,0,Math.PI*2);ctx.fill();
     ctx.fillStyle='#ffdb82';ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();

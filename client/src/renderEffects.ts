@@ -1,14 +1,14 @@
+import {pointInView,segmentInView,type WorldViewport} from './worldViewport';
 import {drawVayneV2Burst} from './vayneV2Art';
 import {drawSkillBurst} from './skillBurstArt';
 import type {
   VfxEvent
 } from './protocol';
 
-import type { GameRenderer } from './renderer';
+import type { GameRenderer,ActiveVfx,FloatingText } from './renderer';
 
 export function handleVfxEvent(owner: GameRenderer, eff: VfxEvent): void {
-    // The authoritative flurry is already a moving hero_aa projectile. The
-    // legacy hit-time foot-to-foot line is a duplicate, not a second shot.
+    // The authoritative flurry is already a moving hero_aa projectile.
     if(eff.kind==='hero_line'&&eff.visual==='ashe_q')return;
     if (eff.kind === 'dmg' || eff.kind === 'heal' || eff.kind === 'text') {
       let color = eff.color ?? '#f8fafc';
@@ -110,14 +110,22 @@ export function handleVfxEvent(owner: GameRenderer, eff: VfxEvent): void {
     }
   }
 
-export function drawVfx(owner: GameRenderer, ctx: CanvasRenderingContext2D, dt: number): void {
+export function advanceEffects(owner:GameRenderer,dt:number):void{
+  for(let i=owner.activeVfx.length-1;i>=0;i--){
+    const effect=owner.activeVfx[i];effect.life-=dt;if(effect.life<=0)owner.activeVfx.splice(i,1);
+  }
+  for(let i=owner.floatingTexts.length-1;i>=0;i--){
+    const text=owner.floatingTexts[i];text.life-=dt;text.y+=text.vy*dt;text.vy*=.94;
+    if(text.life<=0)owner.floatingTexts.splice(i,1);
+  }
+  for(let i=owner.ripples.length-1;i>=0;i--){
+    const ripple=owner.ripples[i];ripple.life-=dt;if(ripple.life<=0)owner.ripples.splice(i,1);
+  }
+}
+export function drawVfx(owner: GameRenderer, ctx: CanvasRenderingContext2D,view?:WorldViewport,native?:ReadonlySet<ActiveVfx>): void {
     for (let i = owner.activeVfx.length - 1; i >= 0; i--) {
-      const v = owner.activeVfx[i];
-      v.life -= dt;
-      if (v.life <= 0) {
-        owner.activeVfx.splice(i, 1);
-        continue;
-      }
+      const v = owner.activeVfx[i];if(native?.has(v))continue;
+      if(view&&!segmentInView(view,v.x,v.y,v.x2??v.x,v.y2??v.y,v.radius+45))continue;
       // Keep lifetime accurate offscreen; skip expensive themed rendering outside the viewport.
       if(owner.viewW>0&&owner.viewH>0&&owner.zoom>0){
         const left=-owner.renderOriginX,right=left+owner.viewW/owner.zoom,top=-owner.renderOriginY,bottom=top+owner.viewH/owner.zoom;
@@ -125,39 +133,29 @@ export function drawVfx(owner: GameRenderer, ctx: CanvasRenderingContext2D, dt: 
         if(Math.max(v.x,v.x2??v.x)+margin<left||Math.min(v.x,v.x2??v.x)-margin>right||
            Math.max(v.y,v.y2??v.y)+margin<top||Math.min(v.y,v.y2??v.y)-margin>bottom)continue;
       }
-      const p = 1 - v.life / v.maxLife;
-      const alpha = 1 - p;
-
-      ctx.save();
-      ctx.globalAlpha = alpha;
-      if(!drawVayneV2Burst(ctx,v,p)&&!drawSkillBurst(ctx,v,p)){
-        // Non-skill utility events retain their simple, low-cost ring.
-        ctx.strokeStyle=v.color;ctx.lineWidth=3;
-        ctx.beginPath();ctx.arc(v.x,v.y,v.radius*(.25+p*.75),0,Math.PI*2);ctx.stroke();
-      }
-      ctx.restore();
+      drawOneVfx(ctx,v);
     }
+}
+export function drawOneVfx(ctx:CanvasRenderingContext2D,v:ActiveVfx):void{
+  const p=1-v.life/v.maxLife,alpha=1-p;
+  ctx.save();ctx.globalAlpha=alpha;
+  if(!drawVayneV2Burst(ctx,v,p)&&!drawSkillBurst(ctx,v,p)){
+    ctx.strokeStyle=v.color;ctx.lineWidth=3;
+    ctx.beginPath();ctx.arc(v.x,v.y,v.radius*(.25+p*.75),0,Math.PI*2);ctx.stroke();
   }
-
-export function drawFloatingTexts(owner: GameRenderer, ctx: CanvasRenderingContext2D, dt: number): void {
-    ctx.save();
-    ctx.textAlign = 'center';
-    for (let i = owner.floatingTexts.length - 1; i >= 0; i--) {
-      const f = owner.floatingTexts[i];
-      f.life -= dt;
-      f.y += f.vy * dt;
-      f.vy *= 0.94;
-      if (f.life <= 0) {
-        owner.floatingTexts.splice(i, 1);
-        continue;
-      }
-      ctx.globalAlpha = Math.min(1, (f.life / f.maxLife) * 1.4);
-      ctx.font = `bold ${f.size}px "PingFang SC", monospace`;
-      ctx.lineWidth = 3;
-      ctx.strokeStyle = '#090d18';
-      ctx.strokeText(f.text, Math.round(f.x), Math.round(f.y));
-      ctx.fillStyle = f.color;
-      ctx.fillText(f.text, Math.round(f.x), Math.round(f.y));
-    }
-    ctx.restore();
+  ctx.restore();
+}
+export function drawOneFloatingText(ctx:CanvasRenderingContext2D,f:FloatingText):void{
+  ctx.save();ctx.textAlign='center';
+  ctx.globalAlpha=Math.min(1,(f.life/f.maxLife)*1.4);
+  ctx.font=`bold ${f.size}px "PingFang SC", monospace`;
+  ctx.lineWidth=3;ctx.strokeStyle='#090d18';
+  ctx.strokeText(f.text,Math.round(f.x),Math.round(f.y));
+  ctx.fillStyle=f.color;ctx.fillText(f.text,Math.round(f.x),Math.round(f.y));ctx.restore();
+}
+export function drawFloatingTexts(owner:GameRenderer,ctx:CanvasRenderingContext2D,view?:WorldViewport):void{
+  for(let i=owner.floatingTexts.length-1;i>=0;i--){
+    const f=owner.floatingTexts[i];
+    if(!view||pointInView(view,f.x,f.y,Math.max(40,f.size*f.text.length)))drawOneFloatingText(ctx,f);
   }
+}

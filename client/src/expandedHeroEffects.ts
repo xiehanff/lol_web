@@ -1,3 +1,4 @@
+import {pointInView,type WorldViewport} from './worldViewport';
 import {drawSwainV2Zone,drawSwainV2Projectile} from './swainV2Effects';
 import {drawAhriV2Projectile,drawAhriV2Aura} from './ahriV2Effects';
 import {drawGarenV2Aura} from './garenV2Effects';
@@ -33,10 +34,10 @@ export function drawExpandedZone(owner:GameRenderer,ctx:CanvasRenderingContext2D
   }
   ctx.restore();return true;
 }
-export function drawExpandedAuras(owner:GameRenderer,ctx:CanvasRenderingContext2D):void{
-  for(const p of owner.snapshot?.players??[]){
+export function drawExpandedAuras(owner:GameRenderer,ctx:CanvasRenderingContext2D,view?:WorldViewport,only?:import('./protocol').SnapshotPlayer):void{
+  for(const p of only?[only]:owner.snapshot?.players??[]){
     if(!p.alive)continue;
-    const v=owner.interp.get(p.id)??p;ctx.save();
+    const v=owner.interp.get(p.id)??p;if(view&&!pointInView(view,v.x,v.y,260))continue;ctx.save();
     if(p.championId==='garen'){
       drawGarenV2Aura(ctx,p,v.x,v.y,owner.animClock);
     }else if(p.championId==='ahri'){

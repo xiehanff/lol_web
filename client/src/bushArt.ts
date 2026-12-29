@@ -160,7 +160,16 @@ export class BushArt {
     return jobs;
   }
 
-  draw(ctx:CanvasRenderingContext2D,map:MapConfig,x:number,y:number,time:number,view?:WorldViewport){
+  nativeSprites(map:MapConfig,x:number,y:number,time:number,view:WorldViewport){
+    return map.bushes.flatMap(bush=>{
+      if(!rectInView(view,bush.x,bush.y,bush.w,bush.h))return [];
+      const frames=this.textures.get(bush.id);
+      const wind=WIND[(Math.floor(time*3+bush.x*.005)%WIND.length+WIND.length)%WIND.length];
+      const image=frames?.get(wind)??frames?.get(0)??frames?.values().next().value;
+      return image?[{key:bush.id,image,x:bush.x,y:bush.y,width:bush.w,height:bush.h,alpha:bushOpacity(bush,x,y)}]:[];
+    });
+  }
+  draw(ctx:CanvasRenderingContext2D,map:MapConfig,x:number,y:number,time:number,view?:WorldViewport,missingOnly=false){
     ctx.save();
     ctx.imageSmoothingEnabled=false;
     for(const bush of map.bushes){
@@ -168,6 +177,7 @@ export class BushArt {
       const frames=this.textures.get(bush.id);
       const wind=WIND[(Math.floor(time*3+bush.x*.005)%WIND.length+WIND.length)%WIND.length];
       const texture=frames?.get(wind)??frames?.get(0)??frames?.values().next().value;
+      if(missingOnly&&texture)continue;
       ctx.globalAlpha=bushOpacity(bush,x,y);
       if(texture)ctx.drawImage(texture,bush.x,bush.y,bush.w,bush.h);
       else {ctx.fillStyle='#28534d';ctx.fillRect(bush.x,bush.y,bush.w,bush.h);}

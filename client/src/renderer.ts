@@ -1,7 +1,9 @@
+import type {WorldViewport} from './worldViewport';
 import {ActorNameplates} from './actorNameplates';
 import Phaser from 'phaser';
 import { SoundEngine } from './audio';
-import { BattleLayers } from './battleLayers';
+import { BattleLayers,type BattleLayerRenderer,type NativeSpritePainter } from './battleLayers';
+import {WebGLBattleLayers} from './webglBattleLayers';
 import {battleCameraZoom,cameraScroll} from './renderResolution';
 import {CameraFollow,CameraShake} from './cameraMotion';
 import {FxSystem} from './fx/fxSystem';
@@ -68,7 +70,7 @@ export interface ClickRipple {
 export class GameRenderer {
   canvas: HTMLCanvasElement;
   private readonly camera:Phaser.Cameras.Scene2D.Camera;
-  readonly layers:BattleLayers;
+  readonly layers:BattleLayerRenderer;
   readonly fx:FxSystem;
   private readonly scene:Phaser.Scene;
   mapRenderer = new MapRenderer();
@@ -112,7 +114,7 @@ export class GameRenderer {
     this.scene=scene;this.canvas=scene.game.canvas;this.audio=audio;
     this.zoom=battleCameraZoom(this.viewW);
     this.camera=scene.cameras.main;this.camera.setZoom(this.zoom*rasterDensity).setRoundPixels(false);
-    this.layers=new BattleLayers(scene);
+    this.layers=scene.game.renderer.type===Phaser.WEBGL?new WebGLBattleLayers(scene):new BattleLayers(scene);
     this.fx=new FxSystem(scene);
     this.applyCamera();
   }
@@ -132,6 +134,7 @@ export class GameRenderer {
     }
     this.clampCamera();this.applyCamera();
   }
+  get nativeWebGL():boolean{return this.scene.game.renderer.type===Phaser.WEBGL;}
   get nameplateDensity():number{return Math.max(1,Math.ceil(this.rasterDensity*this.zoom));}
   get viewW():number{return this.scene.scale.width/this.rasterDensity;}
   get viewH():number{return this.scene.scale.height/this.rasterDensity;}
@@ -314,9 +317,9 @@ export class GameRenderer {
 
   updateCursor(): void { return renderAim.updateCursor(this); }
 
-  drawMinion(ctx: CanvasRenderingContext2D, m: SnapshotMinion, ip: InterpPos): void { return renderActors.drawMinion(this, ctx, m, ip); }
+  drawMinion(ctx: CanvasRenderingContext2D, m: SnapshotMinion, ip: InterpPos,native?:NativeSpritePainter): void { return renderActors.drawMinion(this, ctx, m, ip,native); }
 
-  drawChampion(ctx: CanvasRenderingContext2D, p: SnapshotPlayer, ip: InterpPos): void { return renderActors.drawChampion(this, ctx, p, ip); }
+  drawChampion(ctx: CanvasRenderingContext2D, p: SnapshotPlayer, ip: InterpPos,native?:NativeSpritePainter): void { return renderActors.drawChampion(this, ctx, p, ip,native); }
 
   drawWStackRings(
     ctx: CanvasRenderingContext2D,
@@ -327,7 +330,7 @@ export class GameRenderer {
     radius: number
   ): void { return renderActors.drawWStackRings(this, ctx, x, y, stacks, color, radius); }
 
-  drawChampionNameplate(ctx: CanvasRenderingContext2D, p: SnapshotPlayer, ip: InterpPos): void { return renderActors.drawChampionNameplate(this, ctx, p, ip); }
+  drawChampionNameplate(ctx: CanvasRenderingContext2D, p: SnapshotPlayer, ip: InterpPos,nativeBadge=false): void { return renderActors.drawChampionNameplate(this, ctx, p, ip,nativeBadge); }
 
   drawUnitBar(
     ctx: CanvasRenderingContext2D,
@@ -342,9 +345,10 @@ export class GameRenderer {
     magicShield = 0
   ): void { return renderActors.drawUnitBar(this, ctx, centerX, y, hp, maxHp, shield, w, color, segmented, magicShield); }
 
-  drawVfx(ctx: CanvasRenderingContext2D, dt: number): void { return renderEffects.drawVfx(this, ctx, dt); }
+  advanceEffects(dt:number):void{renderEffects.advanceEffects(this,dt);}
+  drawVfx(ctx: CanvasRenderingContext2D,view?:WorldViewport,native?:ReadonlySet<ActiveVfx>): void { return renderEffects.drawVfx(this, ctx,view,native); }
 
-  drawFloatingTexts(ctx: CanvasRenderingContext2D, dt: number): void { return renderEffects.drawFloatingTexts(this, ctx, dt); }
+  drawFloatingTexts(ctx: CanvasRenderingContext2D,view?:WorldViewport): void { return renderEffects.drawFloatingTexts(this, ctx,view); }
 
   drawMinimap(ctx: CanvasRenderingContext2D): void { return drawMinimap(this, ctx); }
 }

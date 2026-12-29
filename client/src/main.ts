@@ -170,14 +170,19 @@ function bootBattle(scene:Phaser.Scene){
 void Promise.all([loadViV2Art(),loadHeroV2Art(),loadWorldUnitArt()]).then(([viOk,rosterOk,worldOk])=>{
   if(!worldOk)console.warn('World unit V2 artwork unavailable; using missing-asset markers.');
   if(!viOk||!rosterOk)console.warn('Some V2 sprites are unavailable; using temporary missing texture markers.');
+  const rendererMode=new URLSearchParams(location.search).get('renderer');
+  // Phaser requires an explicit renderer when an existing canvas is supplied.
+  const probe=rendererMode!=='canvas'&&rendererMode!=='webgl'?document.createElement('canvas').getContext('webgl',{failIfMajorPerformanceCaveat:true}):null;
+  const rendererType=rendererMode==='webgl'||probe?Phaser.WEBGL:Phaser.CANVAS;
+  probe?.getExtension('WEBGL_lose_context')?.loseContext();
   const game=new Phaser.Game({
-  type:Phaser.CANVAS,
+  type:rendererType,
   canvas:document.getElementById('game-canvas') as HTMLCanvasElement,
   width:Math.round(window.innerWidth*rasterDensity),height:Math.round(window.innerHeight*rasterDensity),
   backgroundColor:'#071222',
   pixelArt:true,
   desynchronized:true,
-  clearBeforeRender:false,
+  clearBeforeRender:rendererType!==Phaser.CANVAS,
   scale:{mode:Phaser.Scale.NONE,zoom:1/rasterDensity},
   scene:[BattleScene],
 });

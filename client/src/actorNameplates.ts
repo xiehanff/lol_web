@@ -30,6 +30,7 @@ export class ActorNameplates {
         ctx.setTransform(density,0,0,density,0,0);badge(ctx,label,color,1,1,w);this.cache.set(key,{canvas:c,width:w+2});}];
     }));
   }
+  cachedBadge(p:SnapshotPlayer,density:number):Cached|undefined{return this.cache.get(nameplateKey(p,density));}
   draw(ctx:CanvasRenderingContext2D,p:SnapshotPlayer,density:number,centerX:number,y:number):void{
     const cached=this.cache.get(nameplateKey(p,density));
     if(cached){ctx.imageSmoothingEnabled=true;ctx.drawImage(cached.canvas,centerX-cached.width/2,y-1,cached.width,HEIGHT);return;}

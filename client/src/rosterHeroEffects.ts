@@ -1,3 +1,4 @@
+import {pointInView,type WorldViewport} from './worldViewport';
 import {softDisc} from './skillVisualField';
 import {drawAkaliV2Shuriken,drawAkaliV2Smoke} from './akaliV2Effects';
 import {drawJinxRocketV2,drawJinxV2Aura} from './jinxV2Effects';
@@ -137,10 +138,11 @@ export function drawRosterZone(owner:GameRenderer,ctx:CanvasRenderingContext2D,z
 
 /** Only snapshot active flags drive these cosmetic buff/guard cues. No range
  * rings are invented for attacks or damage that lacks a zone/geometry. */
-export function drawRosterAuras(owner:GameRenderer,ctx:CanvasRenderingContext2D):void{
-  for(const p of owner.snapshot?.players??[]){
+export function drawRosterAuras(owner:GameRenderer,ctx:CanvasRenderingContext2D,view?:WorldViewport,only?:import('./protocol').SnapshotPlayer):void{
+  for(const p of only?[only]:owner.snapshot?.players??[]){
     if(!p.alive)continue;
     const v=owner.interp.get(p.id)??p,skill=p.skills;
+    if(view&&!pointInView(view,v.x,v.y,Math.max(180,...Object.values(skill).flatMap(s=>typeof s==='object'&&s?.active?[s.geometry?.range??0]:[]))+80))continue;
     ctx.save();
     const r=Math.max(1,p.radius);
     drawJinxWGuide(ctx,p,v,owner.animClock);

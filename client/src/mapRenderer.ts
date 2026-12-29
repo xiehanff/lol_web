@@ -34,19 +34,23 @@ export class MapRenderer {
     this.warmup.replace([...this.tiles.prepare(map),...this.bushArt.prepare(map)]);
   }
   dispose():void{this.warmup.replace([]);this.tiles.dispose();}
+  terrainSprites(map:MapConfig,x:number,y:number,width:number,height:number){
+    this.prepare(map);return this.tiles.visibleSprites(map,{x,y,width,height});
+  }
   drawBackground(ctx:CanvasRenderingContext2D,map:MapConfig,x:number,y:number,width:number,height:number):void{
     this.prepare(map);this.tiles.draw(ctx,map,{x,y,width,height});
   }
 
+  nativeBushes(map:MapConfig,x:number,y:number,time:number,view:WorldViewport){return this.bushArt.nativeSprites(map,x,y,time,view);}
   drawBushes(
     ctx: CanvasRenderingContext2D,
     map: MapConfig,
     localPlayerX: number,
     localPlayerY: number,
     time: number,
-    view:WorldViewport
+    view:WorldViewport,missingOnly=false
   ): void {
-    this.bushArt.draw(ctx,map,localPlayerX,localPlayerY,time,view);
+    this.bushArt.draw(ctx,map,localPlayerX,localPlayerY,time,view,missingOnly);
   }
 
   drawRelics(ctx: CanvasRenderingContext2D, relics: SnapshotRelic[], time: number,view:WorldViewport): void {
@@ -108,14 +112,17 @@ export class MapRenderer {
     }
   }
 
-  updateAndDrawSnow(ctx: CanvasRenderingContext2D, dt: number, worldW: number, worldH: number,view:WorldViewport): void {
-    ctx.save();
-    ctx.fillStyle = '#e0f2fe';
+  advanceSnow(dt:number,worldW:number,worldH:number):void{
+    for(const f of this.snowflakes){
+      f.x+=f.vx*dt;f.y+=f.vy*dt;
+      if(f.x<0)f.x+=worldW;
+      if(f.y>worldH)f.y-=worldH;
+    }
+  }
+  visibleSnow(view:WorldViewport){return this.snowflakes.filter(f=>pointInView(view,f.x,f.y,f.s));}
+  drawSnow(ctx:CanvasRenderingContext2D,view:WorldViewport):void{
+    ctx.save();ctx.fillStyle='#e0f2fe';
     for (const f of this.snowflakes) {
-      f.x += f.vx * dt;
-      f.y += f.vy * dt;
-      if (f.x < 0) f.x += worldW;
-      if (f.y > worldH) f.y -= worldH;
       if(!pointInView(view,f.x,f.y,f.s))continue;
       ctx.globalAlpha = f.a;
       ctx.fillRect(Math.round(f.x), Math.round(f.y), f.s, f.s);

@@ -10,6 +10,7 @@ export const TILE_WORLD=TILE_PX*SCALE;
 export const TILE_VARIANTS=3;
 type Bounds={x:number;y:number;width:number;height:number};
 export type MapTile={index:number;x:number;width:number};
+export type TerrainSprite={key:string;kind:'deck'|'abyss'|'mark'|'rail';x:number;y:number;width:number;height:number;source?:HTMLCanvasElement|ImageBitmap;sourceWidth?:number;bridgeTop?:number;bridgeBottom?:number};
 /** Enumerate only intersecting bands, regardless of world length. */
 export function visibleMapTiles(left:number,right:number,viewLeft:number,viewRight:number):MapTile[]{
   const first=Math.max(0,Math.floor((viewLeft-left)/TILE_WORLD)),last=Math.min(Math.ceil((right-left)/TILE_WORLD)-1,Math.ceil((viewRight-left)/TILE_WORLD)-1);
@@ -76,6 +77,22 @@ export class MapTiles {
   dispose():void{
     this.generation++;for(const band of [...this.bands,this.abyss])if(band&&'close' in band)band.close();
     this.bands=[];this.marks=[];this.abyss=undefined;
+  }
+  visibleSprites(map:MapConfig,view:Bounds):TerrainSprite[]{
+    const left=view.x,right=view.x+view.width,top=view.y,bottom=view.y+view.height;
+    const result:TerrainSprite[]=[];
+    const add=(tile:MapTile,deck:boolean)=>{
+      const source=deck?this.bands[tile.index]??this.bands[0]:this.abyss;
+      result.push({key:'tile:'+tile.x,kind:deck?'deck':'abyss',x:tile.x,y:0,width:tile.width,height:map.worldH,source,sourceWidth:tile.width/SCALE,bridgeTop:map.bridgeTop,bridgeBottom:map.bridgeBottom});
+    };
+    for(const tile of visibleMapTiles(0,map.bridgeLeft,left,right))add(tile,false);
+    for(const tile of visibleMapTiles(map.bridgeRight,map.worldW,left,right))add(tile,false);
+    for(const tile of visibleMapTiles(map.bridgeLeft,map.bridgeRight,left,right))add(tile,true);
+    for(const [i,m] of this.marks.entries())if(m.x+m.width>left&&m.x<right&&m.y+m.height>top&&m.y<bottom)
+      result.push({key:'mark:'+i,kind:'mark',x:m.x,y:m.y,width:m.width,height:m.height,source:m.canvas});
+    for(const x of [map.bridgeLeft,map.bridgeRight])if(x>=left-10&&x<=right+10)
+      result.push({key:'rail:'+x,kind:'rail',x:x-3,y:map.bridgeTop,width:6,height:map.bridgeBottom-map.bridgeTop});
+    return result;
   }
   draw(ctx:CanvasRenderingContext2D,map:MapConfig,view:Bounds):void{
     const left=Math.max(0,view.x),right=Math.min(map.worldW,view.x+view.width),top=Math.max(0,view.y),bottom=Math.min(map.worldH,view.y+view.height);
