@@ -1,11 +1,13 @@
 /// <reference types="vite/client" />
+import {decodeAtlas,releaseAtlas,type DecodedAtlas} from './decodedAtlas';
 import type {ChampionId,ThemeColorDef} from './protocol';
 import type {HeroPose} from './heroArt';
 import {ART_DIRECTIONS,type ArtDirection} from './heroArtFrames';
 import {validHeroV2Manifest,heroV2Column,heroV2SpriteSize,heroV2NativeCell,HERO_V2_ATLAS_DENSITY,type HeroV2Manifest} from './heroV2Manifest';
+import type {BattleSprite} from './battleSprite';
 import {DETAIL_DENSITY,heroDetailAtlas,syncDetailAtlases,type DetailSpec} from './heroDetailAtlas';
 const manifests=new Map<ChampionId,HeroV2Manifest>();
-const atlases=new Map<ChampionId,HTMLImageElement>();
+const atlases=new Map<ChampionId,DecodedAtlas>();
 const loads=new Map<ChampionId,Promise<boolean>>();
 for(const m of Object.values(import.meta.glob<HeroV2Manifest>('./heroV2Manifests/*.json',{eager:true,import:'default'}))){
   if(validHeroV2Manifest(m)){manifests.set(m.id,m);}
@@ -23,14 +25,27 @@ function load(id:ChampionId,m:HeroV2Manifest):Promise<boolean>{
   const old=loads.get(id);if(old)return old;
   const p=new Promise<boolean>(resolve=>{
     const im=new Image();
-    const finish=(ok:boolean)=>{clearTimeout(timer);im.onload=im.onerror=null;if(ok)atlases.set(id,im);resolve(ok);};
-    const timer=setTimeout(()=>finish(false),15000);
-    im.onload=()=>{if(im.naturalWidth!==m.columns*heroV2NativeCell(m)||im.naturalHeight!==4*heroV2NativeCell(m)){finish(false);return;}void im.decode().then(()=>finish(true),()=>finish(false));};
-    im.onerror=()=>finish(false);im.src='/art/'+id+'-v2/atlas.png?rev='+encodeURIComponent(m.revision)+'&density='+HERO_V2_ATLAS_DENSITY;
+    const finish=(value?:DecodedAtlas)=>{if(finished){if(value)releaseAtlas(value);return;}finished=true;clearTimeout(timer);im.onload=im.onerror=null;if(value)atlases.set(id,value);resolve(!!value);};
+    let finished=false;
+    const timer=setTimeout(()=>finish(),15000);
+    im.onload=()=>{if(im.naturalWidth!==m.columns*heroV2NativeCell(m)||im.naturalHeight!==4*heroV2NativeCell(m)){finish();return;}void decodeAtlas(im).then(finish,()=>finish());};
+    im.onerror=()=>finish();im.src='/art/'+id+'-v2/atlas.png?rev='+encodeURIComponent(m.revision)+'&density='+HERO_V2_ATLAS_DENSITY;
   });
   loads.set(id,p);return p;
 }
 export async function loadHeroV2Art(){return (await Promise.all([...manifests].map(([id,m])=>load(id,m)))).every(Boolean);}
+/** Select the exact authored frame at its native resolution. */
+export function battleHeroFrame(id:ChampionId,pose:HeroPose,direction:ArtDirection,scale:number,empowered:boolean,bladeGlow:number):BattleSprite|null{
+  const high=heroDetailAtlas(id),atlas=high??atlases.get(id),m=manifests.get(id);
+  if(!atlas||!m)return null;
+  const cell=high?(m.cellSize??64)*DETAIL_DENSITY:heroV2NativeCell(m);
+  const size=heroV2SpriteSize(m,scale),col=heroV2Column(m,pose,empowered,bladeGlow);
+  const turn=id==='garen'&&pose.startsWith('spin')?Number(pose.slice(-1))-1:0;
+  const frame:BattleSprite={image:atlas,width:size,height:size,source:{x:col*cell,y:((ART_DIRECTIONS.indexOf(direction)+turn)%4)*cell,size:cell}};
+  if(pose==='death'&&m.poses.death===undefined)frame.deathAngle=direction==='left'?-Math.PI/2:Math.PI/2;
+  if(pose==='breathe'&&m.poses.breathe===undefined)frame.offsetY=-1/(m.cellSize??64);
+  return frame;
+}
 export function drawHeroV2Sprite(id:ChampionId,color:ThemeColorDef,pose:HeroPose,direction:ArtDirection,scale:number,empowered:boolean,bladeGlow:number,detail=false):HTMLCanvasElement|null{
   const high=detail?heroDetailAtlas(id):undefined;
   const atlas=high??atlases.get(id),m=manifests.get(id);if(!atlas||!m)return null;

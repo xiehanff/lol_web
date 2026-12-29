@@ -54,12 +54,14 @@ test('leaving prediction settles toward latest authority instead of jumping back
   assert.ok(before-shown.x<15,trigger+': '+(before-shown.x));
  }
 });
-test('authoritative dash, death and respawn bypass cosmetic corrections',()=>{
+test('dash interpolates one authority tick; death and respawn snap',()=>{
  const predictor=new LocalMovementPrediction();
  predictor.observe({allowed:true,target:{x:900,y:100}},0,p);
  predictor.advance(.08,p,map,[]);
  const dash={...p,x:155,anim:'dash' as const,dashKind:'hero_dash' as const};
  predictor.observe({allowed:false,target:null},1,dash);
+ const mid=predictor.advance(1/60,dash,map,[]).x;
+ assert.ok(mid>100&&mid<155);
  assert.equal(predictor.advance(1/60,dash,map,[]).x,155);
  const dead={...dash,alive:false};predictor.observe({allowed:false,target:null},1,dead);
  assert.equal(predictor.advance(1/60,dead,map,[]).x,155);
@@ -193,4 +195,22 @@ test('unconfirmed reverse move respects the 120ms cap even while an older walk t
   let shown=me;
   for(let i=0;i<14;i++)shown=g.advance(1/60,me,map,[]);
   assert.ok(me.x-shown.x<=300*.12+1e-6,'unconfirmed reversal exceeded 120ms cap: '+(me.x-shown.x));
+});
+
+test('continuous dash has a nonzero stride on every 60Hz frame, then lands exactly',()=>{
+ const g=new LocalMovementPrediction();g.observe({allowed:true,target:null},0,p);g.advance(1/60,p,map,[]);
+ let previous=100;
+ for(let tick=1;tick<=6;tick++){
+  const dash={...p,x:100+tick*40,anim:'dash' as const,dashKind:'hero_dash' as const};
+  g.observe({allowed:false,target:null},tick,dash);
+  for(let i=0;i<2;i++){const x=g.advance(1/60,dash,map,[]).x;assert.equal(x-previous,20);previous=x;}
+ }
+ const landed={...p,x:350};g.observe({allowed:true,target:null},7,landed);
+ assert.equal(g.advance(1/60,landed,map,[]).x,345);assert.equal(g.advance(1/60,landed,map,[]).x,350);
+});
+
+test('mobile cast keeps its authored action pose during predicted walking',()=>{
+ const g=new LocalMovementPrediction(),me={...p,anim:'cast' as const,castSkill:'R' as const};
+ g.observe({allowed:true,target:{x:900,y:100}},0,me);g.advance(1/60,me,map,[]);
+ assert.equal(g.pose(me).anim,'cast');assert.equal(g.pose(me).castSkill,'R');
 });

@@ -7,8 +7,8 @@ const pick=<T>(r:()=>number,values:readonly T[]):T=>values[Math.floor(r()*values
 const round=Math.round;
 
 /** Layered dark chasm. Rock shelves are intentionally below the bridge's surface. */
-export function drawAbyss(rect:Rect,{worldW:w,worldH:h,top,bottom}:BridgeBounds):void{
-  const rand=randSource(559723);
+export function drawAbyss(rect:Rect,{worldW:w,worldH:h,top,bottom}:BridgeBounds,variant=0):void{
+  const rand=randSource(559723+variant*101);
   rect(0,0,w,h,'#091522');
   // Light from the frozen ravine is strongest near the distant skyline.
   for(let y=0;y<h;y+=4){
@@ -39,8 +39,8 @@ export function drawAbyss(rect:Rect,{worldW:w,worldH:h,top,bottom}:BridgeBounds)
 type Point={x:number;y:number};
 /** Connected, irregular paving mesh. Identical shared vertices prevent holes,
  * but gentle jitter, wedge cuts and split stones break every long masonry seam. */
-export function bridgeSlabs({left,right,top,bottom}:BridgeBounds):Point[][]{
-  const random=randSource(8046325),cols=Math.max(1,Math.ceil((right-left)/64));
+export function bridgeSlabs({left,right,top,bottom}:BridgeBounds,variant=0):Point[][]{
+  const random=randSource(8046325+variant*101),cols=Math.max(1,Math.ceil((right-left)/64));
   const rows=Math.max(1,Math.round((bottom-top)/35)),grid:Point[][]=[];
   for(let r=0;r<=rows;r++){
     const t=r/rows,depth= .82*t+.18*t*t,baseY=top+(bottom-top)*depth;
@@ -48,7 +48,7 @@ export function bridgeSlabs({left,right,top,bottom}:BridgeBounds):Point[][]{
     for(let c=0;c<=cols;c++){
       const tx=c/cols,edge=c===0||c===cols;
       const x=edge?(c===0?left:right):left+(right-left)*tx+(random()-.5)*21;
-      const y=r===0?top:r===rows?bottom:baseY+(random()-.5)*18;
+      const y=r===0?top:r===rows?bottom:edge?baseY:baseY+(random()-.5)*18;
       row.push({x:round(x),y:round(y)});
     }
     grid.push(row);
@@ -70,12 +70,12 @@ export function bridgeSlabs({left,right,top,bottom}:BridgeBounds):Point[][]{
 /** A floor, not brick masonry: worn polygonal flagstones, broad bevels, no
  * dark horizontal bands crossing the walking plane. Depth increases gently
  * towards camera; the entire deck still uses its authoritative rectangle. */
-export function drawBridgeDeck(ctx:CanvasRenderingContext2D,rect:Rect,bounds:BridgeBounds):void{
+export function drawBridgeDeck(ctx:CanvasRenderingContext2D,rect:Rect,bounds:BridgeBounds,variant=0):void{
   const {left,right,top,bottom}=bounds;
-  const rand=randSource(8090231),palette=['#586973','#53636d','#576974','#5b6d75','#52646e','#64737b','#52666f','#596a71'];
+  const rand=randSource(8090231+variant*101),palette=['#586973','#53636d','#576974','#5b6d75','#52646e','#64737b','#52666f','#596a71'];
   rect(left,top,right-left,bottom-top,'#415460');
   ctx.save();ctx.lineJoin='round';
-  for(const slab of bridgeSlabs(bounds)){
+  for(const slab of bridgeSlabs(bounds,variant)){
     const center=slab.reduce((p,q)=>({x:p.x+q.x/4,y:p.y+q.y/4}),{x:0,y:0});
     const corners=slab.map(p=>({x:p.x+(center.x-p.x)*.022,y:p.y+(center.y-p.y)*.035}));
     const shape=()=>{ctx.beginPath();ctx.moveTo(corners[0].x,corners[0].y);for(const p of corners.slice(1))ctx.lineTo(p.x,p.y);ctx.closePath();};
@@ -112,8 +112,8 @@ export function drawBridgeDeck(ctx:CanvasRenderingContext2D,rect:Rect,bounds:Bri
 
 /** Deck elevation: high far parapet, thin near lip, deep shadowed fascia
  * with actual arches and piers descending into the ravine beneath it. */
-export function drawBridgeElevation(rect:Rect,{left,right,top,bottom,worldH}:BridgeBounds):void{
-  const rand=randSource(122321);
+export function drawBridgeElevation(rect:Rect,{left,right,top,bottom,worldH}:BridgeBounds,endCaps=true,variant=0):void{
+  const rand=randSource(122321+variant*101);
   const width=right-left,available=Math.max(0,worldH-bottom),depth=Math.min(74,Math.max(8,available-8));
   // Outer front shadow and receding wall under the deck.
   rect(left-6,bottom+4,width+12,depth+4,'#0d2031');
@@ -172,5 +172,5 @@ export function drawBridgeElevation(rect:Rect,{left,right,top,bottom,worldH}:Bri
   }
   // Soft contact shadow of the raised rail lies on the deck, not a wall stripe.
   for(let d=0;d<7;d++)rect(left,top+d,width,1,`rgba(18,32,43,${(.20*(1-d/7)).toFixed(3)})`);
-  for(const x of [left-5,right]){rect(x,top,5,bottom-top,'#3a5262');rect(x,top,1,bottom-top,'#7d9aa4');}
+  if(endCaps)for(const x of [left-5,right]){rect(x,top,5,bottom-top,'#3a5262');rect(x,top,1,bottom-top,'#7d9aa4');}
 }

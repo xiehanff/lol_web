@@ -6,7 +6,7 @@ import type {SummonerId} from './summonerSpells.js';
 export type RoomStatus='waiting'|'playing'|'ended';
 export interface RoomMember {
   guestId:string;username:string;team:Team;championId:ChampionId;
-  summoners:[SummonerId,SummonerId];preferredColorId?:string;
+  summoners:[SummonerId,SummonerId];/** @deprecated Fixed team colors; ignored by server. */ preferredColorId?:string;
   ready:boolean;connected:boolean;playerId?:string;
 }
 export interface RoomSummary {
@@ -23,7 +23,7 @@ export type LobbyClientMessage=
   |{type:'room_create';name?:string;training?:boolean}
   |{type:'room_join';roomId:string}
   |{type:'room_leave'}
-  |{type:'room_config';team?:Team|'auto';championId?:ChampionId;summoners?:[SummonerId,SummonerId];preferredColorId?:string}
+  |{type:'room_config';team?:Team|'auto';championId?:ChampionId;summoners?:[SummonerId,SummonerId];/** @deprecated Fixed team colors; ignored by server. */ preferredColorId?:string}
   |{type:'room_ready';ready:boolean}
   |{type:'room_start'}|{type:'room_enter'}|{type:'room_list_request'};
 export type LobbyServerMessage=

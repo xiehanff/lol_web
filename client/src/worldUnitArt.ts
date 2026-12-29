@@ -1,28 +1,28 @@
+import {decodeAtlas,releaseAtlas,type DecodedAtlas} from './decodedAtlas';
 import type {MinionKind,Team} from './protocol';
 
 const ROOT='/art/world-units-v2';
 const MINION_CELL=128,STRUCTURE_CELL=256;
 type WorldMinionKind=MinionKind|'super';
 const MINION_KINDS:WorldMinionKind[]=['melee','caster','cannon','super'];
-let minionAtlas:HTMLImageElement|undefined;
-let structureAtlas:HTMLImageElement|undefined;
-let inhibitorAtlas:HTMLImageElement|undefined;
+let minionAtlas:DecodedAtlas|undefined;
+let structureAtlas:DecodedAtlas|undefined;
+let inhibitorAtlas:DecodedAtlas|undefined;
 let loadPromise:Promise<boolean>|undefined;
 const minionFrames=new Map<string,HTMLCanvasElement>();
 
-function loadAtlas(url:string,cell:number):Promise<HTMLImageElement|undefined>{
+function loadAtlas(url:string,cell:number):Promise<DecodedAtlas|undefined>{
   return new Promise(resolve=>{
     const image=new Image();
     let settled=false;
-    const finish=(value:HTMLImageElement|undefined)=>{
-      if(settled)return;
+    const finish=(value:DecodedAtlas|undefined)=>{
+      if(settled){if(value)releaseAtlas(value);return;}
       settled=true;clearTimeout(timer);image.onload=image.onerror=null;resolve(value);
     };
     const timer=setTimeout(()=>finish(undefined),10000);
     image.onload=()=>{
       if(image.naturalWidth!==cell*3||image.naturalHeight!==cell*2){finish(undefined);return;}
-      if(typeof image.decode==='function')image.decode().then(()=>finish(image),()=>finish(undefined));
-      else finish(image);
+      void decodeAtlas(image).then(finish,()=>finish(undefined));
     };
     image.onerror=()=>finish(undefined);
     image.src=url;

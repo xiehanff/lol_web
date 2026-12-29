@@ -124,3 +124,9 @@ test('hero roster exposes every catalog entry, including the latest hero, in tra
     assert.match(filtered,/data-champ="braum"/);
   }
 });
+
+test('room offers fixed faction identity and no player color selector',()=>{
+ const html=lobbyMarkup(model(room('waiting',[member('host'),member('friend')])));
+ assert.doesNotMatch(html,/data-action="color"|color-palette|主题色/);
+ assert.match(html,/#3b82f6/);assert.match(html,/#ef4444/);
+});

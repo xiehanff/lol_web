@@ -49,9 +49,6 @@
 .room-current button.champ-card:disabled{cursor:default;}
 .room-current .summoner-fieldset{border:0;min-width:0;}
 .room-current .summoner-fieldset:disabled{opacity:.7;}
-.room-current .room-color-group{display:flex;flex-direction:row;align-items:center;flex-wrap:wrap;gap:8px;}
-.room-current .room-color-group .color-palette{margin:0;}
-.room-current .color-swatch:disabled{cursor:default;}
 .room-start-footer{border-top:1px solid #415879;padding:10px 0 0;}
 .room-start-footer strong{font-size:15px;color:#e9dcbb;}
 .room-action-buttons{display:flex;gap:8px;}

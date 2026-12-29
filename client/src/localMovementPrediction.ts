@@ -21,7 +21,11 @@ export class LocalMovementPrediction {
   private lastAlive?:boolean;
   private lastAuthority?:Point;
   private direction?:number;
-  reset():void{this.pending=undefined;this.state=undefined;this.shown=undefined;this.age=0;this.lastAlive=undefined;this.lastAuthority=undefined;this.direction=undefined;}
+  private forcedFrom?:Position;
+  private forcedTo?:Position;
+  private forcedElapsed=0;
+  private forcedEnding=false;
+  reset():void{this.pending=undefined;this.state=undefined;this.shown=undefined;this.age=0;this.lastAlive=undefined;this.lastAuthority=undefined;this.direction=undefined;this.forcedFrom=this.forcedTo=undefined;this.forcedElapsed=0;this.forcedEnding=false;}
   input(data:BattleClientMessage,seq:number,me?:SnapshotPlayer|null):void{
     if(data.type==='cast'&&me?.skills[data.skill]?.moveWhileCasting||data.type==='cast_start'&&(me?.championId==='vi'||me?.championId==='pantheon'))return;
     if(data.type==='move'&&typeof data.x==='number'&&typeof data.y==='number'){
@@ -36,7 +40,17 @@ export class LocalMovementPrediction {
     if(this.pending&&this.pending.seq<=ack)this.pending=undefined;
     const teleported=this.lastAuthority&&Math.hypot(me.x-this.lastAuthority.x,me.y-this.lastAuthority.y)>AUTHORITY_SNAP;
     const forced=forcedMotion(me);
-    if(!me.alive||me.alive!==this.lastAlive||teleported||forced){this.shown=position(me);}
+    if(!me.alive||me.alive!==this.lastAlive||teleported){this.shown=position(me);this.forcedFrom=this.forcedTo=undefined;this.forcedEnding=false;}
+    else if(!forced&&this.forcedEnding){this.forcedFrom=this.forcedTo=undefined;this.forcedEnding=false;}
+    else if(forced||this.forcedTo){
+      this.forcedEnding=!forced;
+      // Authority is 30Hz while the renderer normally runs at 60Hz. Present
+      // each actual dash/knockback segment over one tick rather than snapping
+      // twice per 60Hz frame pair. No prediction beyond a received endpoint.
+      if(forced||me.x!==this.forcedTo?.x||me.y!==this.forcedTo?.y||me.z!==this.forcedTo?.z){
+        this.forcedFrom=this.shown??position(me);this.forcedTo=position(me);this.forcedElapsed=0;
+      }
+    }
     if(!me.alive||teleported||forced||!state?.allowed)this.pending=undefined;
     this.lastAlive=me.alive;this.lastAuthority={x:me.x,y:me.y};
   }
@@ -45,8 +59,15 @@ export class LocalMovementPrediction {
     this.direction=undefined;
     const state=this.state;
     // Local presentation never falls back to the remote interpolation buffer.
-    // Forced displacements, respawns and teleports use the new authoritative position.
-    if(!me.alive||forcedMotion(me)){this.shown=position(me);return {...this.shown};}
+    // Forced displacements interpolate received endpoints; respawns and teleports snap.
+    if(!me.alive){this.shown=position(me);return {...this.shown};}
+    if(this.forcedFrom&&this.forcedTo){
+      this.forcedElapsed+=dt;const t=Math.min(1,this.forcedElapsed*30),a=this.forcedFrom,b=this.forcedTo;
+      this.shown={x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,z:a.z+(b.z-a.z)*t};
+      if(t===1&&!forcedMotion(me)){this.forcedFrom=this.forcedTo=undefined;this.forcedEnding=false;}
+      return {...this.shown};
+    }
+    if(forcedMotion(me)){this.shown=position(me);return {...this.shown};}
     if(!state||!state.allowed||this.pending?.kind==='other'){
       return this.settle(dt,me,structures);
     }
@@ -118,7 +139,12 @@ export class LocalMovementPrediction {
     return {...this.shown};
   }
   pose(me:SnapshotPlayer):SnapshotPlayer{
-    if(this.direction!==undefined)return {...me,anim:'walk',facing:this.direction};
+    if(this.direction!==undefined){
+      // Walking and a mobile cast can coexist. Do not hide a server-confirmed
+      // cast pose merely because local movement was predicted this frame.
+      if(me.anim==='cast'&&me.castSkill)return me;
+      return {...me,anim:'walk',facing:this.direction};
+    }
     if(this.pending?.kind==='stop'&&this.shown&&(this.pending.age<=INPUT_TIMEOUT||this.age>INPUT_TIMEOUT))return {...me,anim:'idle'};
     return me;
   }

@@ -6,7 +6,7 @@ import {
   CHAMPIONS, XP_REWARDS,
   COMBAT_TUNING, GROWTH_CAPS,
   VAYNE_Q,
-  VI_Q,
+  VI_Q, VI_E,
   basicAttackOf,resourceTypeOf
 } from './champions.js';
 import {
@@ -253,7 +253,9 @@ export function updatePlayer(ctx: GameRoom, p: PlayerEntity, dt: number): void {
       if (p.aaWindup <= 0) {
         const tgt = p.aaWindupTargetId ? ctx.getUnit(p.aaWindupTargetId) : null;
         p.aaWindupTargetId = null;
-        if (tgt && tgt.alive && (tgt.kind !== 'player' || ctx.isEnemyVisibleToTeam(tgt, p.team)) && Math.hypot(tgt.x - p.x, tgt.y - p.y) <= p.stats.range + tgt.radius + (tgt.kind === 'structure' ? 0 : basicAttackOf(p.championId).windupTolerance)) {
+        // E armed during an ordinary swing must not retroactively extend its range.
+        const range=p.stats.range-(p.championId==='vi'&&p.viEEmpowered&&!p.aaEmpoweredSnapshot?VI_E.bonusRange:0);
+        if (tgt && tgt.alive && (tgt.kind !== 'player' || ctx.isEnemyVisibleToTeam(tgt, p.team)) && Math.hypot(tgt.x - p.x, tgt.y - p.y) <= range + tgt.radius + (tgt.kind === 'structure' ? 0 : basicAttackOf(p.championId).windupTolerance)) {
           ctx.firePlayerAutoAttack(p, tgt, p.aaEmpoweredSnapshot);
         }
       }
@@ -327,7 +329,7 @@ export function updatePlayer(ctx: GameRoom, p: PlayerEntity, dt: number): void {
     }
   }
 
-export function firePlayerAutoAttack(ctx: GameRoom, p: PlayerEntity, target: CombatUnit, _snapshotFlag: boolean): void {
+export function firePlayerAutoAttack(ctx: GameRoom, p: PlayerEntity, target: CombatUnit, snapshotFlag: boolean): void {
     if(!p.alive||p.charm||!target.alive||(target.kind==='player'&&isUntargetable(target))||heroKitFor(p.championId)?.canAttack?.(p)===false)return;
     // Blind consumes the actual attack, but the fired attack misses.
     if((p.blindRemaining??0)>0){ctx.emitEffect({kind:'text',x:p.x,y:p.y-42,text:'未命中',color:'#f5dda0'},{subjectId:p.id});return;}
@@ -385,11 +387,12 @@ export function firePlayerAutoAttack(ctx: GameRoom, p: PlayerEntity, target: Com
 
     if(p.championId==='vi'){
       // Preserve the actual consumed empowerment for the strike's visual phase.
-      p.aaEmpoweredSnapshot=p.viEEmpowered&&p.ranks.E>0;
+      const empowered=snapshotFlag&&p.viEEmpowered&&p.ranks.E>0;
+      p.aaEmpoweredSnapshot=empowered;
       const hit=basicAttackDamage(p,target,p.stats.ad);
       applyDamage(ctx,p,target,hit.damage,'physical','aa',hit.critical);
       if(!p.alive)return;
-      if (p.viEEmpowered && p.ranks.E > 0) {
+      if (empowered) {
         p.viEEmpowered = false;
         triggerViEShockwave(ctx, p, target);
       } else {

@@ -19,7 +19,7 @@ import {
   RELIC_INITIAL_SPAWN,
   STRUCTURE_CONFIGS,
   THEME_COLORS,
-  generateFallbackColor,
+  teamThemeColor,
   getMapConfig,
   type ThemeColorDef
 } from './constants.js';
@@ -206,21 +206,6 @@ export function getUsedColorIds(ctx: GameRoom, excludePlayerId?: string): Set<st
     return used;
   }
 
-export function allocateColor(ctx: GameRoom, preferredId?: string, excludePlayerId?: string): ThemeColorDef {
-    const used = ctx.getUsedColorIds(excludePlayerId);
-    if (preferredId && !used.has(preferredId)) {
-      const found = THEME_COLORS.find((c) => c.id === preferredId);
-      if (found) return found;
-    }
-    for (const c of THEME_COLORS) {
-      if (!used.has(c.id)) return c;
-    }
-    while (true) {
-      const fb = generateFallbackColor(ctx.customColorIdx++);
-      if (!used.has(fb.id)) return fb;
-    }
-  }
-
 export function pickAutoTeam(ctx: GameRoom): Team {
     let blue = 0;
     let red = 0;
@@ -336,7 +321,7 @@ export function createPlayerEntity(id:string,ws:WebSocket,color:ThemeColorDef):P
     };
 }
 export function handleConnect(ctx:GameRoom,ws:WebSocket,devAllowed=false):string{
-    const id=`p_${ctx.nextEntityId++}`,color=ctx.allocateColor();
+    const id=`p_${ctx.nextEntityId++}`,color=teamThemeColor('blue');
     const player=createPlayerEntity(id,ws,color);
     if(ctx.devToolsEnabled&&devAllowed)player.devTraining={noCooldown:false,infiniteResource:false};
     ctx.players.set(id, player);

@@ -9,16 +9,16 @@ const welcome=(r:unknown=null)=>({type:'lobby_welcome',guestId:'guest',champions
 function setup(){
   const commands:ClientOutboundMessage[]=[];
   const statuses:string[]=[];
-  const lab=new ArtLabSession('akali','azure',cmd=>commands.push(cmd),s=>statuses.push(s));
+  const lab=new ArtLabSession('akali',cmd=>commands.push(cmd),s=>statuses.push(s));
   const receive=(msg:unknown)=>lab.receive(msg as ServerMessage);
   return {commands,statuses,receive};
 }
-test('lab creates only private training, waits for champion and color ack, initializes once',()=>{
+test('lab creates only private training, waits for champion ack, initializes once',()=>{
   const {commands,receive}=setup();
   receive(welcome());receive({type:'room_state',room:null});
   assert.deepEqual(commands,[{type:'room_create',training:true}]);
   receive({type:'room_state',room:room()});receive({type:'room_state',room:room()});
-  assert.deepEqual(commands[1],{type:'room_config',championId:'akali',preferredColorId:'azure',team:'blue'});
+  assert.deepEqual(commands[1],{type:'room_config',championId:'akali',team:'blue'});
   receive({type:'room_state',room:room('akali','azure')});receive({type:'room_state',room:room('akali','azure')});
   assert.deepEqual(commands[2],{type:'room_start'});assert.equal(commands.length,3);
   receive({type:'welcome',devToolsEnabled:true,playerId:'me'});

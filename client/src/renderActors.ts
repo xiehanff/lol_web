@@ -1,3 +1,4 @@
+import {paintBattleSprite} from './battleSprite';
 import {drawAnnieReadyAura,drawTibbersAura} from './annieV2Effects';
 import {drawAsheV2Aura} from './asheV2Art';
 import {drawBlitzV2Aura} from './blitzV2Effects';
@@ -39,7 +40,7 @@ export function drawMinion(owner: GameRenderer, ctx: CanvasRenderingContext2D, m
     const flipX = Math.cos(m.facing) < 0;
     const strike=Math.max(0,1-(m.attackProgress??1));
     const pose:HeroPose=strike>.25?'attack':(['walk1','walk2','walk3','walk4'] as const)[Math.floor(owner.animClock*8)%4];
-    const sprite = m.summon?getTibbersSprite(m.team,pose,flipX,directionOf(m.facing),Math.max(1,owner.rasterDensity)):getMinionSprite(m.team,m.kind,flipX,2);
+
     const size=m.radius*(m.summon?3.05:2.25);
     const reach=(m.kind==='melee'||m.kind==='super')?Math.sin(strike*Math.PI*.75)*m.radius*.52:0;
     const dx=Math.cos(m.facing)*reach,dy=Math.sin(m.facing)*reach;
@@ -52,7 +53,9 @@ export function drawMinion(owner: GameRenderer, ctx: CanvasRenderingContext2D, m
     ctx.fill();
 
     ctx.imageSmoothingEnabled = true;ctx.imageSmoothingQuality='high';
-    ctx.drawImage(sprite, Math.round(ip.x - size/2+dx), Math.round(ip.y - size/2 - ip.z - 4+dy),Math.round(size),Math.round(size));
+    const x=Math.round(ip.x-size/2+dx),y=Math.round(ip.y-size/2-ip.z-4+dy),drawSize=Math.round(size);
+    if(m.summon)paintBattleSprite(ctx,getTibbersSprite(m.team,pose,flipX,directionOf(m.facing),Math.max(1,owner.rasterDensity)),x,y,drawSize,drawSize);
+    else ctx.drawImage(getMinionSprite(m.team,m.kind,flipX,2),x,y,drawSize,drawSize);
     if((m.kind==='melee'||m.kind==='super')&&strike>.25){
       ctx.save();ctx.translate(ip.x,ip.y-5-ip.z);ctx.rotate(m.facing);
       ctx.strokeStyle='#fff0bf';ctx.globalAlpha=strike;ctx.lineWidth=3;
@@ -85,7 +88,7 @@ export function drawMinion(owner: GameRenderer, ctx: CanvasRenderingContext2D, m
 export function drawChampion(owner: GameRenderer, ctx: CanvasRenderingContext2D, p: SnapshotPlayer, ip: InterpPos): void {
     const isMe = p.id === owner.localPlayerId;
     const density=p.trainingDummy?1:Math.max(1,owner.rasterDensity);
-    if(!p.alive){const fallen=getBattleChampionSprite(p.championId,p.themeColor,'death',Math.cos(p.facing)<0,2.55*density,false,0,directionOf(p.facing));const w=fallen.width/density,h=fallen.height/density;ctx.drawImage(fallen.image,ip.x-w/2,ip.y-h*.65,w,h);return;}
+    if(!p.alive){ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';const fallen=getBattleChampionSprite(p.championId,p.themeColor,'death',Math.cos(p.facing)<0,2.55*density,false,0,directionOf(p.facing));const w=fallen.width/density,h=fallen.height/density;paintBattleSprite(ctx,fallen,ip.x-w/2,ip.y-h*.65,w,h);return;}
     const pantheonCharging=p.championId==='pantheon'&&!!p.skills.Q.active;
     const facing=pantheonCharging?p.skills.Q.aimAngle??p.facing:(p.championId==='lucian'||p.championId==='missfortune')&&p.skills.R.active?p.skills.R.aimAngle??p.facing:p.championId==='pantheon'&&p.skills.E.active?p.skills.E.aimAngle??p.facing:p.facing;
     const guardFacing=p.championId==='braum'&&p.skills.E.active?p.skills.E.aimAngle??facing:facing;
@@ -136,7 +139,7 @@ export function drawChampion(owner: GameRenderer, ctx: CanvasRenderingContext2D,
     ctx.ellipse(ip.x, ip.y + 3, p.championId === 'malphite' ? 28 : 22, 10, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    // UNIQUE THEME COLOR ground ring (distinguishes identical champions immediately!)
+    // Fixed faction ground ring; sprites retain their authored colors.
     ctx.strokeStyle = p.themeColor.hex;
     ctx.lineWidth = isMe ? 4 : 3;
     ctx.beginPath();
@@ -166,8 +169,8 @@ export function drawChampion(owner: GameRenderer, ctx: CanvasRenderingContext2D,
     const lunge=meleeAttack?(frame==='attack'||frame==='castE'?13:frame==='windup'?-5:0):0;
     const spriteW=sprite.width/density,spriteH=sprite.height/density;
     const spriteX=ip.x-spriteW/2+Math.cos(p.facing)*lunge,spriteY=ip.y-spriteH*(rolling?.80:.91)-ip.z+4+Math.sin(p.facing)*lunge;
-    if(p.dashKind)drawDashSprite(ctx,p,sprite.image,spriteX,spriteY,spriteW,spriteH);
-    else ctx.drawImage(sprite.image,spriteX,spriteY,spriteW,spriteH);
+    if(p.dashKind)drawDashSprite(ctx,p,sprite,spriteX,spriteY,spriteW,spriteH);
+    else paintBattleSprite(ctx,sprite,spriteX,spriteY,spriteW,spriteH);
     if(pantheonCharging)drawPantheonChargeAura(ctx,ip.x,ip.y,p.skills.Q.aimAngle??p.facing,p.skills.Q.chargeRatio??0,owner.animClock);
     drawSyndraCarry(ctx,p,ip,owner.animClock,flipX);
     // Small ground accents and weapon flashes communicate action without obscuring hitboxes.
@@ -253,29 +256,8 @@ export function drawChampionNameplate(owner: GameRenderer, ctx: CanvasRenderingC
 
     drawCombatStatuses(ctx,p.statuses,baseX,baseY-46,owner.animClock);
 
-    // Username (ID) + Champion Name badge with player's fixed team-color swatch!
-    const labelText = `${p.username} · ${p.championName}`;
-    ctx.font = 'bold 12px "PingFang SC", "Microsoft YaHei", monospace';
-    const textW = ctx.measureText(labelText).width;
-    const pillW = Math.ceil(textW + 22);
-    const pillX = baseX - pillW / 2;
-    const pillY = baseY - 30;
-
-    ctx.fillStyle = 'rgba(9, 13, 24, 0.86)';
-    ctx.fillRect(pillX, pillY, pillW, 18);
-    ctx.strokeStyle = teamColor;
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(pillX, pillY, pillW, 18);
-
-    // Team color dot
-    ctx.fillStyle = teamColor;
-    ctx.fillRect(pillX + 4, pillY + 4, 10, 10);
-
-    // Name text
-    ctx.fillStyle = '#f8fafc';
-    ctx.textAlign = 'left';
-    ctx.textBaseline = 'middle';
-    ctx.fillText(labelText, pillX + 18, pillY + 9.5);
+    // Static high-DPI identity badge; health and statuses remain live.
+    owner.nameplates.draw(ctx,p,Math.max(1,owner.rasterDensity),baseX,baseY-30);
 
     // Level badge left of HP bar
     const barW = 86;
@@ -289,7 +271,7 @@ export function drawChampionNameplate(owner: GameRenderer, ctx: CanvasRenderingC
     ctx.strokeRect(barX - 18, barY - 1, 17, 16);
     ctx.fillStyle = '#fef08a';
     ctx.font = 'bold 10px monospace';
-    ctx.textAlign = 'center';
+    ctx.textBaseline='middle';ctx.textAlign = 'center';
     ctx.fillText(String(p.level), barX - 9.5, barY + 7);
 
     // HP bar (emerald = self, sky blue = ally, crimson = enemy)

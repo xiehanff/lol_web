@@ -18,7 +18,7 @@ import {
   getStructureInvulnerable
 } from './combat.js';
 import {
-  THEME_COLORS
+  teamThemeColor
 } from './constants.js';
 import type {
   ClientMessage,
@@ -62,17 +62,7 @@ export function applyBattleMessage(ctx:GameRoom,playerId:string,msg:ClientMessag
       return;
     }
 
-    if (msg.type === 'change_color') {
-      const used = ctx.getUsedColorIds(p.id);
-      if (!used.has(msg.colorId)) {
-        const found = THEME_COLORS.find((c) => c.id === msg.colorId);
-        if (found) {
-          p.themeColor = found;
-          ctx.broadcastLobby();
-        }
-      }
-      return;
-    }
+    if (msg.type === 'change_color') return; // Legacy packet: fixed faction colors.
 
     if (msg.type === 'join') {
       // Reject duplicate joins during a match; do not reset health/cooldowns or change loadout.
@@ -87,7 +77,7 @@ export function applyBattleMessage(ctx:GameRoom,playerId:string,msg:ClientMessag
       p.championId = champId;
       p.championName = CHAMPIONS[champId].name;
       p.team = msg.team === 'blue' || msg.team === 'red' ? msg.team : ctx.pickAutoTeam();
-      p.themeColor = ctx.allocateColor(msg.preferredColorId ?? p.themeColor.id, p.id);
+      p.themeColor = teamThemeColor(p.team);
       const firstJoin = !Array.from(ctx.players.values()).some(other => other.id !== p.id && other.joined&&!other.trainingDummy);
       p.joined = true;
 

@@ -1,3 +1,4 @@
+import {paintBattleSprite,type BattleSprite} from './battleSprite';
 import type {SnapshotPlayer} from './protocol';
 import type {InterpPos} from './renderer';
 import type {HeroPose} from './heroArt';
@@ -45,7 +46,7 @@ export function drawDashTrail(ctx:CanvasRenderingContext2D,p:SnapshotPlayer,ip:I
 
 /** Phase-dependent squash/lean is visual only. The feet anchor to the same
  * interpolated world position and the ground ring never changes size. */
-export function drawDashSprite(ctx:CanvasRenderingContext2D,p:SnapshotPlayer,sprite:HTMLCanvasElement,x:number,y:number,logicalWidth=sprite.width,logicalHeight=sprite.height){
+export function drawDashSprite(ctx:CanvasRenderingContext2D,p:SnapshotPlayer,sprite:BattleSprite,x:number,y:number,logicalWidth=sprite.width,logicalHeight=sprite.height){
   const t=progress(p),alpha=ctx.globalAlpha;
   const forced=p.dashKind==='knockback',rolling=p.dashKind==='vayne_q';
   const middle=Math.sin(Math.PI*t);
@@ -55,8 +56,8 @@ export function drawDashSprite(ctx:CanvasRenderingContext2D,p:SnapshotPlayer,spr
   if(!forced&&middle>.2){
     const a=angle(p),distance=14+middle*12;
     ctx.globalAlpha=alpha*.20*middle;
-    ctx.drawImage(sprite,Math.round(px-Math.cos(a)*distance),Math.round(py-Math.sin(a)*distance),width,height);
+    paintBattleSprite(ctx,sprite,Math.round(px-Math.cos(a)*distance),Math.round(py-Math.sin(a)*distance),width,height);
   }
   ctx.globalAlpha=alpha;
-  ctx.drawImage(sprite,px,py,width,height);
+  paintBattleSprite(ctx,sprite,px,py,width,height);
 }

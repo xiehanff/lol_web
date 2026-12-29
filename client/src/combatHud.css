@@ -28,6 +28,15 @@
   pointer-events: auto;
 }
 
+.battle-fps {
+  color: #a7f3d0;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  min-width: 54px;
+  text-align: center;
+  pointer-events: none;
+}
+
 .mini-btn {
   background: var(--panel);
   border: 1px solid var(--border);

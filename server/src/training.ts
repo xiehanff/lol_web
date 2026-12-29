@@ -1,7 +1,7 @@
 import type {WebSocket} from 'ws';
 import {resourceTypeOf} from './champions.js';
 import {VI_E} from './champions.js';
-import {THEME_COLORS} from './constants.js';
+import {teamThemeColor} from './constants.js';
 import {computeStats} from './combatStats.js';
 import {clampToBridge,checkTerrainCollision} from './physics.js';
 import {createPlayerEntity} from './roomLifecycle.js';
@@ -46,7 +46,7 @@ function spawnDummy(ctx:GameRoom,p:PlayerEntity,x:number,y:number):void{
   if(dummies.length>=MAX_DUMMIES_PER_ROOM||dummies.filter(d=>d.trainingDummy!.ownerId===p.id).length>=MAX_DUMMIES_PER_PLAYER)return;
   const pos=clampToBridge(ctx,x,y,TRAINING_DUMMY_RADIUS+.1);
   if(checkTerrainCollision(ctx,pos.x,pos.y,TRAINING_DUMMY_RADIUS))return;
-  const team=p.team==='blue'?'red':'blue',color=THEME_COLORS.find(c=>c.id===(team==='blue'?'azure':'crimson'))!;
+  const team=p.team==='blue'?'red':'blue',color=teamThemeColor(team);
   const dummy=createPlayerEntity('dummy_'+ctx.nextEntityId++,dummySocket,color);
   dummy.trainingDummy={ownerId:p.id,...pos};dummy.team=team;dummy.joined=true;dummy.alive=true;
   dummy.username='训练假人';dummy.championName='假人';dummy.radius=TRAINING_DUMMY_RADIUS;dummy.x=pos.x;dummy.y=pos.y;

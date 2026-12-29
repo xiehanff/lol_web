@@ -1,10 +1,11 @@
+import type {BattleSprite} from './battleSprite';
 import {IdleWarmup} from './idleWarmup';
 import type { ChampionId, Team, ThemeColorDef, MinionKind } from './protocol';
 
 import type {HeroPose} from './heroArt';
 import type {ArtDirection} from './heroArtFrames';
-import {drawViV2Sprite,viV2Ready} from './viV2Sprite';
-import {drawHeroV2Sprite,heroV2Ready} from './heroV2Sprites';
+import {drawViV2Sprite,viV2Ready,battleViFrame} from './viV2Sprite';
+import {drawHeroV2Sprite,heroV2Ready,battleHeroFrame} from './heroV2Sprites';
 import {heroDetailAtlas} from './heroDetailAtlas';
 import {getWorldMinionSprite,drawWorldStructure} from './worldUnitArt';
 
@@ -30,11 +31,10 @@ function missingHeroSprite(color:ThemeColorDef,scale:number):HTMLCanvasElement{
 }
 
 type SpriteRequest={championId:ChampionId;themeColor:ThemeColorDef;frame:HeroPose;flipX:boolean;scale:number;empowered:boolean;bladeGlow:number;direction:ArtDirection};
-const heroFallbacks=new Map<ChampionId,{canvas:HTMLCanvasElement;scale:number}>();
 const spriteWarmup=new IdleWarmup(),pendingSprites=new Set<string>();
 function spriteKeys(r:SpriteRequest){
   const ready=r.championId==='vi'?viV2Ready():heroV2Ready(r.championId),detail=!!heroDetailAtlas(r.championId)&&(r.scale>=2.5||!ready);
-  const key=(kind:string)=>`c:${kind}${r.direction}:${r.championId}:${r.themeColor.hex}:${r.frame}:${r.flipX?1:0}:${r.scale}:${r.empowered?1:0}:${r.bladeGlow}`;
+  const key=(kind:string)=>`c:${kind}${r.direction}:${r.championId}:${ready?'fixed':r.themeColor.hex}:${r.frame}:${r.flipX?1:0}:${r.scale}:${r.empowered?1:0}:${r.bladeGlow}`;
   return {detail,preferred:key(detail?'detail:':ready?'v2:':'missing:'),base:key(ready?'v2:':'missing:')};
 }
 function cached(key:string):HTMLCanvasElement|undefined{
@@ -49,10 +49,8 @@ export function getChampionSprite(
 ):HTMLCanvasElement{
   const req=makeRequest(championId,themeColor,frame,flipX,scale,empowered,bladeGlow,direction),keys=spriteKeys(req);
   const hit=cached(keys.preferred);if(hit)return hit;
-  const canvas=(championId==='vi'?drawViV2Sprite(themeColor,frame,direction,scale,empowered,keys.detail):drawHeroV2Sprite(championId,themeColor,frame,direction,scale,empowered,bladeGlow,keys.detail))??missingHeroSprite(themeColor,scale);
+  const canvas=(championId==='vi'?drawViV2Sprite(frame,direction,scale,keys.detail):drawHeroV2Sprite(championId,themeColor,frame,direction,scale,empowered,bladeGlow,keys.detail))??missingHeroSprite(themeColor,scale);
   if(keys.detail)rememberDetail(keys.preferred,canvas);else cache.set(keys.preferred,canvas);
-  // Keep one modest idle preview per hero, not a second full-detail cache.
-  if(frame==='idle'&&scale<=2&&!heroFallbacks.has(championId))heroFallbacks.set(championId,{canvas,scale});
   return canvas;
 }
 function queueHero(req:SpriteRequest,priority=false):void{
@@ -60,28 +58,23 @@ function queueHero(req:SpriteRequest,priority=false):void{
   pendingSprites.add(key);spriteWarmup.enqueue(()=>{try{getChampionSprite(req.championId,req.themeColor,req.frame,req.flipX,req.scale,req.empowered,req.bladeGlow,req.direction);}finally{pendingSprites.delete(key);}},priority);
 }
 export function clearBattleSpriteWarmup():void{spriteWarmup.replace([]);pendingSprites.clear();}
-export function warmBattleHero(id:ChampionId,color:ThemeColorDef,scale:number,direction:ArtDirection,idle:boolean):void{
-  for(const pose of (idle?['idle','breathe']:['walk1','walk2','walk3','walk4','windup','attack','recover']) as HeroPose[])queueHero(makeRequest(id,color,pose,direction==='left',scale,false,0,direction));
-}
-/** Battle drawing must not decode/crop a newly requested full atlas synchronously.
- * Exact cached pose first, then base pose or a size-correct cached idle preview. */
-export function getBattleChampionSprite(id:ChampionId,color:ThemeColorDef,pose:HeroPose,flip:boolean,scale:number,empowered:boolean,bladeGlow:number,direction:ArtDirection){
-  const req=makeRequest(id,color,pose,flip,scale,empowered,bladeGlow,direction),keys=spriteKeys(req);
-  const hit=cached(keys.preferred);if(hit)return {image:hit,width:hit.width,height:hit.height};
-  queueHero(req,true);const base=cached(keys.base);
-  const idle=base??cached(spriteKeys({...req,frame:'idle',empowered:false,bladeGlow:0}).preferred)??cached(spriteKeys({...req,frame:'idle',empowered:false,bladeGlow:0}).base);
-  if(idle)return {image:idle,width:idle.width,height:idle.height};
-  const fallback=heroFallbacks.get(id);if(fallback)return {image:fallback.canvas,width:fallback.canvas.width*scale/fallback.scale,height:fallback.canvas.height*scale/fallback.scale};
-  // Rare late join before the lobby preview: this tiny marker performs no atlas reads.
+/** Exact atlas pose is immediate even before optional skill-state art completes. No
+ * idle-pose substitution when direction, movement or skill changes. */
+export function getBattleChampionSprite(id:ChampionId,color:ThemeColorDef,pose:HeroPose,flip:boolean,scale:number,empowered:boolean,bladeGlow:number,direction:ArtDirection):BattleSprite{
+  if(id==='tryndamere'&&empowered){
+    const req=makeRequest(id,color,pose,flip,scale,empowered,bladeGlow,direction),keys=spriteKeys(req);
+    const hit=cached(keys.preferred);if(hit)return {image:hit,width:hit.width,height:hit.height};
+    queueHero(req,true);
+  }
+  const direct=id==='vi'?battleViFrame(pose,direction,scale):battleHeroFrame(id,pose,direction,scale,empowered,bladeGlow);
+  if(direct)return direct;
   const markerKey=`marker:${color.hex}:${scale}`;let marker=cache.get(markerKey);if(!marker){marker=missingHeroSprite(color,scale);cache.set(markerKey,marker);}return {image:marker,width:marker.width,height:marker.height};
 }
 
-export function getTibbersSprite(team:Team,pose:HeroPose,flip:boolean,direction:ArtDirection=flip?'left':'right',density=1):HTMLCanvasElement{
-  const ready=heroV2Ready('annie'),detail=!!heroDetailAtlas('annie');
-  const key=`tibbers:${detail?'detail:':ready?'v2:':'missing:'}${direction}:${team}:${pose}:${flip}:${density}`;const hit=(detail?detailCache:cache).get(key);if(hit)return hit;
+export function getTibbersSprite(team:Team,pose:HeroPose,flip:boolean,direction:ArtDirection=flip?'left':'right',density=1):BattleSprite{
   const color:ThemeColorDef=team==='blue'?{id:'blue',name:'blue',hex:'#3b82f6',light:'#93c5fd',dark:'#1e3a8a'}:{id:'red',name:'red',hex:'#ef4444',light:'#fca5a5',dark:'#7f1d1d'};
   const bearPose=(pose==='attack'?'demonAttack':pose.startsWith('walk')?'demonW'+pose.slice(1):'demonIdle') as HeroPose;
-  const canvas=drawHeroV2Sprite('annie',color,bearPose,direction,3*density,false,0,detail)??missingHeroSprite(color,3*density);if(detail)rememberDetail(key,canvas);else cache.set(key,canvas);return canvas;
+  return getBattleChampionSprite('annie',color,bearPose,flip,3*density,false,0,direction);
 }
 
 // Keep the original drawing API; generated V2 artwork is loaded once at startup.

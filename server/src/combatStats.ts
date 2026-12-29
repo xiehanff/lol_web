@@ -37,8 +37,12 @@ export function applyResistanceBuff(p:PlayerEntity,amount:number,duration:number
  * Already launched projectiles/damage, attack orders and movement are untouched.
  * Call after a resetting skill has successfully been paid for.
  */
-export function resetBasicAttack(p: PlayerEntity): void {
+export function resetBasicAttack(p: PlayerEntity, preserveWindup=false): void {
   p.aaCooldown = 0;
+  // An instant empowerment can arm the next strike without discarding an
+  // ordinary swing already committed by the server. The hit uses its original
+  // empowerment snapshot; explicit move/stop/control still cancel it normally.
+  if(preserveWindup&&p.aaWindup>0&&p.aaWindupTargetId)return;
   p.aaWindup = 0;
   p.aaWindupTargetId = null;
   p.aaEmpoweredSnapshot = false;

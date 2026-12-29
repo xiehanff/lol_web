@@ -57,8 +57,7 @@ export function render(owner: GameRenderer, dt: number, keysDown: Set<string>): 
     const shake=owner.cameraShake.advance(dt);
     owner.applyCamera(shake.x,shake.y);
     const originX=-owner.renderOriginX,originY=-owner.renderOriginY;
-    owner.layers.setMap(owner.mapRenderer.getBackground(map),map.worldW,map.worldH);
-    owner.layers.begin(originX,originY,owner.zoom,owner.rasterDensity);
+    owner.layers.begin(originX,originY,owner.zoom,owner.rasterDensity,ctx=>owner.mapRenderer.drawBackground(ctx,map,originX,originY,w/owner.zoom,h/owner.zoom));
     const pointer=owner.screenToWorld(owner.mouseScreenX,owner.mouseScreenY);
     owner.hoveredEnemyId=owner.mouseInCanvas?owner.findEnemyAt(pointer.x,pointer.y)?.id??null:null;
     owner.layers.paintGround(ctx=>{

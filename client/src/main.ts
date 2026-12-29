@@ -3,7 +3,7 @@ import Phaser from 'phaser';
 import {loadViV2Art} from './viV2Sprite';
 import {loadHeroV2Art,syncHeroDetails} from './heroV2Sprites';
 import {loadWorldUnitArt} from './worldUnitArt';
-import {clearBattleSpriteWarmup,warmBattleHero} from './sprites';
+import {clearBattleSpriteWarmup} from './sprites';
 import {ArtLabSession} from './artLab/session';
 import type {ChampionId} from './protocol';
 import { SoundEngine } from './audio';
@@ -15,17 +15,21 @@ import { NetworkClient } from './network';
 import { GameRenderer } from './renderer';
 import './style.css';
 import {renderDensity} from './renderResolution';
-let rasterDensity=renderDensity(window.innerWidth,window.innerHeight);
+import {blockGamePageMenus} from './browserGestures';
+// Block the page menu before asset loading and before any HUD exists.
+const unblockMenus=blockGamePageMenus(window);
+let rasterDensity=renderDensity(window.innerWidth,window.innerHeight,window.devicePixelRatio);
 
 class BattleScene extends Phaser.Scene {
   private battleRenderer!:GameRenderer;
   private inputController!:InputController;
   private net!:NetworkClient;
+  private hud!:HudManager;
   private frameStart:number|undefined;
   constructor(){super('battle');}
   create():void{
-    const {renderer,input,net}=bootBattle(this);this.battleRenderer=renderer;this.inputController=input;this.net=net;
-    const afterRender=()=>{if(this.frameStart!==undefined){this.net.performance.observeFrame(this.frameStart,performance.now()-this.frameStart,document.hidden);this.frameStart=undefined;}};
+    const {renderer,input,net,hud}=bootBattle(this);this.hud=hud;this.battleRenderer=renderer;this.inputController=input;this.net=net;
+    const afterRender=()=>{if(this.frameStart!==undefined){this.net.performance.observeFrame(this.frameStart,performance.now()-this.frameStart,document.hidden);this.hud.observeFrame(this.frameStart,document.hidden);this.frameStart=undefined;}};
     this.game.events.on(Phaser.Core.Events.POST_RENDER,afterRender);
     this.events.once('shutdown',()=>this.game.events.off(Phaser.Core.Events.POST_RENDER,afterRender));
   }
@@ -49,9 +53,8 @@ function bootBattle(scene:Phaser.Scene){
   const prepareRoster=(visible:ChampionId[]=[])=>{
     const members=lobby.room?.members??[],self=members.find(m=>m.guestId===lobby.guestId);
     const ids=[...new Set([...(self?[self.championId]:[]),...members.map(m=>m.championId),...visible])];
-    const signature=ids.join(',')+'|'+members.map(m=>m.preferredColorId+':'+m.team).join(',');if(signature===detailRoster)return;detailRoster=signature;clearTimeout(detailTimer);
-    const warm=()=>{for(const idle of [true,false])for(const m of members){const color=lobby.colors.find(c=>c.id===m.preferredColorId);if(color)warmBattleHero(m.championId,color,(m.championId==='malphite'?2.8:2.55)*Math.max(1,rasterDensity),m.team==='blue'?'right':'left',idle);}};
-    warm();detailTimer=setTimeout(()=>{void syncHeroDetails(ids).then(()=>{if(detailRoster===signature)warm();});},120);
+    const signature=ids.join(',');if(signature===detailRoster)return;detailRoster=signature;clearTimeout(detailTimer);
+    detailTimer=setTimeout(()=>{void syncHeroDetails(ids);},120);
   };
 
   const resetBattle=()=>{
@@ -121,7 +124,7 @@ function bootBattle(scene:Phaser.Scene){
     },
   },!!labHero);
   if(labHero){
-    artLab=new ArtLabSession(labHero,labParams?.get('color')??'azure',msg=>net.send(msg),text=>{
+    artLab=new ArtLabSession(labHero,msg=>net.send(msg),text=>{
       // Only this dedicated local development page receives status updates.
       if(window.parent!==window)window.parent.postMessage({type:'art-lab-status',text},location.origin);
     });
@@ -152,7 +155,7 @@ function bootBattle(scene:Phaser.Scene){
   });
   lobby=new LobbyManager(hudRoot,defaultWsUrl,msg=>net.send(msg),url=>net.connect(url));
   const focus=()=>net.performance.observeFocus();
-  const visibility=()=>{net.performance.observeVisibility(document.hidden);renderer.fx.setSuspended(document.hidden);if(!document.hidden)renderer.resumePlayback();};
+  const visibility=()=>{hud.resetFps();net.performance.observeVisibility(document.hidden);renderer.fx.setSuspended(document.hidden);if(!document.hidden)renderer.resumePlayback();};
   window.addEventListener('focus',focus);window.addEventListener('blur',focus);
   document.addEventListener('visibilitychange',visibility);
   scene.events.once('shutdown',()=>{
@@ -161,7 +164,7 @@ function bootBattle(scene:Phaser.Scene){
     clearTimeout(detailTimer);hud.destroy();lobby.destroy();training.destroy();renderer.fx.reset();renderer.mapRenderer.dispose();net.disconnect();
   });
   net.connect(defaultWsUrl);
-  return {renderer,input,net};
+  return {renderer,input,net,hud};
 }
 
 void Promise.all([loadViV2Art(),loadHeroV2Art(),loadWorldUnitArt()]).then(([viOk,rosterOk,worldOk])=>{
@@ -177,10 +180,10 @@ void Promise.all([loadViV2Art(),loadHeroV2Art(),loadWorldUnitArt()]).then(([viOk
   scene:[BattleScene],
 });
   const resize=()=>{
-    const density=renderDensity(window.innerWidth,window.innerHeight);
+    const density=renderDensity(window.innerWidth,window.innerHeight,window.devicePixelRatio);
     if(density!==rasterDensity){rasterDensity=density;(game.scene.getScene('battle') as BattleScene).setRasterDensity(density);game.scale.setZoom(1/density);}
     game.scale.resize(Math.round(window.innerWidth*density),Math.round(window.innerHeight*density));
   };
   game.events.once(Phaser.Core.Events.READY,()=>window.addEventListener('resize',resize));
-  game.events.once(Phaser.Core.Events.DESTROY,()=>window.removeEventListener('resize',resize));
+  game.events.once(Phaser.Core.Events.DESTROY,()=>{window.removeEventListener('resize',resize);unblockMenus();});
 });

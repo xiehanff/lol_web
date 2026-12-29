@@ -21,7 +21,6 @@ import {
   MINION_FIRST_WAVE,
   MINION_WAVE_INTERVAL,
   TICK_RATE,
-  type ThemeColorDef
 } from './constants.js';
 import type {
   KillFeedEvent,
@@ -64,7 +63,6 @@ export class GameRoom implements GameRoomContext {
 
   nextWaveTime = MINION_FIRST_WAVE;
   waveCount=0;
-  customColorIdx = 1;
   readonly inputs=new BattleInputs();
   private clock?:FixedTickClock;
   private readonly tickMetrics=new TickMetrics();
@@ -105,7 +103,6 @@ export class GameRoom implements GameRoomContext {
 
   getUsedColorIds(excludePlayerId?: string): Set<string> { return roomLifecycle.getUsedColorIds(this, excludePlayerId); }
 
-  allocateColor(preferredId?: string, excludePlayerId?: string): ThemeColorDef { return roomLifecycle.allocateColor(this, preferredId, excludePlayerId); }
 
   pickAutoTeam(): Team { return roomLifecycle.pickAutoTeam(this); }
 

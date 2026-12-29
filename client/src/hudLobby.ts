@@ -92,7 +92,6 @@ export class LobbyManager implements LobbyViewModel{
       const configDone=expected?.type==='room_config'&&!!self&&
         (expected.team===undefined||self.team===expected.team)&&
         (expected.championId===undefined||self.championId===expected.championId)&&
-        (expected.preferredColorId===undefined||self.preferredColorId===expected.preferredColorId)&&
         (expected.summoners===undefined||expected.summoners.every((id,i)=>id===self.summoners[i]));
       const readyDone=expected?.type==='room_ready'&&self?.ready===expected.ready;
       const complete=(this.pending==='room_leave'&&!room)||
@@ -126,11 +125,11 @@ export class LobbyManager implements LobbyViewModel{
     }
     if(resetScroll)this.focusRosterIfNeeded();
     const me=this.room?.members.find(m=>m.guestId===this.guestId);
-    const color=this.colors.find(c=>c.id===me?.preferredColorId)??this.colors[0];
+    const color=this.colors.find(c=>c.id==='azure')??this.colors[0];
     if(!color)return;
     const pending:(()=>void)[]=[];
     for(const cv of this.element.querySelectorAll<HTMLCanvasElement>('canvas[data-preview]')){
-      const id=cv.dataset.preview as ChampionId,key=id+':'+color.hex;
+      const id=cv.dataset.preview as ChampionId,key=id;
       if(this.paintedPreviews.get(cv)===key)continue;
       const paint=()=>{
         if(!this.visible||!cv.isConnected||this.paintedPreviews.get(cv)===key)return;
@@ -221,9 +220,6 @@ export class LobbyManager implements LobbyViewModel{
     }else if(action==='champion'){
       const id=button.dataset.champ as ChampionId;
       if(this.catalog?.[id]&&id!==a.me.championId)this.command({type:'room_config',championId:id},true);
-    }else if(action==='color'){
-      const id=button.dataset.color;
-      if(id&&id!==a.me.preferredColorId&&this.colors.some(c=>c.id===id))this.command({type:'room_config',preferredColorId:id},true);
     }else if(button.dataset.summonerChoice&&isSummonerSlot(button.dataset.slot)){
       const pair=selectSummoner(a.me.summoners,button.dataset.slot,button.dataset.summonerChoice as SummonerId);
       if(pair[0]!==a.me.summoners[0]||pair[1]!==a.me.summoners[1])this.command({type:'room_config',summoners:pair},true);

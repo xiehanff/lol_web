@@ -5,9 +5,9 @@ interface FloorBounds {
 
 type PixelRect=(x:number,y:number,w:number,h:number,color:string)=>void;
 
-export function drawBridgeFloorDetails(rect:PixelRect,bounds:FloorBounds):void {
+export function drawBridgeFloorDetails(rect:PixelRect,bounds:FloorBounds,variant=0):void {
   const {left,right,top,bottom,tileW,tileH}=bounds;
-  let seed=13829137;
+  let seed=13829137+variant*101;
   const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
   const int=(lo:number,hi:number)=>lo+Math.floor(rand()*(hi-lo+1));
   const pick=(colors:string[])=>colors[int(0,colors.length-1)];

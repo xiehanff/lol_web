@@ -6,7 +6,7 @@ import { summonerCastPayload } from './summonerInput';
 import type { GameRenderer } from './renderer';
 import { ChargeHoldInput } from './chargeHoldInput';
 import {physicalLetter,skillForKey,summonerSlotForKey,upgradeSkillForKey,upgradeShortcut} from './skillShortcuts';
-import {blockGamePageMenus,blockGamePageZoom} from './browserGestures';
+import {blockGamePageZoom} from './browserGestures';
 
 export interface InputCallbacks {
   onTrainingPlacement?:(x:number,y:number)=>boolean;
@@ -114,8 +114,7 @@ export class InputController {
     const input=this.scene.input;
     input.mouse?.disableContextMenu();
     const unblockZoom=blockGamePageZoom(window);
-    const unblockMenus=blockGamePageMenus(window);
-    this.scene.events.once('shutdown',()=>{unblockZoom();unblockMenus();});
+    this.scene.events.once('shutdown',()=>{unblockZoom();});
     input.on('gameover',()=>{this.renderer.mouseInCanvas=true;});
     input.on('gameout',()=>{this.renderer.mouseInCanvas=false;this.draggingMinimap=false;});
     input.on('pointermove',(e:Phaser.Input.Pointer)=>{

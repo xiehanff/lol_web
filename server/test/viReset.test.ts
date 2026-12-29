@@ -228,3 +228,37 @@ test('Vi AA → E → AA → E → AA consumes both charges and resets immediate
  send(room,p,{type:'cast',skill:'E'});assert.ok(p.viEEmpowered);near(p.aaCooldown,0);assert.equal(p.viECharges,0);
  const at=room.time;until(room,()=>!p.viEEmpowered,'second empowered hit');assert.ok(target.hp<hp2);assert.ok(room.time-at<old);
 });
+
+test('Vi E pressed just before authoritative AA impact preserves the committed strike and immediately empowers the next AA',()=>{
+  const room=new GameRoom(),p=join(room,'vi','blue',3000),target=join(room,'garen','red',3055);
+  send(room,p,{type:'attack',targetId:target.id});
+  room.step(DT);assert.ok(p.aaWindup>0);
+  until(room,()=>p.aaWindup<=DT+1e-6,'ordinary AA did not enter last windup tick');
+  assert.ok(p.aaWindup>0);const windup=p.aaWindup,hp=target.hp,oldCd=p.aaCooldown;
+  // Input comes from the real sequenced queue just before the server resolves the old swing.
+  room.inputs.enqueue(p.id,p.ws,{type:'cast',skill:'E',seq:1});
+  room.step(DT,false);
+  assert.equal(room.inputs.ack(p.id),1);
+  assert.ok(target.hp<hp,'old ordinary attack was lost when E arrived before impact');
+  assert.ok(p.viEEmpowered,'old attack consumed E rather than the next attack');
+  assert.equal(p.aaEmpoweredSnapshot,false);
+  near(p.aaCooldown,0);
+  const firstHp=target.hp,firstAt=room.time;
+  room.step(DT,false);assert.ok(p.aaWindup>0);
+  assert.equal(p.aaEmpoweredSnapshot,true);
+  until(room,()=>!p.viEEmpowered,'next attack failed to consume E');
+  assert.ok(target.hp<firstHp);
+  assert.ok(room.time-firstAt<oldCd);
+  assert.ok(windup>0);
+});
+
+test('Vi E preserves the latest explicit attack target instead of returning to the recent previously hit enemy',()=>{
+  const room=new GameRoom(),p=join(room,'vi','blue',3000),previous=join(room,'vayne','red',3055),next=join(room,'garen','red',2945);
+  firstAttack(room,p,previous);const oldHp=previous.hp,nextHp=next.hp;
+  send(room,p,{type:'attack',targetId:next.id});
+  send(room,p,{type:'cast',skill:'E'});
+  room.step(DT);
+  assert.equal(p.aaWindupTargetId,next.id);
+  until(room,()=>!p.viEEmpowered,'next explicit attack did not consume E');
+  assert.ok(next.hp<nextHp);assert.ok(previous.hp>=oldHp);
+});

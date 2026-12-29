@@ -415,3 +415,19 @@ test('local art-lab mode centers private practice with no waves; normal public r
   const existing=lobby.rooms.get(normal.id)!.game!;existing.stop();assert.ok(Number.isFinite(existing.nextWaveTime));
   assert.notEqual([...existing.players.values()][0].x,WORLD_W/2-180);
 });
+
+test('fixed faction palette rejects custom tint by ignoring legacy configuration',async t=>{
+  const {client}=await fixture(t);
+  const {c:a,welcome:wa}=await client(),{c:b,welcome:wb}=await client(),{c:c,welcome:wc}=await client();
+  const r=(await a.state(a.send({type:'room_create',name:'fixed colors'})))!;
+  await b.state(b.send({type:'room_join',roomId:r.id}),s=>s?.id===r.id);
+  await c.state(c.send({type:'room_join',roomId:r.id}),s=>s?.id===r.id);
+  for(const [peer,guest,team] of [[a,wa.guestId,'blue'],[b,wb.guestId,'blue'],[c,wc.guestId,'red']] as const){
+    const state=(await peer.state(peer.send({type:'room_config',team,preferredColorId:'violet'}),s=>!!s&&member(s,guest).team===team))!;
+    assert.equal(member(state,guest).preferredColorId,undefined);
+  }
+  await ready(a,wa.guestId);await ready(b,wb.guestId);await ready(c,wc.guestId);
+  const from=a.send({type:'room_start'});const ja=await a.next('joined',from),jb=await b.next('joined'),jc=await c.next('joined');
+  assert.equal(ja.themeColor.id,'azure');assert.equal(jb.themeColor.id,'azure');assert.equal(jc.themeColor.id,'crimson');
+  assert.equal(ja.themeColor.hex,jb.themeColor.hex);assert.notEqual(ja.themeColor.hex,jc.themeColor.hex);
+});

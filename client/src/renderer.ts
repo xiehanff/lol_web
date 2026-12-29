@@ -1,3 +1,4 @@
+import {ActorNameplates} from './actorNameplates';
 import Phaser from 'phaser';
 import { SoundEngine } from './audio';
 import { BattleLayers } from './battleLayers';
@@ -93,6 +94,7 @@ export class GameRenderer {
   public mouseScreenY = 0;
   public minimapRect = { x: 0, y: 0, w: 0, h: 0 };
 
+  readonly nameplates=new ActorNameplates();
   interp = new Map<string, InterpPos>();
   positionInterpolator = new PositionInterpolator();
   readonly projectilePlayback=new ProjectilePlayback();
@@ -114,7 +116,7 @@ export class GameRenderer {
     this.applyCamera();
   }
 
-  prepareMap(map:MapConfig):void{this.mapRenderer.prepare(map,canvas=>this.layers.setMap(canvas,map.worldW,map.worldH,!!this.snapshot));}
+  prepareMap(map:MapConfig):void{this.mapRenderer.prepare(map);}
   setRasterDensity(density:number):void{this.rasterDensity=density;this.camera.setZoom(this.zoom*density);}
   get viewW():number{return this.scene.scale.width/this.rasterDensity;}
   get viewH():number{return this.scene.scale.height/this.rasterDensity;}
@@ -181,6 +183,7 @@ export class GameRenderer {
   }
 
   resetSession():void{
+    this.nameplates.clear();
     this.snapshot=null;this.map=null;this.localPlayerId=null;this.fx.reset();
     this.camX=0;this.camY=0;this.cameraInitialized=false;this.minimapRect={x:0,y:0,w:0,h:0};
     this.interp.clear();this.positionInterpolator=new PositionInterpolator();this.projectilePlayback.reset();
@@ -204,6 +207,7 @@ export class GameRenderer {
   }
 
   onSnapshot(snap: SnapshotMessage): void {
+    this.nameplates.prepare(snap.players,Math.max(1,this.rasterDensity));
     if(this.snapshot&&snap.tick<this.snapshot.tick){this.localPrediction.reset();this.fx.reset();}
     this.snapshot = snap;
     this.projectilePlayback.observe(snap.tick,snap.projectiles,snap.projectileEnds??[]);

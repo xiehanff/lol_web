@@ -19,3 +19,25 @@ test('native context menus and drag previews are suppressed without consuming ga
  for(const type of ['pointerdown','pointerup','click','keydown','input','wheel'])assert.equal(target.dispatchEvent(input(type)),true);
  dispose();assert.equal(target.dispatchEvent(input('contextmenu')),true);assert.equal(target.dispatchEvent(input('dragstart')),true);
 });
+
+test('secondary and macOS control-click cancel only native default; ordinary clicks still propagate',()=>{
+ const target=new EventTarget(),dispose=blockGamePageMenus(target);let down=0;target.addEventListener('mousedown',()=>down++);
+ const mouse=(button:number,ctrlKey=false)=>Object.assign(new Event('mousedown',{cancelable:true}),{button,ctrlKey});
+ assert.equal(target.dispatchEvent(mouse(2)),false);
+ assert.equal(target.dispatchEvent(mouse(0,true)),false);
+ assert.equal(target.dispatchEvent(mouse(0)),true);
+ assert.equal(down,3);
+ for(const type of ['auxclick','selectstart'])assert.equal(target.dispatchEvent(input(type)),false);
+ const key=(key:string,shiftKey=false)=>Object.assign(new Event('keydown',{cancelable:true}),{key,shiftKey});
+ assert.equal(target.dispatchEvent(key('F10',true)),false);
+ assert.equal(target.dispatchEvent(key('ContextMenu')),false);
+ assert.equal(target.dispatchEvent(key('q')),true);
+ dispose();assert.equal(target.dispatchEvent(mouse(2)),true);
+});
+
+test('secondary game-canvas down reaches Phaser before contextmenu is blocked',()=>{
+ const gameCanvas=Object.assign(new EventTarget(),{id:'game-canvas'}),dispose=blockGamePageMenus(gameCanvas);
+ const down=Object.assign(new Event('mousedown',{cancelable:true}),{button:2,ctrlKey:false});
+ assert.equal(gameCanvas.dispatchEvent(down),true);assert.equal(down.defaultPrevented,false);
+ assert.equal(gameCanvas.dispatchEvent(new Event('contextmenu',{cancelable:true})),false);dispose();
+});

@@ -59,9 +59,9 @@ function teamMembers(v:LobbyViewModel,room:RoomState,team:Team):string {
     <h3>${team==='blue'?'蓝方':'红方'} · ${members.length} 人</h3>
     ${members.map(member=>{
       const champion=v.catalog?.[member.championId];
-      const color=v.colors.find(c=>c.id===member.preferredColorId);
+      const color=team==='blue'?'#3b82f6':'#ef4444';
       return `<div class="room-member ${member.guestId===v.guestId?'mine':''}" data-member="${escapeHtml(member.guestId)}">
-        <span class="swatch-dot" style="background:${color?.hex??'#758cac'}"></span>
+        <span class="swatch-dot" style="background:${color}"></span>
         <div class="room-member-info"><strong>${escapeHtml(member.username)}${member.guestId===v.guestId?'<small>（我）</small>':''}</strong>
           <small>${escapeHtml(champion?.name??member.championId)}${member.guestId===room.hostId?' · 房主':''}</small></div>
         <div class="room-member-spells">${member.summoners.map(id=>SUMMONER_CHOICES[id]?`<span title="${SUMMONER_CHOICES[id].name}">${spellIcon(id)}</span>`:'').join('')}</div>
@@ -75,11 +75,10 @@ function draftMarkup(v:LobbyViewModel,me:RoomMember,configurable:boolean):string
   const available=v.catalog?Object.keys(v.catalog) as ChampionId[]:[];
   const roles=['全部','射手','战士','法师','刺客','坦克'];
   const ids=available.filter(id=>v.roleFilter==='全部'||v.catalog![id].role.includes(v.roleFilter));
-  const color=v.colors.find(c=>c.id===me.preferredColorId)??v.colors[0];
   const selected=v.catalog?.[me.championId];
   const locked=!configurable||!!v.pending;
   return `
-    <div class="room-draft-heading"><div><h3>我的对战配置</h3><p>${locked?'准备完成后不可修改；取消准备即可继续选择。':'选择阵营、英雄、召唤师技能与主题色。'}</p></div>
+    <div class="room-draft-heading"><div><h3>我的对战配置</h3><p>${locked?'准备完成后不可修改；取消准备即可继续选择。':'选择阵营、英雄和召唤师技能。'}</p></div>
       <div class="team-selector">
         ${(['blue','red'] as const).map(team=>`<button type="button" class="team-btn ${team} ${me.team===team?'selected':''}" data-action="team" data-team="${team}" ${controlsDisabled(locked)}>${team==='blue'?'蓝方（左）':'红方（右）'}</button>`).join('')}
       </div></div>
@@ -93,11 +92,7 @@ function draftMarkup(v:LobbyViewModel,me:RoomMember,configurable:boolean):string
     }).join('')}</div>
     ${selected?`<section class="selected-kit" aria-label="所选英雄技能"><div class="selected-kit-heading"><strong>${escapeHtml(selected.name)} · ${escapeHtml(selected.title)}</strong><span>${escapeHtml(selected.role)} · 射程 ${selected.range}</span></div>${(['P','Q','W','E','R'] as const).map(key=>{const s=selected.skills[key];return `<div class="kit-skill"><strong class="skill-tag">${key==='P'?'被动':key} · ${escapeHtml(s.name)}</strong><span>${escapeHtml(s.shortDesc)}</span></div>`;}).join('')}</section>`:''}
     <fieldset class="summoner-fieldset" ${controlsDisabled(locked)}>${summonSelectionMarkup(me.summoners)}</fieldset>
-    <div class="field-group room-color-group"><label>主题色 ${color?`<strong style="color:${color.hex}">${escapeHtml(color.name)}</strong>`:''}</label>
-      <div class="color-palette">${v.colors.map(c=>{
-        const selected=me.preferredColorId===c.id,taken=!selected&&v.room?.members.some(m=>m.guestId!==v.guestId&&m.preferredColorId===c.id);
-        return `<button type="button" class="color-swatch ${selected?'selected':''} ${taken?'taken':''}" data-action="color" data-color="${escapeHtml(c.id)}" aria-label="${escapeHtml(c.name)}" aria-pressed="${selected}" title="${escapeHtml(c.name)}${taken?'（已占用）':''}" style="background:${c.hex}" ${controlsDisabled(locked||!!taken)}></button>`;
-      }).join('')}</div></div>`;
+`;
 }
 
 function roomMarkup(v:LobbyViewModel,room:RoomState):string{

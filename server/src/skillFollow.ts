@@ -40,7 +40,7 @@ export function executeWithFollow(room:GameRoomContext,p:PlayerEntity,fn:()=>boo
   // not turn the hero around merely because an earlier attack was recorded.
   // Real skill hits still set pending through noteSkillHit.
   const walkingOrder=!p.attackTargetId&&!!(p.moveTarget||p.attackMoveTarget);
-  if(!walkingOrder&&!s.pending&&s.recent&&room.time-s.recent.time<=RECENT_ATTACK_WINDOW_SECONDS){
+  if(!walkingOrder&&!p.attackTargetId&&!s.pending&&s.recent&&room.time-s.recent.time<=RECENT_ATTACK_WINDOW_SECONDS){
     const target=room.getUnit(s.recent.id);
     if(valid(room,p,target))s.pending=target.id;
   }

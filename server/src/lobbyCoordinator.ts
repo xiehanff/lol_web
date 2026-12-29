@@ -4,7 +4,7 @@ import {WebSocket} from 'ws';
 import {GameRoom} from './gameRoom.js';
 import {prepareArtLabRoom} from './artLabRoom.js';
 import {CHAMPIONS,getChampionCatalog} from './champions.js';
-import {THEME_COLORS,getMapConfig} from './constants.js';
+import {THEME_COLORS,getMapConfig,teamThemeColor} from './constants.js';
 import {normalizeSummoners} from './summonerSpells.js';
 import {createPlayerEntity,sendBattleWelcome,sendBattleJoined} from './roomLifecycle.js';
 import {cancelFollow} from './skillFollow.js';
@@ -175,15 +175,11 @@ export class LobbyCoordinator {
     if(!r||!m){this.fail(s,'not_in_room','尚未加入房间',msg.type);return;}
     if(msg.type==='room_config'){
       if(m.playerId||status(r)==='ended'){this.fail(s,'wrong_state','战斗配置已锁定',msg.type);return;}
-      if(msg.preferredColorId!==undefined){
-        if(!THEME_COLORS.some(c=>c.id===msg.preferredColorId)||[...r.members.values()].some(x=>x!==m&&x.preferredColorId===msg.preferredColorId)){
-          this.fail(s,'invalid_message','主题色不可用',msg.type);return;
-        }
-      }
+      // Old clients may still send preferredColorId; it no longer affects the room.
       const nextTeam=msg.team==='auto'?this.pickTeam(r,m):msg.team??m.team;
-      const nextChamp=msg.championId??m.championId,nextSummoners=msg.summoners??m.summoners,nextColor=msg.preferredColorId??m.preferredColorId;
-      if(nextTeam===m.team&&nextChamp===m.championId&&nextColor===m.preferredColorId&&nextSummoners.every((x,i)=>x===m.summoners[i])){this.send(s,{type:'room_state',room:this.state(r)});return;}
-      m.team=nextTeam;m.championId=nextChamp;m.summoners=[...nextSummoners];m.preferredColorId=nextColor;m.ready=false;
+      const nextChamp=msg.championId??m.championId,nextSummoners=msg.summoners??m.summoners;
+      if(nextTeam===m.team&&nextChamp===m.championId&&nextSummoners.every((x,i)=>x===m.summoners[i])){this.send(s,{type:'room_state',room:this.state(r)});return;}
+      m.team=nextTeam;m.championId=nextChamp;m.summoners=[...nextSummoners];m.ready=false;
       this.publishRoom(r,false);return;
     }
     if(msg.type==='room_ready'){
@@ -217,11 +213,11 @@ export class LobbyCoordinator {
   }
   private createBattlePlayer(game:GameRoom,m:RoomMember,training=false){
     const s=this.byGuest.get(m.guestId)!;
-    const color=game.allocateColor(m.preferredColorId),id='p_'+game.nextEntityId++;
+    const color=teamThemeColor(m.team),id='p_'+game.nextEntityId++;
     const p=createPlayerEntity(id,s.ws??detachedSocket,color);
     p.joined=true;p.username=m.username;p.championId=m.championId;p.championName=CHAMPIONS[m.championId].name;p.team=m.team;p.summoners=[...m.summoners];
     if(training||this.devToolsEnabled&&s.devAllowed)p.devTraining={noCooldown:false,infiniteResource:false};
-    game.players.set(id,p);m.playerId=id;m.preferredColorId=color.id;return p;
+    game.players.set(id,p);m.playerId=id;return p;
   }
   private addBattlePlayer(r:RoomRecord,m:RoomMember):void{
     const game=r.game!;game.resetPlayerForMatch(this.createBattlePlayer(game,m));
@@ -255,9 +251,8 @@ export class LobbyCoordinator {
     return true;
   }
   private join(s:Session,r:RoomRecord):void{
-    const used=new Set([...r.members.values()].map(x=>x.preferredColorId));
     const m:RoomMember={guestId:s.guestId,username:s.username,team:this.pickTeam(r),championId:'vayne',
-      summoners:normalizeSummoners(undefined),preferredColorId:THEME_COLORS.find(c=>!used.has(c.id))?.id,ready:false,connected:true};
+      summoners:normalizeSummoners(undefined),ready:false,connected:true};
     r.members.set(s.guestId,m);s.roomId=r.id;this.publishRoom(r);
   }
   private suspendPlayer(r:RoomRecord,m:RoomMember,ws:WebSocket|null,code?:number,voluntary=false):void{

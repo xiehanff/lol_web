@@ -1,3 +1,4 @@
+import {FrameRateMeter} from './frameRateMeter';
 import {healthBarLayout,HEALTH_SHIELD_COLOR,MAGIC_SHIELD_COLOR} from './healthBar';
 import {remainingSkillFraction,skillDurationBorder} from './skillDurationIndicator.ts';
 import {landingProgress} from './castProgress';
@@ -33,6 +34,8 @@ export class HudManager {
   cb: HudCallbacks;
   private mode:'lobby'|'playing'='lobby';
   private pingMs=0;
+  private readonly fpsMeter=new FrameRateMeter();
+  private fps:number|undefined;
   private catalog:Record<ChampionId,ChampionMeta>|null=null;
   private notice='';
   private noticeUntil=0;
@@ -99,6 +102,7 @@ export class HudManager {
 
   leaveGame():void {
     this.mode='lobby';
+    this.resetFps();
     this.gameEl.style.display='none';this.gameEl.replaceChildren();
     this.tooltipEl.style.display='none';this.scoreboardEl.style.display='none';this.endEl.style.display='none';
     this.scoreboardVisible=false;this.helpVisible=false;this.hoveredSkill=null;
@@ -109,6 +113,21 @@ export class HudManager {
 
   setCatalog(champions:Record<ChampionId,ChampionMeta>):void{this.catalog=champions;}
   showNotice(message:string):void{this.notice=message;this.noticeUntil=performance.now()+4000;}
+
+  resetFps():void{
+    this.fpsMeter.reset();this.fps=undefined;
+    const el=this.gameEl.querySelector('#battle-fps');if(el)el.textContent='-- FPS';
+  }
+
+  observeFrame(at:number,hidden:boolean):void{
+    if(this.mode!=='playing')return;
+    if(hidden){this.resetFps();return;}
+    const fps=this.fpsMeter.observe(at);
+    if(fps===undefined||fps===this.fps)return;
+    this.fps=fps;
+    const el=this.gameEl.querySelector('#battle-fps');
+    if(el)el.textContent=fps+' FPS';
+  }
 
   setPing(ms: number): void {
     this.pingMs = ms;
@@ -295,6 +314,7 @@ export class HudManager {
         <span style="color:#94a3b8;font-size:11px">${this.pingMs} ms</span>
       </div>
       <div class="top-right-tools">
+        <span id="battle-fps" class="battle-fps">${this.fps===undefined?'-- FPS':this.fps+' FPS'}</span>
         <button id="btn-cam" class="mini-btn" type="button">${this.camLocked ? '视角:锁定(Y)' : '视角:自由(Y)'}</button>
         <button id="btn-mute" class="mini-btn" type="button">${this.muted ? '静音' : '音效'}</button>
         <button id="btn-help" class="mini-btn" type="button">操作?</button>

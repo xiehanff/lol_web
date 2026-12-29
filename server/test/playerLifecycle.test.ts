@@ -56,7 +56,7 @@ test('Malphite death discards W and counts shield recharge/time independently of
 
 test('Vi E unconsumed empowerment is lost on death but spent charges recharge; second death cannot refill charges for free',()=>{
   const room=new GameRoom(),p=player(room,'vi','blue'),enemy=player(room,'garen','red',3060);
-  assert.ok(executeCast(room,p,'E'));room.firePlayerAutoAttack(p,enemy,false);
+  assert.ok(executeCast(room,p,'E'));room.firePlayerAutoAttack(p,enemy,true);
   for(let i=0;i<Math.ceil(VI_E.castDelay/DT)+1;i++)room.step(DT);
   assert.ok(executeCast(room,p,'E'));assert.equal(p.viECharges,0);assert.equal(p.viEEmpowered,true);
   p.viPassiveCd=VI_P.getCd(p.level);p.viWAsBuffTimer=4;p.viWAsBuffPct=.6;

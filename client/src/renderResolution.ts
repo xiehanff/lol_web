@@ -1,9 +1,11 @@
-/** Bound the actual backing buffer even during fullscreen/monitor changes.
- * Asset resolution is independent of this compositing budget. */
-export const MAX_RENDER_PIXELS=3_700_000;
-export function renderDensity(width:number,height:number):number{
-  const limit=Math.min(2,Math.sqrt(MAX_RENDER_PIXELS/Math.max(1,width*height)));
-  return Math.floor(limit*8)/8||limit;
+/** Match the physical display for typical Retina and 4K monitors. The cap is
+ * protection for oversized windows, not a default quality reduction. */
+export const MAX_RENDER_PIXELS=8_400_000;
+export function renderDensity(width:number,height:number,deviceDensity=1):number{
+  const requested=Math.max(1,Math.min(3,deviceDensity||1));
+  const limit=Math.min(requested,Math.sqrt(MAX_RENDER_PIXELS/Math.max(1,width*height)));
+  if(limit===requested&&Math.round(width*limit)*Math.round(height*limit)<=MAX_RENDER_PIXELS)return requested;
+  return Math.floor(limit*16)/16||limit*.999;
 }
 export function cameraScroll(origin:number,logicalSize:number,zoom:number,density:number):number{
   return origin+logicalSize/(2*zoom)-logicalSize*density/2;

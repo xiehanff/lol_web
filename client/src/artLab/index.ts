@@ -16,7 +16,7 @@ type ReviewStatus='pending'|'pass'|'fix';
 type Review={character:ReviewStatus;motion:ReviewStatus;skills:ReviewStatus;notes:string;version:string};
 const fields=[['character','角色'],['motion','动作'],['skills','技能']] as const;
 const reviews:Record<string,Review>=loadReviews();
-let catalog:Record<ChampionId,ChampionMeta>,colors:ThemeColorDef[],version='';
+let catalog:Record<ChampionId,ChampionMeta>,version='';
 let hero:ChampionId='vayne',color:ThemeColorDef,clipIndex=0,frameIndex=0,playing=true,elapsed=0,lastTime=0;
 let mode:'pose'|'battle'='pose',battle:HTMLIFrameElement|null=null;
 const reviewKey='lolweb:art-lab:reviews';
@@ -96,7 +96,7 @@ function closeBattle(){battle?.remove();battle=null;}
 function openBattle(){
   closeBattle();$('battle-status').textContent='正在启动当前英雄…';
   const iframe=document.createElement('iframe');battle=iframe;iframe.title='真实技能验收训练场';
-  iframe.allowFullscreen=true;iframe.src='/index.html?artLab='+encodeURIComponent(hero)+'&color='+encodeURIComponent(color.id);
+  iframe.allowFullscreen=true;iframe.src='/index.html?artLab='+encodeURIComponent(hero);
   $('battle-frame').appendChild(iframe);
 }
 function changeMode(next:'pose'|'battle'){
@@ -106,13 +106,10 @@ function changeMode(next:'pose'|'battle'){
   if(next==='battle')openBattle();else{closeBattle();resetFrame();renderPreview();}
 }
 function initialize(msg:LobbyWelcomeMessage){
-  catalog=msg.champions;colors=msg.availableColors;version=msg.version??'dev';color=colors.find(c=>c.id==='azure')??colors[0];
+  catalog=msg.champions;version=msg.version??'dev';color=msg.availableColors.find(c=>c.id==='azure')??msg.availableColors[0];
   const requested=new URLSearchParams(location.search).get('hero') as ChampionId|null;
   hero=requested&&catalog[requested]?requested:catalog.vi?'vi':Object.keys(catalog)[0] as ChampionId;select('facing').value='down';
   $('connection').textContent='已连接 · v'+version+' · '+Object.keys(catalog).length+' 位英雄';
-  select('color').innerHTML=colors.map(c=>`<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('');
-  select('color').value=color.id;
-  select('color').onchange=()=>{color=colors.find(c=>c.id===select('color').value)!;renderRoster();renderPoseCards();renderPreview();if(mode==='battle')openBattle();};
   $('search').oninput=renderRoster;
   $('pose-mode').onclick=()=>changeMode('pose');$('battle-mode').onclick=()=>changeMode('battle');
   $('restart').onclick=openBattle;$('fullscreen').onclick=()=>{void $('battle-frame').requestFullscreen().catch(e=>{$('battle-status').textContent=String(e);});};

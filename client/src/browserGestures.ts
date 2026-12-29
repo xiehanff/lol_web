@@ -1,9 +1,32 @@
 /** Suppress native page menus and drag previews without consuming gameplay pointer events. */
 export function blockGamePageMenus(target:EventTarget):()=>void{
-  const cancel=(event:Event)=>event.preventDefault();
+  // Keep mousedown propagation (Phaser uses it for movement/attack). Do not
+  // cancel pointerdown, which could suppress compatibility mouse events.
+  const cancel=(event:Event)=>{event.preventDefault();event.stopImmediatePropagation();};
+  const secondary=(event:Event)=>{
+    const e=event as MouseEvent;
+    // Phaser skips a mouse event when defaultPrevented is already true.
+    // Let the canvas consume it first; the separate contextmenu listener
+    // still prevents the native menu. HUD/panel right-clicks stay isolated.
+    if((e.target as HTMLElement|null)?.id==='game-canvas')return;
+    if(e.button===2||e.button===0&&e.ctrlKey)e.preventDefault();
+  };
+  const aux=(event:Event)=>event.preventDefault();
+  const select=(event:Event)=>{
+    const el=event.target as HTMLElement|null;
+    if(!el?.closest?.('input, textarea, [contenteditable="true"]'))event.preventDefault();
+  };
+  const key=(event:Event)=>{
+    const e=event as KeyboardEvent;
+    if(e.key==='ContextMenu'||e.shiftKey&&e.key==='F10')e.preventDefault();
+  };
+  const listeners:[string,EventListener][]=[
+    ['contextmenu',cancel],['dragstart',cancel],['mousedown',secondary],
+    ['auxclick',aux],['selectstart',select],['keydown',key],
+  ];
   const options={capture:true,passive:false};
-  for(const type of ['contextmenu','dragstart'])target.addEventListener(type,cancel,options);
-  return ()=>{for(const type of ['contextmenu','dragstart'])target.removeEventListener(type,cancel,true);};
+  for(const [type,listener] of listeners)target.addEventListener(type,listener,options);
+  return ()=>{for(const [type,listener] of listeners)target.removeEventListener(type,listener,options);};
 }
 
 /** Keep trackpad pinch gestures inside the game from changing browser zoom.
@@ -20,7 +43,7 @@ export function blockGamePageZoom(target:EventTarget):()=>void{
   target.addEventListener('wheel',wheel,options);
   for(const type of ['gesturestart','gesturechange','gestureend'])target.addEventListener(type,gesture,options);
   return ()=>{
-    target.removeEventListener('wheel',wheel,true);
-    for(const type of ['gesturestart','gesturechange','gestureend'])target.removeEventListener(type,gesture,true);
+    target.removeEventListener('wheel',wheel,options);
+    for(const type of ['gesturestart','gesturechange','gestureend'])target.removeEventListener(type,gesture,options);
   };
 }

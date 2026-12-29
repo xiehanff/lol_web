@@ -9,6 +9,7 @@ import type { SkillKey } from './protocol.js';
 import { prepareTargetCast } from './skillRules.js';
 import type { CombatUnit,GameRoomContext,PlayerEntity } from './types.js';
 import { startViQCharge } from './viCharge.js';
+import { DT } from './constants.js';
 
 export function castVi(room: GameRoomContext, p: PlayerEntity, skill: SkillKey, tx: number, ty: number, rIdx: number, targetId?: string): boolean {
     if (skill === 'Q') {
@@ -30,9 +31,10 @@ export function castVi(room: GameRoomContext, p: PlayerEntity, skill: SkillKey, 
       p.viEEmpowered = true;
       p.viEEmpowerTimer = VI_E.empowerDuration;
       // E is an instant attack empowerment, not a separate blocking cast.
-      // Preserve any existing movement/impact state so the new AA can begin
-      // on the next eligible tick with its empowered range already computed.
-      resetBasicAttack(p);
+      // Buffer E within two server ticks of impact: the player can already
+      // perceive the strike because snapshots arrive asynchronously. Earlier
+      // windups are still canceled normally for a responsive AA reset.
+      resetBasicAttack(p,p.aaWindup<=2*DT+1e-6);
       computeStats(p,room);
       room.emitEffect({
         kind: 'text',

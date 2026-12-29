@@ -7,8 +7,10 @@ test('render density respects buffer budget while preserving logical viewport',(
     const density=renderDensity(w,h);
     assert.ok(Math.round(w*density)*Math.round(h*density)<=MAX_RENDER_PIXELS);
   }
-  assert.equal(renderDensity(1280,720),2);
-  assert.ok(renderDensity(3840,2160)<1);
+  assert.equal(renderDensity(1280,720,2),2);
+  assert.equal(renderDensity(1512,982,2),2);
+  assert.equal(renderDensity(3840,2160,1),1);
+  assert.ok(renderDensity(7680,4320,1)<1);
 });
 test('physical camera zoom keeps pointer and visible world coordinates identical',()=>{
   const origin=500,logicalWidth=1280,zoom=.86;

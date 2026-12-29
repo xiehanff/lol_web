@@ -10,18 +10,17 @@ export class ArtLabSession {
   private initialized=false;
   private ready=false;
   private readonly champion:ChampionId;
-  private readonly color:string;
   private readonly send:(data:ClientOutboundMessage)=>void;
   private readonly status:(text:string)=>void;
-  constructor(champion:ChampionId,color:string,send:(data:ClientOutboundMessage)=>void,status:(text:string)=>void){
-    this.champion=champion;this.color=color;this.send=send;this.status=status;
+  constructor(champion:ChampionId,send:(data:ClientOutboundMessage)=>void,status:(text:string)=>void){
+    this.champion=champion;this.send=send;this.status=status;
   }
   receive(msg:ServerMessage){
     switch(msg.type){
       case 'lobby_welcome':
         this.guestId=msg.guestId;this.playerId='';this.initialized=false;this.ready=false;this.phase='idle';
-        if(!msg.champions[this.champion]||!msg.availableColors.some(c=>c.id===this.color)){
-          this.phase='error';this.status('无效的英雄或主题色');return;
+        if(!msg.champions[this.champion]){
+          this.phase='error';this.status('无效的英雄');return;
         }
         this.room(msg.room);return;
       case 'room_state':this.room(msg.room);return;
@@ -56,9 +55,9 @@ export class ArtLabSession {
     if(!room.training||room.hostId!==this.guestId||room.members.length!==1){this.phase='error';this.status('不是独立训练房，停止自动操作。');return;}
     const me=room.members.find(m=>m.guestId===this.guestId);
     if(!me||room.status!=='waiting')return;
-    if(me.championId!==this.champion||me.preferredColorId!==this.color||me.team!=='blue'){
+    if(me.championId!==this.champion||me.team!=='blue'){
       if(this.phase==='configure')return;
-      this.phase='configure';this.send({type:'room_config',championId:this.champion,preferredColorId:this.color,team:'blue'});return;
+      this.phase='configure';this.send({type:'room_config',championId:this.champion,team:'blue'});return;
     }
     if(this.phase==='start')return;
     this.phase='start';this.send({type:'room_start'});
