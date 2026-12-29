@@ -5,6 +5,7 @@ import {
 
 import {rosterArtIds} from './rosterHeroArt';
 import {drawHeroProjectile,drawHeroZones} from './renderHeroEffects';
+import {drawBraumAura} from './braumEffects';
 import type { GameRenderer } from './renderer';
 
 export function render(owner: GameRenderer, dt: number, keysDown: Set<string>): void {
@@ -149,6 +150,14 @@ export function render(owner: GameRenderer, dt: number, keysDown: Set<string>): 
     // 7. Bushes (over units slightly for natural stealth feel)
     const mePos = me ? owner.interp.get(me.id) ?? me : { x: -999, y: -999 };
     owner.mapRenderer.drawBushes(ctx, owner.map, mePos.x, mePos.y, owner.animClock);
+
+    // The active defensive plane belongs above the carried sprite/grass,
+    // while projectiles, combat text and nameplates stay above its glow.
+    for(const p of owner.snapshot.players){
+      if(p.championId!=='braum'||!p.alive||!p.skills.E.active)continue;
+      const ip=owner.interp.get(p.id)??p;
+      if(visible(ip.x,ip.y))drawBraumAura(ctx,p,ip.x,ip.y,owner.animClock);
+    }
 
     // 8. Projectiles
     for (const projectile of owner.snapshot.projectiles) {

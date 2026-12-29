@@ -1,7 +1,7 @@
 import {drawBraumShieldPlane} from './braumEffects';
 import {drawVineAim} from './vineAim';
 import {drawLeeQ2Range} from './targetMarkArt';
-import { direction,groundLanding,groundSpellPoint,lineBridgeDistance,rayCircle,terrainDistance } from './aim';
+import { aerialLanding,direction,groundLanding,groundSpellPoint,lineBridgeDistance,rayCircle,terrainDistance } from './aim';
 import { isSummonerSlot } from './summonerUi';
 import type {ActionKey,MapConfig,SnapshotMessage,SnapshotMinion,SnapshotPlayer,SkillGeometry} from './protocol';
 import type {AimPoint} from './aim';
@@ -90,7 +90,8 @@ export function drawSkillIndicators(owner:SkillIndicatorFrame,ctx:CanvasRenderin
       }else if(g.kind==='ground'){
         drawRangeCircle(ctx,mp.x,mp.y,g.range,cyan,faint);
         const aimPoint=owner.mouseInCanvas?cursor:{x:me.x+aim.dx*g.range,y:me.y+aim.dy*g.range};
-        const landing=(me.championId==='malphite'||me.championId==='pantheon'&&skill==='R')?groundLanding(owner.map,owner.snapshot.structures,me,aimPoint,g):
+        const landing=me.championId==='pantheon'&&skill==='R'?aerialLanding(owner.map,owner.snapshot.structures,me,aimPoint,g):
+          me.championId==='malphite'?groundLanding(owner.map,owner.snapshot.structures,me,aimPoint,g):
           groundSpellPoint(owner.map,me,aimPoint,g.range,me.championId==='ashe'?g.corridorRadius??0:0);
         if(g.trapCount&&g.trapSpacing){const d=direction(me,landing,me.facing);for(let i=0;i<g.trapCount;i++){const offset=(i-(g.trapCount-1)/2)*g.trapSpacing;const x=Math.max(owner.map.bridgeLeft,Math.min(owner.map.bridgeRight,landing.x-d.dy*offset));const y=Math.max(owner.map.bridgeTop,Math.min(owner.map.bridgeBottom,landing.y+d.dx*offset));drawRangeCircle(ctx,x,y,g.radius??0,me.championId==='jinx'?'rgba(244,207,161,.75)':'#e1c58a',me.championId==='jinx'?'rgba(241,189,104,.035)':'rgba(241,189,104,.10)');}}else drawRangeCircle(ctx,landing.x,landing.y,g.radius??0,'#e1c58a','rgba(241,189,104,.10)');
         if(g.innerRadius)drawRangeCircle(ctx,landing.x,landing.y,g.innerRadius,'#f4d291','rgba(241,189,104,.18)');

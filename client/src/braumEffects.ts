@@ -52,21 +52,31 @@ export function drawBraumZone(owner:GameRenderer,ctx:CanvasRenderingContext2D,z:
 export function drawBraumShieldPlane(ctx:CanvasRenderingContext2D,x:number,y:number,angle:number,g:SkillGeometry,active:boolean,clock=0){
   const off=g.shieldOffset,half=g.shieldHalfWidth;if(off===undefined||half===undefined||half<=0)return;
   ctx.save();ctx.translate(x,y);ctx.rotate(angle);
-  ctx.fillStyle=active?'rgba(121,221,250,.19)':'rgba(121,221,250,.12)';
+  // Collision center segment is exactly the server's offset and width.
+  // The bevel and luminous facets are cosmetic, not extra hitbox thickness.
+  ctx.fillStyle=active?'rgba(121,221,250,.24)':'rgba(121,221,250,.12)';
   ctx.fillRect(off-3,-half,6,half*2);
-  ctx.strokeStyle=active?shine:ice;ctx.lineWidth=active?3:2;
-  if(!active)ctx.setLineDash([5,4]);
-  ctx.beginPath();ctx.moveTo(off,-half);ctx.lineTo(off,half);ctx.stroke();ctx.setLineDash([]);
   if(active){
-    // Interlocking facets visibly distinguish this from magic shield bubble.
+    const bevel=Math.min(6,half*.18),w=6;
+    polygon(ctx,[[off-w,-half+bevel],[off,-half],[off+w,-half+bevel],
+      [off+w,half-bevel],[off,half],[off-w,half-bevel]],'rgba(31,119,168,.55)','#75e1ff');
+    // Subtle front facet edge keeps depth readable while the brightest glow
+    // stays centered on the authoritative intercept line at `off`.
+    ctx.strokeStyle='#9ce9ff';ctx.lineWidth=1.5;ctx.beginPath();
+    ctx.moveTo(off+w,-half+bevel);ctx.lineTo(off+w,half-bevel);ctx.stroke();
+    ctx.strokeStyle='rgba(81,204,255,.52)';ctx.lineWidth=5;ctx.beginPath();
+    ctx.moveTo(off,-half);ctx.lineTo(off,half);ctx.stroke();
     for(let i=0;i<4;i++){
-      const pos=-half+(i+.5)*half/2,w=half*.19;
-      polygon(ctx,[[off-9,pos],[off,pos-w],[off+9,pos],[off,pos+w]],'#4388b0',ice);
-      polygon(ctx,[[off-6,pos],[off,pos-w+2],[off,pos+w-2]],shine);
+      const pos=-half+(i+.5)*half/2,r=Math.min(9,half*.18);
+      polygon(ctx,[[off-6,pos],[off,pos-r],[off+6,pos],[off,pos+r]],'#4388b0',ice);
+      polygon(ctx,[[off-4,pos],[off,pos-r+2],[off,pos+r-2]],shine);
       ctx.globalAlpha=.6+.3*Math.sin(clock*5+i);
       ctx.fillStyle=shine;ctx.fillRect(off-2,pos-2,4,4);ctx.globalAlpha=1;
     }
   }
+  ctx.strokeStyle=active?shine:ice;ctx.lineWidth=active?3:2;
+  if(!active)ctx.setLineDash([5,4]);
+  ctx.beginPath();ctx.moveTo(off,-half);ctx.lineTo(off,half);ctx.stroke();ctx.setLineDash([]);
   ctx.restore();
 }
 export function drawBraumAura(ctx:CanvasRenderingContext2D,p:SnapshotPlayer,x:number,y:number,clock:number){

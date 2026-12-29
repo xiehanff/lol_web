@@ -15,6 +15,31 @@ export function bushOpacity(b:Bush,x:number,y:number):number{
   return inside?0.42:0.92;
 }
 
+/** Stepped edge runs form an organic outline, always inset from the authoritative
+ * rectangle. Broad lobes remain visible at world resolution with no extra hit area. */
+export function bushFoliageRuns(w:number,h:number,id:string){
+  const random=seededRandom(id+'/outline');
+  const phase=random()*Math.PI*2,phase2=random()*Math.PI*2;
+  const depth=(p:number,a:number,b:number,max:number)=>Math.min(max,Math.round(
+    2.5+2.5*Math.sin(p*.16+a)+1.7*Math.sin(p*.41+b)+1.2*Math.cos(p*.7+a),
+  ));
+  const top=Array.from({length:w},(_,x)=>Math.max(1,depth(x,phase,phase2,Math.floor(h/5))));
+  const bottom=Array.from({length:w},(_,x)=>Math.max(1,depth(x,phase2,phase,Math.floor(h/5))));
+  const runs:{x:number;y:number;width:number}[]=[];
+  for(let y=1;y<h-1;y++){
+    const corner=Math.max(0,6-Math.min(y,h-y-1));
+    const l=Math.min(Math.floor(w/4),corner+Math.max(1,depth(y,phase,phase2,8)));
+    const r=Math.max(l,w-Math.min(Math.floor(w/4),corner+Math.max(1,depth(y,phase2,phase,8))));
+    let start=-1;
+    for(let x=l;x<=r;x++){
+      const inside=x<r&&y>=top[x]&&y<h-bottom[x];
+      if(inside&&start===-1)start=x;
+      if(!inside&&start!==-1){runs.push({x:start,y,width:x-start});start=-1;}
+    }
+  }
+  return runs;
+}
+
 interface Blade {
   x:number;y:number;height:number;width:number;bend:number;
   body:string;shade:string;edge:string;frost:boolean;
@@ -54,16 +79,29 @@ function buildTexture(b:Bush,wind:number):HTMLCanvasElement{
   const rect=(x:number,y:number,ww:number,hh:number,color:string)=>{
     ctx.fillStyle=color;ctx.fillRect(x,y,ww,hh);
   };
-  // A continuous dark bed establishes the exact concealment footprint.
+  // An understated rectangular ground tint preserves the exact concealment footprint;
+  // the dense soil bed uses the irregular silhouette while edge leaf tips stay unclipped
+  // and sway naturally inside the authoritative rectangle.
+  const runs=bushFoliageRuns(w,h,b.id);
+  const inside=new Uint8Array(w*h);
+  rect(0,0,w,h,'rgba(45,80,74,0.25)');
+  ctx.save();ctx.beginPath();
+  for(const run of runs){
+    ctx.rect(run.x,run.y,run.width,1);
+    inside.fill(1,run.y*w+run.x,run.y*w+run.x+run.width);
+  }
+  ctx.clip();
   rect(0,0,w,h,'#234846');
   const soil=['#1c3f3f','#244e49','#29534d','#305750','#203f42'];
   for(let i=0;i<w*h/15;i++){
     const x=integer(0,w-1),y=integer(0,h-1),width=integer(2,7);
     rect(x,y,width,integer(1,3),soil[integer(0,soil.length-1)]);
   }
-  // Distinct tufts at jittered positions, not a repeated rectangular stamp.
-  // Sort from back to front; shadows under a tuft give a real layered silhouette.
+  ctx.restore();
+  // Distinct tufts rooted inside the organic silhouette; wind-swaying leaf tips
+  // remain naturally tapered while still clamped inside the concealment bounds.
   const tufts:{x:number;y:number;blades:Blade[]}[]=[];
+  const rooted=(x:number,y:number)=>x>=2&&x<w-2&&y>=2&&y<h-2&&inside[y*w+x]===1;
   for(let row=1;row<h+8;row+=7){
     const shift=integer(-3,3);
     for(let col=-2;col<w+5;col+=7){
@@ -77,17 +115,20 @@ function buildTexture(b:Bush,wind:number):HTMLCanvasElement{
           body,shade,edge,frost:rand()<.23,
         });
       }
-      tufts.push({x,y,blades});
+      if(rooted(x,y))tufts.push({x,y,blades});
     }
   }
   tufts.sort((a,b)=>a.y-b.y);
+  ctx.save();ctx.beginPath();ctx.rect(1,1,Math.max(0,w-2),Math.max(0,h-2));ctx.clip();
   for(const tuft of tufts){
     rect(tuft.x-4,tuft.y-1,9,3,'#193c3b');
     for(const blade of tuft.blades)paintBlade(ctx,blade,wind);
   }
-  // Keep an inset, low-contrast boundary matching the server region exactly.
-  rect(0,0,w,1,'#66998a');rect(0,h-1,w,1,'#517e72');
-  rect(0,0,1,h,'#66998a');rect(w-1,0,1,h,'#517e72');
+  ctx.restore();
+  // Very subtle edge trace, not a hard bright rectangular foliage border.
+  const boundary='rgba(109,153,138,0.25)';
+  rect(0,0,w,1,boundary);rect(0,h-1,w,1,boundary);
+  rect(0,0,1,h,boundary);rect(w-1,0,1,h,boundary);
   return canvas;
 }
 

@@ -33,7 +33,7 @@
   "skills": {
     "P": {
       "params": {
-        "ringRadius": 135,
+        "ringRadius": 215,
         "ringDuration": 4,
         "empowerDuration": 4,
         "bonusRange": 55,
@@ -46,8 +46,8 @@
       "display": {
         "name": "我流忍法！潜龙印",
         "shortDesc": "技能命中英雄后离开圆环，强化下一次普攻",
-        "details": "技能命中英雄时以自身位置生成持续{ringDuration}s的圆环；走出{ringRadius}范围后获得{empowerDuration}s强化普攻（额外射程与魔法伤害），并短暂加速。强化期间不重复生成圆环。",
-        "stats": "额外射程 {bonusRange} | 基础伤害 {damage} + 每级 {damagePerLevel}",
+        "details": "技能命中英雄时以被击中英雄的位置生成持续{ringDuration}s的圆环；向外移动时加速{pct:moveSpeedPct}。走出{ringRadius}范围（已在圈外则立即）获得{empowerDuration}s强化普攻（额外射程与魔法伤害），并短暂加速。强化期间不重复生成圆环。",
+        "stats": "额外射程 {bonusRange} | 额外魔法伤害 {damage} + 每级 {damagePerLevel} + {pct:bonusAdRatio} 额外 AD | 加速 {pct:moveSpeedPct}",
         "castType": "passive"
       }
     },

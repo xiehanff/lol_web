@@ -5,6 +5,7 @@ import {GameRoom} from '../src/gameRoom.js';
 import {applyCC,applyDamage,computeStats} from '../src/combat.js';
 import {executeCast,updatePlayerDash} from '../src/skills.js';
 import {abilitySnapshot,updateAbilityRuntime} from '../src/heroRuntime.js';
+import {spawnMinionWave} from '../src/roomWorld.js';
 import {akaliKit} from '../src/akaliSkills.js';
 import {DT,LANE_Y} from '../src/constants.js';
 import type {ChampionId} from '../src/champions.js';
@@ -21,21 +22,72 @@ function player(room:GameRoom,championId:ChampionId,team:'blue'|'red',x:number,y
 function drainDash(room:GameRoom,p:ReturnType<typeof player>){for(let i=0;i<90&&p.dash;i++)updatePlayerDash(room,p,DT);assert.equal(p.dash,null);}
 function near(a:number,b:number){assert.ok(Math.abs(a-b)<1e-5,`${a} != ${b}`);}
 
-test('Akali energy fixed, Q fan hits edge slows, passive ring requires exiting and buffs one AA',()=>{
+test('Akali Q edge slows and creates a 215-radius ring to exit; far E1 arms passive immediately',()=>{
   const room=new GameRoom(),p=player(room,'akali','blue',3000),target=player(room,'vayne','red',3170);
   const off=player(room,'vayne','red',3000,LANE_Y+160);
+  assert.equal(P.ringRadius,215);
   assert.equal(p.stats.maxMp,config.baseStats.mp);p.level=18;computeStats(p,room);assert.equal(p.stats.maxMp,config.baseStats.mp);
   assert.ok(executeCast(room,p,'Q',3200,LANE_Y));assert.equal(p.mp,p.stats.maxMp-Q.mana[0]);
   assert.ok(target.hp<1000);assert.equal(off.hp,1000);assert.equal(target.slowPct,Q.slowPct);
   assert.equal(akaliKit.passive!(p).active,false);
-  assert.ok(abilitySnapshot(room,'blue').zones.some(z=>z.visual==='akali_ring'));
-  p.x=3000+P.ringRadius-1;akaliKit.tick!(room,p,DT);assert.equal(akaliKit.passive!(p).active,false);
-  p.x=3000+P.ringRadius+1;akaliKit.tick!(room,p,DT);assert.equal(akaliKit.passive!(p).active,true);
-  computeStats(p,room);assert.equal(p.stats.range,config.basicAttack.range+P.bonusRange);
+  const ringZone=abilitySnapshot(room,'blue').zones.find(z=>z.visual==='akali_ring')!;
+  assert.ok(ringZone);near(ringZone.x,target.x);near(ringZone.radius,P.ringRadius);
+  // Stepping just past the 215-radius edge immediately empowers and updates range.
+  p.x=target.x-P.ringRadius-1;akaliKit.tick!(room,p,DT);
+  assert.equal(akaliKit.passive!(p).active,true);
+  assert.equal(abilitySnapshot(room,'blue').zones.some(z=>z.visual==='akali_ring'),false);
+  assert.ok(room.effects.some(e=>e.visual==='akali_p_ready'));
+  assert.equal(p.stats.range,config.basicAttack.range+P.bonusRange);
+  const raw=P.damage+(p.level-1)*P.damagePerLevel+p.stats.bonusAd*P.bonusAdRatio;
+  near(akaliKit.passive!(p).bonusDamage!,raw);
   target.stats.armor=0;target.stats.mr=0;const hp=target.hp;p.stats.critChancePct=0;
   room.firePlayerAutoAttack(p,target,false);
-  near(hp-target.hp,p.stats.ad+P.damage+(p.level-1)*P.damagePerLevel+p.stats.bonusAd*P.bonusAdRatio);
-  assert.equal(akaliKit.passive!(p).active,false);computeStats(p,room);assert.equal(p.stats.range,config.basicAttack.range);
+  near(hp-target.hp,p.stats.ad+raw);
+  assert.ok(room.effects.some(e=>e.visual==='akali_p_hit'));
+  assert.equal(akaliKit.passive!(p).active,false);assert.equal(p.stats.range,config.basicAttack.range);
+  // A ranged E1 hit already outside 215 arms passive immediately without spawning a ring.
+  p.x=2800;target.x=3170;target.hp=1000;
+  assert.ok(executeCast(room,p,'E',target.x,target.y));drainDash(room,p);updateAbilityRuntime(room,1);
+  assert.equal(akaliKit.passive!(p).active,true);
+  assert.equal(abilitySnapshot(room,'blue').zones.some(z=>z.visual==='akali_ring'),false);
+  assert.equal(p.stats.range,config.basicAttack.range+P.bonusRange);
+});
+test('Akali close Q marks target centre; walking out and returning really empowers the next AA',()=>{
+  const room=new GameRoom(),p=player(room,'akali','blue',3000),target=player(room,'vayne','red',3060);
+  target.hp=target.stats.maxHp;
+  assert.ok(executeCast(room,p,'Q',target.x,target.y));
+  const mark=abilitySnapshot(room,'blue').zones.find(z=>z.visual==='akali_ring')!;
+  assert.ok(mark);near(mark.x,target.x);near(mark.y,target.y);
+  assert.equal(akaliKit.passive!(p).stacks,1);
+  const originalSpeed=p.stats.ms;
+  room.handleMessage(p.id,JSON.stringify({type:'move',x:2700,y:p.y}));
+  for(let i=0;i<60&&!akaliKit.passive!(p).active;i++)room.step(DT,false);
+  assert.ok(akaliKit.passive!(p).active);assert.equal(p.stats.range,config.basicAttack.range+P.bonusRange);
+  assert.ok(p.stats.ms>originalSpeed);assert.ok(Math.hypot(p.x-mark.x,p.y-mark.y)>=P.ringRadius);
+  assert.ok(!abilitySnapshot(room,'blue').zones.some(z=>z.visual==='akali_ring'));
+  const hp=target.hp;
+  room.handleMessage(p.id,JSON.stringify({type:'attack',targetId:target.id}));
+  for(let i=0;i<90&&!room.effects.some(e=>e.visual==='akali_p_hit');i++)room.step(DT,false);
+  assert.ok(room.effects.some(e=>e.visual==='akali_p_hit'));assert.ok(room.effects.some(e=>e.text?.startsWith('潜龙印 +')));
+  assert.ok(target.hp<hp);assert.equal(akaliKit.passive!(p).active,false);assert.equal(p.stats.range,config.basicAttack.range);
+});
+test('Akali move-speed outside cue applies on outward move or chase; no stack after expiry or minion hit',()=>{
+  const room=new GameRoom(),p=player(room,'akali','blue',3000),target=player(room,'vayne','red',3060);
+  const farEnemy=player(room,'ashe','red',2600);
+  assert.ok(executeCast(room,p,'Q',target.x,target.y));
+  const initial=p.stats.ms;
+  p.moveTarget={x:2700,y:p.y};computeStats(p,room);near(p.stats.ms,initial*(1+P.moveSpeedPct));
+  p.moveTarget={x:3060,y:p.y};computeStats(p,room);near(p.stats.ms,initial);
+  room.handleMessage(p.id,JSON.stringify({type:'attack',targetId:farEnemy.id}));
+  room.step(DT,false);near(p.stats.ms,initial*(1+P.moveSpeedPct));
+  p.attackTargetId=null;p.moveTarget=null;
+  akaliKit.tick!(room,p,P.ringDuration+.01);assert.equal(akaliKit.passive!(p).stacks,0);
+  assert.ok(!abilitySnapshot(room,'blue').zones.some(z=>z.visual==='akali_ring'));
+  target.x=3800;farEnemy.x=3800;p.cooldowns.Q=0;p.mp=p.stats.maxMp;
+  spawnMinionWave(room);const minion=[...room.minions.values()].find(m=>m.team==='red')!;
+  minion.x=p.x+90;minion.y=p.y;const hp=minion.hp;
+  assert.ok(executeCast(room,p,'Q',minion.x,minion.y));assert.ok(minion.hp<hp);
+  assert.equal(akaliKit.passive!(p).stacks,0);
 });
 test('Akali W grants energy, hides only in smoke, attack and ability reveal briefly, untargeted damage remains',()=>{
   const room=new GameRoom(),p=player(room,'akali','blue',3000),enemy=player(room,'vayne','red',3050);

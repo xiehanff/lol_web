@@ -1,5 +1,7 @@
 import {healthBarLayout,HEALTH_SHIELD_COLOR,MAGIC_SHIELD_COLOR} from './healthBar';
 import {remainingSkillFraction,skillDurationBorder} from './skillDurationIndicator.ts';
+import {landingProgress} from './castProgress';
+import {akaliPassiveHud} from './akaliPassiveHud';
 import {upgradeKeyForSkill,upgradeShortcutLabel} from './skillShortcuts.ts';
 import {renderKillFeed} from './killFeed';
 import {annieCharge,statusChips,stackReadyLabel} from './statusIndicators';
@@ -169,7 +171,7 @@ export class HudManager {
 
       bottomHtml = `
         <div class="bottom-hud">
-          ${statusChips(localPlayer.statuses)}
+          <div class="combat-hud-overlays">${landingProgress(localPlayer)}${akaliPassiveHud(localPlayer)}${statusChips(localPlayer.statuses)}</div>
           <div class="portrait-box" style="border-color:${localPlayer.themeColor.hex}">
             <canvas id="hud-portrait" class="portrait-canvas" width="72" height="72"></canvas>
             <div class="lv-pill">${localPlayer.level}</div>

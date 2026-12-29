@@ -66,6 +66,40 @@ export function clampToBridge(room:GameRoomContext,x:number,y:number,radius:numb
   return p;
 }
 
+/** Resolve an aerial landing within cast range without stopping at intermediate
+ * structures along the flight path. Projects into the bridge, pushes out of
+ * overlapping structures, and if that exceeds range pulls back locally toward
+ * the caster until clear of any structure at the landing point. */
+export function clampAerialLanding(room:GameRoomContext,ox:number,oy:number,tx:number,ty:number,range:number,radius:number){
+  const bounded=(v:number,lo:number,hi:number)=>Math.max(lo,Math.min(hi,v));
+  const minX=BRIDGE_LEFT+radius,maxX=BRIDGE_RIGHT-radius,minY=BRIDGE_TOP+radius,maxY=BRIDGE_BOTTOM-radius;
+  const dx=tx-ox,dy=ty-oy,dist=Math.hypot(dx,dy);
+  const clampedDist=Math.min(range,dist);
+  const rx=bounded(dist>.001?ox+dx/dist*clampedDist:ox,minX,maxX);
+  const ry=bounded(dist>.001?oy+dy/dist*clampedDist:oy,minY,maxY);
+  const projected=clampToBridge(room,rx,ry,radius);
+  if(Math.hypot(projected.x-ox,projected.y-oy)<=range+1e-6)return projected;
+  const vx=rx-ox,vy=ry-oy,segLen=Math.hypot(vx,vy);
+  if(segLen<=.001)return {x:bounded(ox,minX,maxX),y:bounded(oy,minY,maxY)};
+  const ux=vx/segLen,uy=vy/segLen;
+  let len=Math.min(range,segLen);
+  for(let pass=0;pass<room.structures.size+1;pass++){
+    const qx=ox+ux*len,qy=oy+uy*len;
+    let pulled=false;
+    for(const s of room.structures.values()){
+      if(!s.alive)continue;
+      const r=s.radius+radius;
+      if(Math.hypot(qx-s.x,qy-s.y)>=r-1e-6)continue;
+      const sx=s.x-ox,sy=s.y-oy,proj=sx*ux+sy*uy;
+      const half=Math.sqrt(Math.max(0,r*r-(sx*sx+sy*sy-proj*proj)));
+      const entry=Math.max(0,proj-half);
+      if(entry<len){len=entry;pulled=true;}
+    }
+    if(!pulled)break;
+  }
+  return {x:bounded(ox+ux*len,minX,maxX),y:bounded(oy+uy*len,minY,maxY)};
+}
+
 export function sweepTerrain(room:GameRoomContext,x:number,y:number,dx:number,dy:number,length:number,radius:number):number{
   // Rapier intentionally ignores a contact when moving away; an exact edge
   // touching outward must still be bounded by the playable rectangle.

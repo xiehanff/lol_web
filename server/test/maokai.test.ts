@@ -120,7 +120,7 @@ test('Maokai W becomes targetable immediately if its target dies mid-dash',()=>{
 
 test('Maokai R covers full 800-wide bridge when aiming along lane, including off-center casts from both teams',()=>{
   assert.equal(R.corridorRadius*2,BRIDGE_BOTTOM-BRIDGE_TOP);
-  assert.equal(R.speed,252);
+  assert.equal(R.speed,226.8);assert.equal(R.range,1110);
   for(const [team,sign,y] of [['blue',1,BRIDGE_TOP+26],['red',-1,BRIDGE_BOTTOM-26]] as const){
     const room=new GameRoom(),p=player(room,'maokai',team,3000,y);
     const enemyTeam=team==='blue'?'red':'blue';
@@ -139,7 +139,7 @@ test('Maokai R covers full 800-wide bridge when aiming along lane, including off
     const sortedY=shots.map(s=>s.y).sort((a,b)=>a-b);
     assert.ok(Math.abs(sortedY[0]-R.branchRadius-BRIDGE_TOP)<1e-6);
     assert.ok(Math.abs(sortedY.at(-1)!+R.branchRadius-BRIDGE_BOTTOM)<1e-6);
-    assert.ok(shots.every(s=>Math.abs(s.vx-sign*252)<1e-6&&Math.abs(s.vy)<1e-6&&s.x===p.x));
+    assert.ok(shots.every(s=>Math.abs(s.vx-sign*R.speed)<1e-6&&Math.abs(s.vy)<1e-6&&s.x===p.x));
     updateAbilityRuntime(room,.25);
     shots=abilitySnapshot(room,team).projectiles.filter(z=>z.visual==='maokai_r');
     assert.ok(shots.every(s=>Math.abs(s.x-(p.x+sign*R.speed*.25))<1e-6));
@@ -194,4 +194,33 @@ test('Maokai AA-Q-AA resets cooldown once and rejected Q leaves ordinary attack 
   // Wait for knockback, cast recovery, approach and ordinary windup.
   step(room,.85);
   assert.ok(enemy.hp<afterQ);assert.ok(p.aaCooldown>0);
+});
+
+
+test('Maokai R travels 50% farther at 10% lower speed with the same full bridge width',()=>{
+  const room=new GameRoom(),p=player(room,'maokai','blue',3000,LANE_Y);
+  const far=player(room,'vayne','red',4000,LANE_Y);
+  const beyond=player(room,'ashe','red',p.x+R.range+90,LANE_Y+180);
+  const hp=far.hp,other=beyond.hp;
+  assert.ok(executeCast(room,p,'R',4500,LANE_Y));
+  const geometry=room.buildSkillState(p,'R').geometry!;
+  assert.equal(geometry.range,1110);assert.equal(geometry.corridorRadius,400);
+  updateAbilityRuntime(room,3.6);assert.equal(far.hp,hp);assert.equal(beyond.hp,other);
+  const shot=abilitySnapshot(room,'blue').projectiles.find(s=>s.visual==='maokai_r')!;
+  assert.ok(shot&&Math.abs(shot.vx-226.8)<1e-6);
+  updateAbilityRuntime(room,1.4);
+  assert.ok(far.hp<hp&&far.rootRemaining>0);
+  assert.equal(beyond.hp,other);
+});
+test('Maokai R vines continue traveling and rooting after Maokai dies',()=>{
+  const room=new GameRoom(),p=player(room,'maokai','blue',3000,LANE_Y);
+  const killer=player(room,'vayne','red',3060,LANE_Y+180);
+  const target=player(room,'ashe','red',3800,LANE_Y);
+  const hp=target.hp;
+  assert.ok(executeCast(room,p,'R',4200,LANE_Y));
+  updateAbilityRuntime(room,.5);
+  applyDamage(room,killer,p,p.hp+500,'true','skill');
+  assert.equal(p.alive,false);
+  updateAbilityRuntime(room,3.5);
+  assert.ok(target.hp<hp&&target.rootRemaining>0);
 });

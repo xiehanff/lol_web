@@ -172,8 +172,8 @@
           70,
           60
         ],
-        "range": 650,
-        "corridorRadius": 45,
+        "range": 1300,
+        "corridorRadius": 40.5,
         "damage": [
           230,
           340,

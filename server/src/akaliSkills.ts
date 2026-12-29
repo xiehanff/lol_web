@@ -1,5 +1,5 @@
 import config from './config/akali.json' with {type:'json'};
-import {applyCC,applyDamage,applyAttackBonusDamage,resetBasicAttack} from './combat.js';
+import {applyCC,applyDamage,applyAttackBonusDamage,computeStats,resetBasicAttack} from './combat.js';
 import type {HeroKit} from './heroKit.js';
 import {addZone,beginCast,coneTargets,dashToPoint,dashToTarget,direction,enemyTarget,launchLine,lineTargets,removeZone} from './heroRuntime.js';
 import {sweepTerrain} from './physics.js';
@@ -23,15 +23,28 @@ function updateSmoke(room:GameRoomContext,p:PlayerEntity):void {
   const towerReveals=[...room.structures.values()].some(t=>t.alive&&t.team!==p.team&&t.structureType==='turret'&&Math.hypot(t.x-p.x,t.y-p.y)<=t.range+p.radius);
   p.invisibleRemaining=towerReveals?0:W.invisibilityRefresh;
 }
-function ring(room:GameRoomContext,p:PlayerEntity):void {
+function passiveBonusDamage(p:PlayerEntity):number{
+  return P.damage+(p.level-1)*P.damagePerLevel+p.stats.bonusAd*P.bonusAdRatio;
+}
+function armPassive(room:GameRoomContext,p:PlayerEntity):void{
+  p.heroState.akaliRing=0;p.heroState.akaliP=P.empowerDuration;p.heroState.akaliSpeed=P.moveSpeedDuration;
+  removeZone(room,p,'akali_ring');
+  computeStats(p,room);
+  room.emitEffect({kind:'hero_area',visual:'akali_p_ready',x:p.x,y:p.y,radius:p.radius+12,color:'#8cefc8'},{subjectId:p.id});
+  room.emitEffect({kind:'text',x:p.x,y:p.y-60,text:'潜龙印 · 强化普攻',color:'#a4f6ce'},{subjectId:p.id});
+}
+function ring(room:GameRoomContext,p:PlayerEntity,target:CombatUnit):void{
   if(!p.alive||n(p,'akaliRing')>0||n(p,'akaliP')>0)return;
+  // The mark is centred on the hero that was hit, as opposed to the
+  // cast origin. A ranged edge hit may already put Akali outside the ring.
   p.heroState.akaliRing=P.ringDuration;
-  p.heroState.akaliRingX=p.x;p.heroState.akaliRingY=p.y;
-  addZone(room,p,{x:p.x,y:p.y,radius:P.ringRadius,duration:P.ringDuration,visual:'akali_ring',cancelWhenOwnerReset:true});
+  p.heroState.akaliRingX=target.x;p.heroState.akaliRingY=target.y;
+  if(Math.hypot(p.x-target.x,p.y-target.y)>=P.ringRadius){armPassive(room,p);return;}
+  addZone(room,p,{x:target.x,y:target.y,radius:P.ringRadius,duration:P.ringDuration,visual:'akali_ring',cancelWhenOwnerReset:true});
 }
 function damage(room:GameRoomContext,p:PlayerEntity,t:CombatUnit,amount:number,type:'magic'|'physical'):number {
   const dealt=applyDamage(room,p,t,amount,type,'skill');
-  if(dealt>0&&t.kind==='player'&&t.team!==p.team)ring(room,p);
+  if(dealt>0&&t.kind==='player'&&t.team!==p.team)ring(room,p,t);
   return dealt;
 }
 function clearMark(p:PlayerEntity):void {p.heroTarget=undefined;p.heroState.akaliE=0;}
@@ -128,8 +141,15 @@ export const akaliKit:HeroKit={
     const hadRing=n(p,'akaliRing')>0;
     down(p,'akaliRing',dt);down(p,'akaliP',dt);down(p,'akaliSpeed',dt);
     if(hadRing&&n(p,'akaliRing')>0&&Math.hypot(p.x-n(p,'akaliRingX'),p.y-n(p,'akaliRingY'))>=P.ringRadius){
-      p.heroState.akaliRing=0;p.heroState.akaliP=P.empowerDuration;p.heroState.akaliSpeed=P.moveSpeedDuration;
-      removeZone(room,p,'akali_ring');
+      armPassive(room,p);
+    }else if(hadRing&&n(p,'akaliRing')<=0)removeZone(room,p,'akali_ring');
+    p.heroState.akaliOutChase=0;
+    if(n(p,'akaliRing')>0&&!p.moveTarget&&p.attackTargetId){
+      const chase=room.getUnit(p.attackTargetId);
+      if(chase?.alive&&Math.hypot(chase.x-p.x,chase.y-p.y)>p.stats.range+chase.radius){
+        const dx=p.x-n(p,'akaliRingX'),dy=p.y-n(p,'akaliRingY');
+        if(Math.hypot(dx,dy)<1||(chase.x-p.x)*dx+(chase.y-p.y)*dy>0)p.heroState.akaliOutChase=1;
+      }
     }
     down(p,'akaliW',dt);down(p,'akaliReveal',dt);updateSmoke(room,p);
     if(down(p,'akaliE',dt)<=0||!room.getUnit(p.heroTarget??'')?.alive)clearMark(p);
@@ -138,17 +158,31 @@ export const akaliKit:HeroKit={
   afterDamage(room,p){if(!p.alive){p.invisibleRemaining=0;removeZone(room,p,'akali_smoke');removeZone(room,p,'akali_ring');p.heroState={};clearMark(p);}},
   modifyStats(p,stats){
     if(n(p,'akaliP')>0)stats.range+=P.bonusRange;
-    if(n(p,'akaliSpeed')>0)stats.ms*=1+P.moveSpeedPct;
+    const centreX=n(p,'akaliRingX'),centreY=n(p,'akaliRingY'),dx=p.x-centreX,dy=p.y-centreY;
+    const movingOut=n(p,'akaliRing')>0&&(n(p,'akaliOutChase')>0||(!!p.moveTarget&&
+      (Math.hypot(dx,dy)<1||(p.moveTarget.x-p.x)*dx+(p.moveTarget.y-p.y)*dy>0)));
+    if(n(p,'akaliSpeed')>0||movingOut)stats.ms*=1+P.moveSpeedPct;
     if(smokeInside(p)&&p.ranks.W>0)stats.ms*=1+W.moveSpeedPct[p.ranks.W-1];
   },
   onAttack(room,p,target){
     reveal(p);
     if(n(p,'akaliP')<=0||target.kind==='structure')return;
-    p.heroState.akaliP=0;
-    const amount=P.damage+(p.level-1)*P.damagePerLevel+p.stats.bonusAd*P.bonusAdRatio;
-    return {onHit(t){if(t.alive)applyAttackBonusDamage(room,p,t,amount,'magic');}};
+    const amount=passiveBonusDamage(p);
+    p.heroState.akaliP=0;computeStats(p,room);
+    return {onHit(t){
+      if(!t.alive)return;
+      const dealt=applyAttackBonusDamage(room,p,t,amount,'magic');
+      if(dealt>0){
+        room.emitEffect({kind:'hero_area',visual:'akali_p_hit',x:t.x,y:t.y,radius:t.radius+12,color:'#82f2ba'},{subjectId:p.id});
+        room.emitEffect({kind:'text',x:t.x,y:t.y-52,text:'潜龙印 +'+Math.round(dealt),color:'#a4f6ce'},{subjectId:p.id});
+      }
+    }};
   },
-  passive(p){const armed=n(p,'akaliP')>0;return {cd:0,maxCd:0,active:armed,stacks:armed?2:n(p,'akaliRing')>0?1:0,maxStacks:2};},
+  passive(p){
+    const armed=p.alive&&n(p,'akaliP')>0,waiting=p.alive&&n(p,'akaliRing')>0;
+    return {cd:0,maxCd:0,active:armed,stacks:armed?2:waiting?1:0,maxStacks:2,
+      ...(armed||waiting?{timer:armed?n(p,'akaliP'):n(p,'akaliRing'),bonusDamage:passiveBonusDamage(p),bonusRange:P.bonusRange}:{})};
+  },
   requiresMobility(p,skill){return skill==='E'||skill==='R';},
   skillState(p,skill){
     if(skill==='W')return {active:n(p,'akaliW')>0,activeTimer:n(p,'akaliW'),activeDuration:p.heroState.akaliWDuration??W.duration[Math.max(0,p.ranks.W-1)]};

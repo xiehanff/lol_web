@@ -1,9 +1,10 @@
 import {drawPantheonThrownSpear,drawJinxTrap} from './signatureSkillArt';
 import type {GameRenderer} from './renderer';
 import type {SnapshotProjectile,SnapshotZone} from './protocol';
-import {drawBraumProjectile,drawBraumZone,drawBraumAura} from './braumEffects';
+import {drawBraumProjectile,drawBraumZone} from './braumEffects';
 import {drawMorganaProjectile,drawMorganaZone} from './morganaEffects';
 import {drawJinxWProjectile,drawJinxWGuide} from './jinxWArt';
+import {drawAkaliRing,drawAkaliAura} from './akaliEffects';
 import {drawSyndraThrow} from './syndraCarryArt';
 import {rosterArtIds} from './rosterHeroArt';
 
@@ -88,14 +89,12 @@ function zonePalette(v:string):[string,string]{
 /** Precise persistent/telegraphed radius from authoritative zone snapshots. */
 export function drawRosterZone(owner:GameRenderer,ctx:CanvasRenderingContext2D,z:SnapshotZone):boolean{
   if(!owns(z.visual))return false;
-  if(drawBraumZone(owner,ctx,z)||drawMorganaZone(owner,ctx,z)||drawJinxTrap(owner,ctx,z))return true;
+  if(drawAkaliRing(ctx,z,owner.animClock,{playerId:owner.localPlayerId,team:owner.localTeam})||drawBraumZone(owner,ctx,z)||drawMorganaZone(owner,ctx,z)||drawJinxTrap(owner,ctx,z))return true;
   const {x,y,radius:r,visual:v}=z,t=z.duration>0?Math.max(0,Math.min(1,z.remaining/z.duration)):0;
   if(r<=0)return true;
   const [fill,edge]=zonePalette(v),clock=owner.animClock;
   ctx.save();
-  if(v==='akali_ring'){
-    ctx.setLineDash([9,5]);circle(ctx,x,y,r,undefined,edge,2);ctx.setLineDash([]);
-  }else{
+  {
     circle(ctx,x,y,r,v==='leona_r_center'?'rgba(255,211,117,.22)':fill,edge,v==='leona_r_center'?3:2);
     if(v==='missfortune_e'){
       // Rain marks stay inside the true circle rather than implying larger coverage.
@@ -136,7 +135,7 @@ export function drawRosterAuras(owner:GameRenderer,ctx:CanvasRenderingContext2D)
     ctx.save();
     const r=Math.max(1,p.radius);
     drawJinxWGuide(ctx,p,v,owner.animClock);
-    drawBraumAura(ctx,p,v.x,v.y,owner.animClock);
+    drawAkaliAura(ctx,p,v,owner.animClock);
     if(p.championId==='tryndamere'&&skill.R.active){
       circle(ctx,v.x,v.y,r+7,undefined,'#ffad65',3);
       const a=owner.animClock*4;circle(ctx,v.x+Math.cos(a)*(r+7),v.y+Math.sin(a)*(r+7),3,'#ffdb82');

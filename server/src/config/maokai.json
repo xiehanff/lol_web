@@ -168,12 +168,12 @@
           75,
           60
         ],
-        "range": 740,
+        "range": 1110,
         "corridorRadius": 400,
         "laneSnapAngleDeg": 10,
         "branchCount": 14,
         "branchRadius": 30,
-        "speed": 252,
+        "speed": 226.8,
         "damage": [
           115,
           175,

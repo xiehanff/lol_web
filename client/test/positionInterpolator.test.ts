@@ -70,3 +70,63 @@ test('severe gaps and visibility resume discard stale positional history',()=>{
   if(resume)assert.equal(out.get('p').x,69*3);
  }
 });
+
+test('new projectiles hold their first visible point until delayed playback catches up',()=>{
+ const buffer=new PositionInterpolator(),out=new Map();
+ const shown:number[]=[];
+ for(let tick=0;tick<14;tick++){
+  const points=frame(tick*3);
+  if(tick>=6)points.set('shot',{x:(tick-6)*30,y:0,z:0});
+  buffer.push(tick,points);
+  for(let i=0;i<2;i++){
+   buffer.advance(1/60,out);
+   if(out.has('shot'))shown.push(out.get('shot').x);
+  }
+ }
+ assert.equal(shown[0],0);
+ assert.ok(shown.every((x,i)=>i===0||x>=shown[i-1]-1e-8),JSON.stringify(shown));
+ assert.ok(shown.at(-1)!>150);
+});
+test('reappearing projectile never replays motion from before a visibility gap',()=>{
+ const buffer=new PositionInterpolator(),out=new Map();
+ for(let tick=0;tick<14;tick++){
+  const points=frame(tick*3);
+  if(tick<5||tick>=6)points.set('shot',{x:tick<5?tick*12:65+(tick-6)*30,y:0,z:0});
+  buffer.push(tick,points);
+  for(let i=0;i<2;i++){
+   buffer.advance(1/60,out);
+   if(tick===5)assert.equal(out.has('shot'),false);
+   if(tick>=6)assert.ok(out.get('shot').x>=65);
+  }
+ }
+});
+test('replacement spawn sample and match reset discard obsolete birth points',()=>{
+ const buffer=new PositionInterpolator(),out=new Map();
+ for(let tick=0;tick<10;tick++){buffer.push(tick,frame(tick));buffer.advance(1/60,out);}
+ const points=frame(10);points.set('shot',{x:20,y:0,z:0});buffer.push(10,points);
+ const corrected=frame(10);corrected.set('shot',{x:22,y:0,z:0});buffer.push(10,corrected);
+ buffer.advance(1/60,out);assert.equal(out.get('shot').x,22);
+ const nextMatch=frame(100);nextMatch.set('shot',{x:45,y:0,z:0});buffer.push(0,nextMatch);
+ buffer.advance(1/60,out);assert.equal(out.get('shot').x,45);
+});
+test('fast projectiles stay monotonic under 4-tick jitter without triggering false teleport rewinds',()=>{
+ const buffer=new PositionInterpolator(),out=new Map();
+ for(let tick=0;tick<40;tick++){
+  buffer.push(tick,frame(tick*3),tick*33.333+(tick%2?120:0));
+  buffer.advance(1/60,out);buffer.advance(1/60,out);
+ }
+ assert.ok(buffer.targetDelayTicks>3.5);
+ const shown:number[]=[];
+ for(let tick=40;tick<54;tick++){
+  const points=frame(tick*3);
+  points.set('vayne_e',{x:Math.min(400,(tick-40)*(2000/30)),y:0,z:0});
+  buffer.push(tick,points,tick*33.333+(tick%2?120:0));
+  for(let i=0;i<2;i++){
+   buffer.advance(1/60,out);
+   if(out.has('vayne_e'))shown.push(out.get('vayne_e').x);
+  }
+ }
+ assert.equal(shown[0],0);
+ assert.ok(shown.every((x,i)=>i===0||x>=shown[i-1]-1e-8),JSON.stringify(shown));
+ assert.equal(shown.at(-1),400);
+});

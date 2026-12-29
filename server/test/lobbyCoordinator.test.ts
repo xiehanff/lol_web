@@ -362,6 +362,9 @@ test('offline late joiners without combat seat expire after grace period (M4)',a
  }
  assert.equal(record.members.size,10);
  for(const c of lateClients)await c.close();
+ // Client close can precede the server-side close event; advance the fake
+ // clock only after every disconnected member has been registered.
+ await until(()=>[...record.members.values()].filter(m=>m.connected).length===1,'all late joiners detached');
  now=MEMBER_GRACE_MS+1;
  for(const peer of (lobby as any).peers.values())lobby.pong(peer.ws);
  lobby.sweep();

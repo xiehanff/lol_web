@@ -1,5 +1,5 @@
 import type { ThemeColorDef } from './protocol';
-import { facet, foot, type Motion, type Pixels, type Point } from './newHeroArt';
+import { facet, foot, type Motion, type Pixels, type Point } from './newHeroArt.ts';
 
 export const ink='#111927', steel='#8494ad', paleSteel='#e2edf2', darkSteel='#46556c';
 export const gold='#d0aa65', lightGold='#ffe9aa', skin='#edb98d', shade='#ac6c55';

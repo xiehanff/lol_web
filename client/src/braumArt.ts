@@ -34,7 +34,10 @@ export function braum(p:Pixels,c:ThemeColorDef,m:Motion,guarding:boolean) {
   // Free fist leads the strike, then withdraws behind the shield.
   let fist:Point=[8+x,22+y];
   if(m.wind)fist=[8+x,11+y];
-  if(m.attack||m.skill==='Q')fist=[33,14+y];
+  if(m.attack)fist=[33,14+y];
+  // Q is fired from the door; brace the arm instead of snapping into the
+  // melee punch pose and moving the entire shield at projectile launch.
+  if(m.skill==='Q')fist=[14+x,20+y];
   if(m.skill==='R')fist=[23,3];
   if(m.dash||m.skill==='W')fist=[7,14+y];
   if(m.recover)fist=[10,25];
@@ -43,7 +46,7 @@ export function braum(p:Pixels,c:ThemeColorDef,m:Motion,guarding:boolean) {
   // The door is front-carried, tilted during walking/charge and planted when E is up.
   const planted=guarding||m.skill==='E',slam=m.skill==='R';
   let sx=23+(m.walk?Math.round(s/2):0)+(m.attack?2:0),sy=11+y;
-  if(planted){sx=24;sy=8+y;} else if(m.attack||m.skill==='Q'){sx=20;sy=13;} else if(m.wind){sx=22;sy=7+y;} else if(slam){sx=21;sy=3;} else if(m.dash||m.skill==='W'){sx=24;sy=5;}
+  if(planted){sx=24;sy=8+y;} else if(m.attack){sx=20;sy=13;} else if(m.wind){sx=22;sy=7+y;} else if(slam){sx=21;sy=3;} else if(m.dash||m.skill==='W'){sx=24;sy=5;}
   const w=planted?9:8,h=planted?24:22;
   const at=(dx:number,dy:number):Point=>[sx+dx,sy+dy];
   arm(p,[23+x,16+y],at(3,11),'#65483b',skin,5);
@@ -58,7 +61,11 @@ export function braum(p:Pixels,c:ThemeColorDef,m:Motion,guarding:boolean) {
   segment(at(2,5),at(2,8),1,'#d9f8ff');segment(at(2,14),at(2,h-5),1,'#9be4f7');
   rect(sx-2,sy+2,1,1,'#e3f6ff');rect(sx+w-2,sy+h-6,1,1,'#b8d5dd');
   if(planted){segment(at(-4,2),at(-4,h-6),1,'#d8fcff');rect(sx+w,sy+4,1,h-7,'#9beeff');}
-  if(m.skill==='Q'){rect(30,11,4,2,'#e0ffff');rect(34,12,2,1,'#99edff');}
+  if(m.skill==='Q'){
+    segment(at(w-1,6),at(w-1,15),2,'#8feaff');
+    rect(sx+w-1,sy+10,4,2,'#e0ffff');
+    rect(sx+w+2,sy+11,1,1,'#99edff');
+  }
   if(slam){rect(3,30,7,1,'#c6f8ff');rect(29,31,5,1,'#91d8ee');}
   if(m.dash){rect(0,15,6,1,c.light);rect(1,22,7,1,'#d0edf2');}
 }

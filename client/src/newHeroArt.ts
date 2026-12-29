@@ -286,14 +286,35 @@ function annie(p: Pixels, c: ThemeColorDef, m: Motion) {
   }
 }
 
+/** A longer spear with a separate faceted head and a visible metal butt cap. */
+function xinSpear(p: Pixels, end: Point, tip: Point, bronze: string) {
+  const { segment, poly } = p;
+  const vx = tip[0] - end[0], vy = tip[1] - end[1], len = Math.hypot(vx, vy);
+  const ux = vx / len, uy = vy / len;
+  const at = (back: number, side = 0): Point => [tip[0] - ux * back - uy * side, tip[1] - uy * back + ux * side];
+  segment(end, at(7), 4, outline);
+  segment(end, at(7), 2, bronze);
+  segment(end, [end[0] + ux * 2, end[1] + uy * 2], 2, metal);
+  segment(at(10), at(7), 3, gold);
+  poly([tip, at(6, 3), at(9, 1), at(9, -1), at(6, -3)], outline);
+  poly([at(1), at(6, 2), at(8), at(6, -2)], metal);
+  poly([at(1), at(7), at(6, -2)], white);
+}
+
 function xin(p: Pixels, c: ThemeColorDef, m: Motion) {
   const { rect, poly, segment } = p;
   const x = m.lean, y = m.y;
   const bronze = '#b19463';
+  const thrust = m.attack || m.skill === 'Q' || m.skill === 'WThrust' || m.dash;
+  const sweep = m.skill === 'R' || m.skill === 'W';
+  const carry = !thrust && !sweep && !m.skill && !m.wind && !m.recover && !m.charge && !m.stagger;
+  // The weapon follows the rear hand (not a strapped weapon). Draw it behind the body.
+  const rearGrip: Point = [8, 19 + y];
   // High ponytail and sash fly in the opposite direction to thrust.
   const tail = m.dash ? -5 : m.walk ? -2 - Math.abs(m.step) / 2 : 0;
   poly([[16 + x, 3 + y], [11 + x, 2 + y], [8 + tail, 6], [6 + tail, 14], [8 + tail, 18], [11 + x, 10 + y]], outline);
   poly([[15 + x, 4 + y], [11 + x, 4 + y], [9 + tail, 8], [7 + tail, 14], [8 + tail, 15], [11 + x, 9 + y]], '#493834');
+  if (carry) xinSpear(p, [15, 2 + y], [3, 32 + y], bronze);
   humanLegs(p, c, m, 'armor');
   poly([[10 + x, 12 + y], [22 + x, 11 + y], [27 + x, 16 + y], [22 + x, 23 + y], [25 + x, 27], [18 + x, 28], [10 + x, 26], [12 + x, 20 + y]], outline);
   poly([[12 + x, 13 + y], [21 + x, 13 + y], [24 + x, 16 + y], [21 + x, 22 + y], [23 + x, 25], [18 + x, 26], [12 + x, 25], [14 + x, 19 + y]], '#68778c');
@@ -303,23 +324,29 @@ function xin(p: Pixels, c: ThemeColorDef, m: Motion) {
   poly([[14 + x, 5 + y], [18 + x, 3 + y], [22 + x, 6 + y], [23 + x, 10 + y], [20 + x, 13 + y], [15 + x, 12 + y]], '#302b31');
   rect(16 + x, 7 + y, 7, 5, skin); rect(16 + x, 7 + y, 2, 4, skinShadow);
   rect(20 + x, 8 + y, 2, 1, outline); rect(20 + x, 11 + y, 2, 1, skinShadow); rect(14 + x, 4 + y, 4, 2, gold);
-  const thrust = m.attack || m.skill === 'Q' || m.skill === 'WThrust' || m.dash;
-  const sweep = m.skill === 'R' || m.skill === 'W';
-  const fx = thrust ? 26 : m.wind ? 19 : 24;
-  const fy = (sweep ? 10 : m.skill === 'E' ? 12 : thrust ? 15 : 19) + y;
+  if (carry) {
+    // Rear arm reaches back to grip the shaft; the other fist guards the chest.
+    segment([13 + x, 16 + y], [10, 21 + y], 5, outline);
+    segment([13 + x, 16 + y], [10, 21 + y], 3, darkMetal);
+    segment([10, 21 + y], rearGrip, 4, outline);
+    segment([10, 21 + y], rearGrip, 2, metal);
+    rect(rearGrip[0] - 2, rearGrip[1] - 2, 4, 4, outline);
+    rect(rearGrip[0] - 1, rearGrip[1] - 1, 3, 2, skin);
+  }
+  const fx = carry ? 20 + x : thrust ? 26 : m.wind ? 19 : m.recover ? 22 : 24;
+  const fy = (carry ? 14 : sweep ? 10 : m.skill === 'E' ? 12 : thrust ? 15 : m.recover ? 20 : 19) + y;
   facet(p, [[18 + x, 12 + y], [23 + x, 12 + y], [26 + x, 17 + y], [22 + x, 19 + y], [18 + x, 17 + y]],
     [[19 + x, 13 + y], [23 + x, 13 + y], [24 + x, 16 + y], [22 + x, 18 + y], [19 + x, 16 + y]],
     [[19 + x, 13 + y], [23 + x, 13 + y], [23 + x, 15 + y], [19 + x, 15 + y]], bronze, brightGold);
   segment([22 + x, 16 + y], [fx, fy], 5, outline); segment([22 + x, 16 + y], [fx, fy], 3, metal);
-  rect(fx - 1, fy - 1, 3, 3, darkMetal);
-  const tip: Point = sweep ? [11, 4] : thrust ? [34, fy] : [30, 4 + y];
-  const end: Point = sweep ? [32, 29] : thrust ? [5, fy + 2] : [18, 33];
-  segment(end, tip, 4, outline); segment(end, tip, 2, bronze);
-  const vx = tip[0] - end[0], vy = tip[1] - end[1], len = Math.hypot(vx, vy);
-  const ux = vx / len, uy = vy / len;
-  poly([tip, [tip[0] - ux * 7 - uy * 3, tip[1] - uy * 7 + ux * 3], [tip[0] - ux * 5, tip[1] - uy * 5],
-    [tip[0] - ux * 7 + uy * 3, tip[1] - uy * 7 - ux * 3]], outline);
-  segment([tip[0] - ux * 5, tip[1] - uy * 5], tip, 2, white);
+  rect(fx - 1, fy - 1, 3, 3, carry ? skin : darkMetal);
+  if (carry) {
+    rect(fx - 1, fy - 1, 2, 1, skinShadow);
+  } else {
+    const tip: Point = sweep ? [9, 3] : thrust ? [34, fy] : m.recover ? [32, 24 + y] : [30, 3 + y];
+    const end: Point = sweep ? [33, 32] : thrust ? [2, fy + 2] : m.recover ? [4, 15 + y] : [16, 33];
+    xinSpear(p, end, tip, bronze);
+  }
   if (m.skill === 'WThrust' || m.skill === 'Q' || m.dash) rect(2, 16 + y, 5, 1, c.light);
   if (sweep) { segment([3, 11], [1, 18], 2, brightGold); segment([1, 18], [6, 28], 2, c.light); }
 }

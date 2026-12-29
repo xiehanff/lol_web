@@ -7,7 +7,7 @@ import { executeCast } from '../src/skills.js';
 import { DT, BRIDGE_TOP } from '../src/constants.js';
 import { abilitySnapshot } from '../src/heroRuntime.js';
 import { applyDamage } from '../src/combat.js';
-import type { ChampionId } from '../src/champions.js';
+import { getSkillGeometry,type ChampionId } from '../src/champions.js';
 import type { PlayerEntity } from '../src/types.js';
 import { luxKit } from '../src/luxSkills.js';
 
@@ -218,4 +218,28 @@ test('Lux R reduces late-game artillery uptime without changing early cooldown o
   const before=p.cooldowns.R;
   assert.ok(!executeCast(room,p,'R',3650,560));
   assert.equal(p.cooldowns.R,before);
+});
+
+
+test('Lux R uses doubled range and 10% narrower hit corridor for the aim, telegraph and impact',()=>{
+  const room=new GameRoom(),p=player(room,'lux','blue',2600,560);
+  const params=lux.skills.R.params;
+  assert.equal(params.range,1300);assert.equal(params.corridorRadius,40.5);
+  const geometry=getSkillGeometry('lux','R')!;
+  assert.equal(geometry.range,1300);assert.equal(geometry.corridorRadius,40.5);
+  const far=player(room,'vayne','red',p.x+1100,560);
+  const inside=player(room,'vayne','red',3000,560);
+  inside.y=560+params.corridorRadius+inside.radius-1;
+  const outside=player(room,'vayne','red',3000,560);
+  outside.y=560-params.corridorRadius-outside.radius-1;
+  const beyond=player(room,'vayne','red',p.x+params.range+80,560);
+  const farHp=far.hp,insideHp=inside.hp,outsideHp=outside.hp,beyondHp=beyond.hp;
+  assert.ok(executeCast(room,p,'R',2800,560));
+  const guide=room.effects.find(e=>e.visual==='lux_r'&&e.telegraph);
+  assert.ok(guide);assert.equal(guide.x2,p.x+1300);assert.equal(guide.y2,p.y);assert.equal(guide.radius,40.5);
+  for(let i=0;i<Math.ceil(params.castSeconds/DT)+2;i++)room.step(DT,false);
+  const impact=room.effects.find(e=>e.visual==='lux_r'&&!e.telegraph);
+  assert.ok(impact);assert.equal(impact.x2,guide.x2);assert.equal(impact.y2,guide.y2);assert.equal(impact.radius,guide.radius);
+  assert.ok(far.hp<farHp);assert.ok(inside.hp<insideHp);
+  assert.ok(outside.hp>=outsideHp);assert.ok(beyond.hp>=beyondHp);
 });

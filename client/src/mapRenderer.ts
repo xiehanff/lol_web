@@ -1,5 +1,6 @@
 import type { MapConfig, SnapshotRelic } from './protocol';
 import {BushArt} from './bushArt';
+import {drawBridgeFloorDetails} from './bridgeFloorArt';
 
 export class MapRenderer {
   private bgCanvas: HTMLCanvasElement | null = null;
@@ -86,6 +87,7 @@ export class MapRenderer {
         if(n>.5&&n<.66)rect(x+5,ty+8,3,2,'#526976');
       }
     }
+    drawBridgeFloorDetails(rect,{left,right,top,bottom:bot,tileW,tileH});
     // Broken frost fractures and carved road markers.
     for(let x=left+25;x<right;x+=95){
       rect(x,midY-3,12,2,'#657c86');rect(x+5,midY-7,2,11,'#657c86');

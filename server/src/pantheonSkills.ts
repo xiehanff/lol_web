@@ -1,7 +1,7 @@
 import hero from './config/pantheon.json' with {type:'json'};
 import {applyCC,applyDamage} from './combat.js';
-import {addZone,beginCast,coneTargets,dashToTarget,direction,enemiesInRadius,enemyTarget,groundPoint,launchLine,lineTargets,removeZone} from './heroRuntime.js';
-import {clampToBridge} from './physics.js';
+import {addZone,beginCast,coneTargets,dashToTarget,direction,enemiesInRadius,enemyTarget,launchLine,lineTargets,removeZone} from './heroRuntime.js';
+import {clampAerialLanding,clampToBridge} from './physics.js';
 import {cancelFollow} from './skillFollow.js';
 import {executeCast} from './skillCasts.js';
 import type {HeroKit} from './heroKit.js';
@@ -161,8 +161,7 @@ export const pantheonKit:HeroKit={
       }
       case 'R':{
         if(p.rootRemaining>0||p.knockback||!beginCast(p,skill,R.mana,R.cd[rank],R.windup))return false;
-        const requested=groundPoint(room,p,tx,ty,R.range);
-        const point=clampToBridge(room,requested.x,requested.y,p.radius);
+        const point=clampAerialLanding(room,p.x,p.y,tx,ty,R.range,p.radius);
         p.moveTarget=null;p.attackMoveTarget=null;p.attackTargetId=null;p.pendingCast=null;
         p.heroState.starfallRemaining=R.windup;
         p.heroState.starfallX=point.x;p.heroState.starfallY=point.y;p.heroState.starfallRank=rank;

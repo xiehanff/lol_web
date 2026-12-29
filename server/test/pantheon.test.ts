@@ -8,7 +8,7 @@ import {abilitySnapshot,updateAbilityRuntime} from '../src/heroRuntime.js';
 import {executeCast} from '../src/skills.js';
 import {isPantheonQCharging,pantheonKit} from '../src/pantheonSkills.js';
 import type {PlayerEntity} from '../src/types.js';
-import type {ChampionId} from '../src/champions.js';
+import {getSkillGeometry,type ChampionId} from '../src/champions.js';
 import {DT,LANE_Y} from '../src/constants.js';
 const {P:{params:P},Q:{params:Q},W:{params:W},E:{params:E},R:{params:R}}=cfg.skills;
 const near=(a:number,b:number)=>assert.ok(Math.abs(a-b)<1e-6,`${a} != ${b}`);
@@ -176,4 +176,39 @@ test('Pantheon Q manual or timed release preserves a newer movement order despit
     step(room,.35);assert.ok(enemy.hp<hp);
     assert.equal(p.attackTargetId,null);assert.equal(p.moveTarget?.x,retreat);
   }
+});
+
+test('Pantheon R doubled range clamps a remote landing and countdown tracks actual landing',()=>{
+  const room=new GameRoom(),p=join(room,'pantheon');
+  p.x=2100;p.y=420;
+  assert.equal(R.range,2200);assert.equal(getSkillGeometry('pantheon','R')?.range,R.range);
+  const start=p.x;
+  assert.ok(executeCast(room,p,'R',5600,p.y));
+  const zone=abilitySnapshot(room,'blue').zones.find(z=>z.visual==='pantheon_r')!;
+  near(zone.x,start+R.range);near(zone.y,p.y);
+  const full=pantheonKit.skillState!(p,'R');assert.ok(full.active);near(full.activeTimer!,R.windup);near(full.activeDuration!,R.windup);
+  step(room,.5);
+  near(p.x,start);const mid=pantheonKit.skillState!(p,'R');
+  assert.ok(mid.active);assert.ok(mid.activeTimer!>0&&mid.activeTimer!<full.activeTimer!);
+  step(room,R.windup);
+  near(p.x,start+R.range);assert.equal(pantheonKit.skillState!(p,'R').active,false);
+});
+test('Pantheon R terrain projection cannot extend the advertised cast range',()=>{
+  const room=new GameRoom(),p=join(room,'pantheon');
+  p.x=2100;p.y=LANE_Y;
+  assert.ok(executeCast(room,p,'R',4301,LANE_Y));
+  const zone=abilitySnapshot(room,'blue').zones.find(z=>z.visual==='pantheon_r')!;
+  assert.ok(Math.hypot(zone.x-p.x,zone.y-p.y)<=R.range+1e-6);
+});
+test('Pantheon R leaps over intermediate live turrets and pulls back only at the destination structure',()=>{
+  const room=new GameRoom(),p=join(room,'pantheon');
+  p.x=2610;p.y=LANE_Y;
+  const outer=room.structures.get('red_turret')!;
+  const inner=room.structures.get('red_inner_turret')!;
+  assert.ok(outer.alive&&inner.alive);
+  assert.ok(executeCast(room,p,'R',inner.x+10,LANE_Y));
+  const zone=abilitySnapshot(room,'blue').zones.find(z=>z.visual==='pantheon_r')!;
+  assert.ok(zone.x>outer.x+outer.radius,'must leap over the intermediate outer turret');
+  near(zone.x,inner.x-inner.radius-p.radius);
+  assert.ok(Math.hypot(zone.x-p.x,zone.y-p.y)<=R.range+1e-6);
 });

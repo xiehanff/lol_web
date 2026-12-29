@@ -18,8 +18,13 @@ test('Braum shield preview and active line share authoritative geometry',()=>{
     drawBraumShieldPlane(ctx,110,210,.75,geometry,active);
     assert.deepEqual(calls.find(c=>c[0]==='translate'),['translate',110,210]);
     assert.deepEqual(calls.find(c=>c[0]==='rotate'),['rotate',.75]);
-    assert.deepEqual(calls.find(c=>c[0]==='moveTo'),['moveTo',44,-56]);
-    assert.deepEqual(calls.find(c=>c[0]==='lineTo'),['lineTo',44,56]);
+    const axis=calls.findIndex(c=>c[0]==='moveTo'&&c[1]===44&&c[2]===-56);
+    assert.ok(axis>=0);
+    assert.deepEqual(calls[axis+1],['lineTo',44,56]);
+    if(active){
+      // The active barrier keeps a compact bevel centered on the authority line.
+      assert.ok(calls.some(c=>c[0]==='moveTo'&&c[1]===50&&c[2]===-50));
+    }
     assert.equal(calls[0][0],'save');assert.equal(calls.at(-1)?.[0],'restore');
   }
 });

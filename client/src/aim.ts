@@ -46,3 +46,37 @@ export function groundLanding(map:MapConfig,structures:SnapshotStructure[],p:Sna
   if(Math.hypot(x-p.x,y-p.y)>geometry.range&&range>0){const d=terrainDistance(map,structures,p,dx,dy,range);x=p.x+dx*d;y=p.y+dy*d;}
   return{x,y};
 }
+/** Mirror server clampAerialLanding: leap over intermediate structures and only
+ * pull back locally when an obstacle at the landing spot pushes outside range. */
+export function aerialLanding(map:MapConfig,structures:SnapshotStructure[],p:SnapshotPlayer,aim:AimPoint,geometry:SkillGeometry):AimPoint {
+  const {dx,dy,distance}=direction(p,aim,p.facing),range=Math.min(distance,geometry.range);
+  const limit=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
+  const minX=map.bridgeLeft+p.radius,maxX=map.bridgeRight-p.radius,minY=map.bridgeTop+p.radius,maxY=map.bridgeBottom-p.radius;
+  const rx=limit(p.x+dx*range,minX,maxX),ry=limit(p.y+dy*range,minY,maxY);
+  let x=rx,y=ry;
+  for(const s of structures){
+    if(!s.alive)continue;const d=Math.hypot(x-s.x,y-s.y),r=p.radius+s.radius;
+    if(d<r){if(d<0.001)x=s.x+r;else{x=s.x+(x-s.x)/d*r;y=s.y+(y-s.y)/d*r;}}
+  }
+  x=limit(x,minX,maxX);y=limit(y,minY,maxY);
+  if(Math.hypot(x-p.x,y-p.y)<=geometry.range+1e-6)return{x,y};
+  const vx=rx-p.x,vy=ry-p.y,segLen=Math.hypot(vx,vy);
+  if(segLen<=.001)return{x:limit(p.x,minX,maxX),y:limit(p.y,minY,maxY)};
+  const ux=vx/segLen,uy=vy/segLen;
+  let len=Math.min(geometry.range,segLen);
+  for(let pass=0;pass<structures.length+1;pass++){
+    const qx=p.x+ux*len,qy=p.y+uy*len;
+    let pulled=false;
+    for(const s of structures){
+      if(!s.alive)continue;
+      const r=p.radius+s.radius;
+      if(Math.hypot(qx-s.x,qy-s.y)>=r-1e-6)continue;
+      const sx=s.x-p.x,sy=s.y-p.y,proj=sx*ux+sy*uy;
+      const half=Math.sqrt(Math.max(0,r*r-(sx*sx+sy*sy-proj*proj)));
+      const entry=Math.max(0,proj-half);
+      if(entry<len){len=entry;pulled=true;}
+    }
+    if(!pulled)break;
+  }
+  return{x:limit(p.x+ux*len,minX,maxX),y:limit(p.y+uy*len,minY,maxY)};
+}

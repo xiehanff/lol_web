@@ -26,6 +26,6 @@ export interface HeroKit {
   onMinionKill?(room:GameRoomContext,p:PlayerEntity,victim:MinionEntity):void;
   beforeDamage?(room:GameRoomContext,p:PlayerEntity,amount:number,attacker:CombatUnit|null,sourceTag:string,dmgType:'physical'|'magic'|'true'):number;
   afterDamage?(room:GameRoomContext,p:PlayerEntity,attacker:CombatUnit|null,amount:number,sourceTag:string):void;
-  passive?(p:PlayerEntity):{cd:number;maxCd:number;active:boolean;stacks?:number;maxStacks?:number};
+  passive?(p:PlayerEntity):{cd:number;maxCd:number;active:boolean;stacks?:number;maxStacks?:number;timer?:number;bonusDamage?:number;bonusRange?:number};
   skillState?(p:PlayerEntity,skill:SkillKey):Partial<SnapshotSkillState>;
 }

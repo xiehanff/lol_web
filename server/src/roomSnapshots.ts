@@ -263,6 +263,7 @@ export function broadcastSnapshots(ctx: GameRoom): void {
             passiveCd: Number(Math.max(0, extraPassive?.cd??passiveCd).toFixed(1)),
             passiveMaxCd: Number((extraPassive?.maxCd??passiveMaxCd).toFixed(1)),
             passiveStacks:extraPassive?.stacks,passiveMaxStacks:extraPassive?.maxStacks,
+            passiveTimer:extraPassive?.timer===undefined?undefined:Number(Math.max(0,extraPassive.timer).toFixed(3)),passiveBonusDamage:extraPassive?.bonusDamage===undefined?undefined:Math.round(extraPassive.bonusDamage),passiveBonusRange:extraPassive?.bonusRange,
             passiveActive:extraPassive?.active??(
               p.championId === 'malphite'
                 ? hasMalphiteShield(p)

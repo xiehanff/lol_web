@@ -107,9 +107,8 @@ function grasp(room:GameRoomContext,p:PlayerEntity,tx:number,ty:number,rank:numb
     launchLine(room,p,{
       tx:startX+d.dx*R.range,ty:startY+d.dy*R.range,startX,startY,
       range:R.range,radius:R.branchRadius,speed:R.speed,visual:'maokai_r',blockable:false,championsOnly:true,maxHits:1,
-      cancelWhenOwnerReset:true,
       onHit:(t,traveled)=>{
-        if(seen.has(t.id))return;
+        if(seen.has(t.id)||room.getUnit(p.id)!==p)return;
         seen.add(t.id);
         applyDamage(room,p,t,R.damage[rank],'magic','skill');
         if(t.alive)applyCC(room,t,'root',R.rootMin+(R.rootMax-R.rootMin)*Math.min(1,traveled/R.range),0,p.id);

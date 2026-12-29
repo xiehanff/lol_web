@@ -1,3 +1,4 @@
+import {drawAkaliBurst} from './akaliEffects';
 import {drawSignatureBurst} from './signatureSkillArt';
 import type {ActiveVfx} from './renderer';
 import type {SnapshotProjectile} from './protocol';
@@ -110,7 +111,7 @@ function drawLine(ctx:CanvasRenderingContext2D,v:ActiveVfx,t:number,theme:FxThem
 /** All geometry is driven by the original authoritative event, never changed
  * for aesthetics. Legacy untagged generic events retain a neutral fallback. */
 export function drawSkillBurst(ctx:CanvasRenderingContext2D,v:ActiveVfx,progress:number):boolean{
-  if(drawSignatureBurst(ctx,v,progress))return true;
+  if(drawAkaliBurst(ctx,v,progress)||drawSignatureBurst(ctx,v,progress))return true;
   const kind=v.kind,theme=effectTheme(v),t=clamp(progress);
   const isCone=kind==='hero_cone'||kind==='malphite_w_cone'||kind==='vi_e_cone';
   const isLine=kind==='hero_line';

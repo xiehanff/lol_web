@@ -143,32 +143,3 @@ export function leona(p:Pixels,c:ThemeColorDef,m:Motion,radiant:boolean){
   for(const [dx,dy] of [[-4,0],[4,0],[0,-4],[0,4]])segment([sx+dx,sy+dy],[sx+dx*1.4,sy+dy*1.4],1,lightGold);
   if(radiant||m.skill==='R'){diamond(p,sx,sy,3,lightGold,'#fff9cb');rect(31,3,2,2,lightGold);}
 }
-
-export function akali(p:Pixels,c:ThemeColorDef,m:Motion,empowered:boolean){
-  const {rect,poly,segment}=p,x=m.lean,y=m.y;
-  const tail=m.dash?-5:m.walk?-Math.abs(m.step):0;
-  // Acrobat assassin: bandanna face mask, high flying ponytail, bare midriff and crescent kama.
-  poly([[17+x,3+y],[12+x,1+y],[8+tail,6],[6+tail,13],[8+tail,17],[11+x,9+y],[17+x,6+y]],ink);
-  poly([[16+x,4+y],[12+x,3+y],[9+tail,7],[7+tail,13],[8+tail,14],[11+x,9+y]],'#353d4b');
-  legs(p,c,m,'#354b4e','#72887d');
-  rect(11+m.step,25-m.rearLift,3,3,'#c5bcaa');rect(22-m.step,27-m.frontLift,3,2,'#c5bcaa');
-  poly([[12+x,12+y],[21+x,11+y],[25+x,16+y],[22+x,23+y],[13+x,24+y],[10+x,18+y]],ink);
-  poly([[13+x,13+y],[21+x,13+y],[23+x,17+y],[20+x,22+y],[14+x,22+y],[12+x,18+y]],skin);
-  poly([[12+x,12+y],[19+x,13+y],[22+x,17+y],[19+x,19+y],[13+x,18+y]],c.dark);
-  rect(14+x,14+y,6,2,c.hex);rect(15+x,19+y,3,1,shade);rect(12+x,21+y,10,3,'#35454c');rect(15+x,21+y,7,2,c.light);
-  poly([[12+x,5+y],[16+x,1+y],[22+x,2+y],[25+x,6+y],[24+x,12+y],[19+x,15+y],[13+x,12+y]],ink);
-  poly([[13+x,5+y],[16+x,3+y],[22+x,3+y],[24+x,7+y],[23+x,10+y],[18+x,12+y],[14+x,10+y]],'#333944');
-  rect(17+x,7+y,7,4,skin);rect(20+x,8+y,3,1,'#383443');
-  poly([[14+x,9+y],[23+x,10+y],[23+x,13+y],[18+x,14+y],[14+x,12+y]],c.dark);
-  rect(15+x,10+y,7,1,c.light);
-  const grip:Point=m.wind?[20,11+y]:m.attack||m.skill==='Q'||m.dash?[26,14+y]:m.recover?[23,23]:[24,18+y];
-  arm(p,[22+x,15+y],grip,c.hex,skin,4);
-  const [gx,gy]=grip;segment([gx-4,gy+7],[gx+2,gy-4],3,ink);segment([gx-4,gy+7],[gx+2,gy-4],1,'#ad8b75');
-  poly([[gx+1,gy-5],[gx+8,gy-6],[gx+10,gy-2],[gx+5,gy-3],[gx+3,gy],[gx+1,gy-2]],ink);
-  poly([[gx+2,gy-4],[gx+8,gy-5],[gx+9,gy-3],[gx+5,gy-4],[gx+3,gy-1]],empowered?'#dff9be':paleSteel);
-  const rear:Point=m.skill==='E'?[10,12+y]:[9,20+y];
-  arm(p,[13+x,16+y],rear,c.dark,skin,4);
-  if(m.skill==='Q'||m.skill==='E'){diamond(p,30,12+y,2,paleSteel,'#e8ffff');segment([6,15],[3,12],1,paleSteel);}
-  if(m.skill==='W'){rect(1,25,5,2,'#7d8996');rect(26,28,5,1,'#a3aeba');}
-  if(m.dash||m.skill==='R'){segment([1,13],[8,13],1,c.light);segment([0,21],[6,21],2,'#e3f3e7');}
-}

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {BushArt,bushOpacity} from '../src/bushArt.ts';
+import {BushArt,bushOpacity,bushFoliageRuns} from '../src/bushArt.ts';
 import type {MapConfig} from '../src/protocol.ts';
 
 const bush={id:'frost-grass',x:120,y:50,w:340,h:140};
@@ -16,7 +16,7 @@ test('foliage cache draws exactly the region at native bounds, without rebuildin
   const draws:{alpha:number;rect:number[]}[]=[];
   const oldDocument=globalThis.document;
   const art=new BushArt();
-  const brush={fillStyle:'',fillRect(){brushCalls++;}};
+  const brush={fillStyle:'',fillRect(){brushCalls++;},save(){},restore(){},beginPath(){},rect(){},clip(){}};
   const originalCtx={
     imageSmoothingEnabled:true,globalAlpha:1,savedAlpha:1,
     save(){this.savedAlpha=this.globalAlpha;},
@@ -50,4 +50,16 @@ test('foliage cache draws exactly the region at native bounds, without rebuildin
     if(oldDocument===undefined)Reflect.deleteProperty(globalThis,'document');
     else Object.defineProperty(globalThis,'document',{configurable:true,value:oldDocument});
   }
+});
+
+test('foliage silhouette is deterministic, varies organically and never extends outside concealment',()=>{
+  const w=170,h=70,runs=bushFoliageRuns(w,h,bush.id);
+  assert.deepEqual(runs,bushFoliageRuns(w,h,bush.id));
+  assert.notDeepEqual(runs,bushFoliageRuns(w,h,'another'));
+  assert.ok(runs.length>50);
+  for(const run of runs){
+    assert.ok(run.x>0&&run.y>0&&run.x+run.width<=w&&run.y<h-1&&run.width>0);
+  }
+  const lefts=new Set(runs.map(run=>run.x));
+  assert.ok(lefts.size>5,'silhouette must not be a repeated straight edge');
 });

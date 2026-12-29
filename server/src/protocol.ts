@@ -145,6 +145,9 @@ export interface SnapshotPlayer {
     passiveActive: boolean;
     passiveStacks?:number;
     passiveMaxStacks?:number;
+    passiveTimer?:number;
+    passiveBonusDamage?:number;
+    passiveBonusRange?:number;
   };
   ccType: CCType;
   ccRemaining: number;
