@@ -2,6 +2,7 @@ import {randomBytes,randomUUID} from 'node:crypto';
 import {GAME_VERSION} from './gameVersion.js';
 import {WebSocket} from 'ws';
 import {GameRoom} from './gameRoom.js';
+import {prepareArtLabRoom} from './artLabRoom.js';
 import {CHAMPIONS,getChampionCatalog} from './champions.js';
 import {THEME_COLORS,getMapConfig} from './constants.js';
 import {normalizeSummoners} from './summonerSpells.js';
@@ -32,7 +33,7 @@ export class LobbyCoordinator {
   private readonly peers=new Map<WebSocket,Peer>();
   private guestNumber=0;
   private timer?:ReturnType<typeof setInterval>;
-  constructor(readonly devToolsEnabled=false,private now:()=>number=()=>performance.now(),private readonly log?:DiagnosticSink){}
+  constructor(readonly devToolsEnabled=false,private now:()=>number=()=>performance.now(),private readonly log?:DiagnosticSink,private readonly artLab=false){}
   start():void{if(!this.timer)this.timer=setInterval(()=>this.sweep(),1000);}
   stop():void{
     if(this.timer){clearInterval(this.timer);this.timer=undefined;}
@@ -208,6 +209,7 @@ export class LobbyCoordinator {
     const game=new GameRoom(r.training||this.devToolsEnabled,this.log,r.id);r.game=game;r.lastStatus='playing';
     for(const m of r.members.values())this.createBattlePlayer(game,m,!!r.training);
     game.resetWorld();
+    if(this.artLab&&r.training)prepareArtLabRoom(game);
     this.publishRoom(r);
     for(const p of game.players.values()){sendBattleWelcome(game,p);sendBattleJoined(game,p);}
     this.log?.('room_started',{roomId:r.id,players:r.members.size,training:!!r.training});

@@ -11,6 +11,7 @@ export default defineConfig({
   server: {
     host: '0.0.0.0',
     port: 5173,
+    ...(process.env.VITE_ART_LAB==='1'&&process.env.ART_LAB_BACKEND?{proxy:{'/art-lab-ws':{target:process.env.ART_LAB_BACKEND,ws:true}}}:{}),
   },
   preview: {
     proxy: {'/ws': {target:'ws://127.0.0.1:3001',ws:true}},

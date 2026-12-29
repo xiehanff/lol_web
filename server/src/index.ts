@@ -18,7 +18,8 @@ if(production&&!frontendBuilt()){console.error('Production frontend missing; run
 import {isTrainingPeer} from './training.js';
 const devToolsEnabled=process.env.LOL_WEB_TRAINING==='1'&&process.env.NODE_ENV!=='production';
 const logger=new DiagnosticLog(process.env.LOL_WEB_LOG_DIR||undefined);
-const lobby = new LobbyCoordinator(devToolsEnabled,()=>performance.now(),logger.log);
+const artLab=!production&&HOST==='127.0.0.1'&&process.env.LOL_WEB_ART_LAB==='1';
+const lobby = new LobbyCoordinator(devToolsEnabled,()=>performance.now(),logger.log,artLab);
 const diagnostics=new ServerDiagnostics(lobby,logger.log);
 lobby.start();diagnostics.start();
 

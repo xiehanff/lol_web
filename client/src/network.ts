@@ -32,7 +32,8 @@ export class NetworkClient {
   public currentUrl = '';
   public connected = false;
   private handlers:NetworkHandlers;
-  constructor(handlers:NetworkHandlers){this.handlers=handlers;}
+  private readonly isolated:boolean;
+  constructor(handlers:NetworkHandlers,isolated=false){this.handlers=handlers;this.isolated=isolated;}
 
   static getDefaultUrl(): string {
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
@@ -44,23 +45,27 @@ export class NetworkClient {
   // can recover its own guest identity. A new tab can offer an offline-only backup.
   private tokenKey():string{return 'lolweb:guest:'+this.currentUrl;}
   private resumeToken():string|undefined{
+    if(this.isolated)return this.resumeTokens.get(this.currentUrl);
     try{return this.resumeTokens.get(this.currentUrl)??window.sessionStorage?.getItem(this.tokenKey())??undefined;}catch{return this.resumeTokens.get(this.currentUrl);}
   }
   private backupToken():string|undefined{
-    if(this.skipBackup.has(this.currentUrl))return;
+    if(this.isolated||this.skipBackup.has(this.currentUrl))return;
     try{return window.localStorage?.getItem(this.tokenKey())??undefined;}catch{return undefined;}
   }
   private saveResumeToken(token:string):void{
     if(!token)return;this.resumeTokens.set(this.currentUrl,token);this.skipBackup.delete(this.currentUrl);
+    if(this.isolated)return;
     try{window.sessionStorage?.setItem(this.tokenKey(),token);}catch{/* storage may be disabled */}
   }
   private rememberBattle():void{
     // Merely opening another visitor tab must not replace the last battle's backup.
+    if(this.isolated)return;
     const token=this.resumeToken();if(!token)return;
     try{window.localStorage?.setItem(this.tokenKey(),token);}catch{/* storage may be disabled */}
   }
   private clearResumeToken():void{
     this.resumeTokens.delete(this.currentUrl);this.skipBackup.add(this.currentUrl);
+    if(this.isolated)return;
     try{window.sessionStorage?.removeItem(this.tokenKey());}catch{/* storage may be disabled */}
   }
   connect(url: string): void {

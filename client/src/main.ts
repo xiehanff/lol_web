@@ -1,4 +1,7 @@
+/// <reference types="vite/client" />
 import Phaser from 'phaser';
+import {ArtLabSession} from './artLab/session';
+import type {ChampionId} from './protocol';
 import { SoundEngine } from './audio';
 import { HudManager } from './hud';
 import { LobbyManager } from './hudLobby';
@@ -26,7 +29,10 @@ class BattleScene extends Phaser.Scene {
 function bootBattle(scene:Phaser.Scene){
   const hudRoot=document.getElementById('hud-root') as HTMLElement;
   const audio=new SoundEngine(),renderer=new GameRenderer(scene,audio);
-  const defaultWsUrl=NetworkClient.getDefaultUrl();
+  const labParams=import.meta.env.DEV&&import.meta.env.VITE_ART_LAB==='1'?new URLSearchParams(location.search):null;
+  const labHero=labParams?.get('artLab') as ChampionId|null|undefined;
+  const defaultWsUrl=labHero?`ws://${location.host}/art-lab-ws`:NetworkClient.getDefaultUrl();
+  let artLab:ArtLabSession|undefined;
   let input!:InputController,hud!:HudManager,training!:DevPanel,lobby!:LobbyManager;
   let leavePending=false;
 
@@ -45,7 +51,7 @@ function bootBattle(scene:Phaser.Scene){
     onSessionReplaced:()=>lobby.sessionReplaced(),
     onPing(ms){hud.setPing(ms);lobby.setPing(ms);},
     onMessage(msg){
-      switch(msg.type){
+      try{switch(msg.type){
         case 'lobby_welcome':
           lobby.welcome(msg);hud.setCatalog(msg.champions);return;
         case 'guest_updated':
@@ -92,9 +98,16 @@ function bootBattle(scene:Phaser.Scene){
           const me=renderer.getLocalPlayer();
           hud.updateGameHud(msg,me);training.update(msg,me);return;
         }
-      }
+      }}finally{artLab?.receive(msg);}
     },
-  });
+  },!!labHero);
+  if(labHero){
+    artLab=new ArtLabSession(labHero,labParams?.get('color')??'azure',msg=>net.send(msg),text=>{
+      // Only this dedicated local development page receives status updates.
+      if(window.parent!==window)window.parent.postMessage({type:'art-lab-status',text},location.origin);
+    });
+    window.addEventListener('pagehide',()=>net.disconnect(),{once:true});
+  }
 
   training=new DevPanel(hudRoot,data=>net.send(data));
   input=new InputController(scene,net,renderer,{

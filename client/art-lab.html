@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="icon" href="/favicon.svg" type="image/svg+xml"><title>英雄美术验收场 · LOL Web</title></head>
+<body>
+  <header><div><small>LOL WEB / ART LAB</small><h1>英雄美术验收场</h1><p>独立本机环境 · 现有游戏美术与真实技能表现</p></div><div id="connection" role="status">连接独立服务器…</div></header>
+  <main>
+    <aside class="roster-panel"><h2>英雄名册 <span id="count"></span></h2><input id="search" placeholder="搜索英雄 / 定位" aria-label="搜索英雄"><div id="roster"></div></aside>
+    <section class="workspace">
+      <div class="hero-heading"><div><small id="role"></small><h2 id="hero-name">加载中</h2></div><label>主题色 <select id="color"></select></label></div>
+      <nav aria-label="验收模式"><button id="pose-mode" aria-pressed="true">角色与动作</button><button id="battle-mode" aria-pressed="false">实战技能</button></nav>
+      <section id="pose-panel">
+        <div class="preview"><div class="stage"><canvas id="preview" width="360" height="280" aria-label="动作预览"></canvas><span id="frame-label"></span></div><div class="options">
+          <h3>动作播放</h3><label>朝向 <select id="facing"><option value="right">向右</option><option value="left">向左</option></select></label>
+          <label>速度 <select id="speed"><option value=".25">0.25×</option><option value=".5">0.5×</option><option value="1" selected>1×</option><option value="2">2×</option></select></label>
+          <label><input type="checkbox" id="empowered"> 强化外观（如有）</label>
+          <div class="transport"><button id="play">暂停</button><button id="step">下一帧</button></div><p>点击下方动作，放大检查轮廓、武器、脚步与前摇。姿态为美术预览，实际机制以实战为准。</p>
+        </div></div>
+        <div id="poses" class="pose-grid"></div>
+      </section>
+      <section id="battle-panel" hidden>
+        <div class="battle-tools"><p>真实训练房：自动满级、无冷却、无限资源、3 个敌方假人，桥中央无兵线干扰。按正常游戏操作体验技能；特殊技能按住、释放或二段施法同正式游戏。</p><button id="restart">重开</button><button id="fullscreen">全屏</button></div>
+        <p id="battle-status" role="status">准备中</p><div id="battle-frame"></div>
+        <div id="kit"></div>
+      </section>
+      <section class="review"><h3>验收记录 <small>仅保存在本机浏览器</small></h3><div id="review-fields"></div><textarea id="notes" rows="3" placeholder="记录武器、动作或技能问题…" aria-label="验收备注"></textarea><button id="export">导出全部验收记录 JSON</button></section>
+    </section>
+  </main>
+  <script type="module" src="/src/artLab/index.ts"></script>
+</body>
+</html>

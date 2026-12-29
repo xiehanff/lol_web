@@ -34,8 +34,8 @@ class Client {
   async state(from=0,where:(r:RoomState|null)=>boolean=()=>true){return (await this.next('room_state',from,m=>where(m.room))).room as RoomState|null;}
   async close(){if(this.ws.readyState===WebSocket.CLOSED)return;const done=once(this.ws,'close');this.ws.close();await done;}
 }
-async function fixture(t:{after(fn:()=>Promise<void>|void):void},now=Date.now){
-  const lobby=new LobbyCoordinator(false,now);
+async function fixture(t:{after(fn:()=>Promise<void>|void):void},now=Date.now,artLab=false){
+  const lobby=new LobbyCoordinator(false,now,undefined,artLab);
   const wss=new WebSocketServer({port:0,host:'127.0.0.1',maxPayload:MAX_PAYLOAD});
   wss.on('connection',ws=>bindLobbySocket(lobby,ws,false));
   await once(wss,'listening');
@@ -397,4 +397,20 @@ test('guest_name strips bidi controls and truncates by Unicode code points (L7)'
  const res=await c.next('guest_updated',c.send({type:'guest_name',username:'\u202e\u2066😀'.repeat(20)}));
  assert.equal(res.username,'😀'.repeat(14));
  assert.equal([...res.username].length,14);
+});
+
+test('local art-lab mode centers private practice with no waves; normal public rooms are unchanged',async t=>{
+  const {lobby,client}=await fixture(t,Date.now,true);
+  const {c:a}=await client();
+  const training=(await a.state(a.send({type:'room_create',training:true})))!;
+  await a.next('joined',a.send({type:'room_start'}));
+  const game=lobby.rooms.get(training.id)!.game!;
+  game.stop();assert.equal(game.nextWaveTime,Infinity);assert.equal(game.minions.size,0);
+  const player=[...game.players.values()][0];assert.equal(player.x,2820);assert.equal(player.y,580);
+  game.step(60,false);assert.equal(game.minions.size,0);
+  await a.state(a.send({type:'room_leave'}),r=>r===null);
+  const {c:b,welcome:wb}=await client();const normal=(await b.state(b.send({type:'room_create'})))!;
+  await ready(b,wb.guestId);await b.next('joined',b.send({type:'room_start'}));
+  const existing=lobby.rooms.get(normal.id)!.game!;existing.stop();assert.ok(Number.isFinite(existing.nextWaveTime));
+  assert.notEqual([...existing.players.values()][0].x,2820);
 });
