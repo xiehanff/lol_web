@@ -139,7 +139,7 @@ test('Leona W miss does not extend resistance and expired passive mark cannot be
 test('Leona E dash preserves newer explicit move and attack orders',()=>{
   for(const input of ['move','attack'] as const){
     const room=new GameRoom(),p=player(room,'leona','blue',3000);
-    const enemy=player(room,'ashe','red',3300),selected=player(room,'vi','red',3200,900);
+    const enemy=player(room,'ashe','red',3300),selected=player(room,'vi','red',3200,780);
     assert.ok(executeCast(room,p,'E',enemy.x,enemy.y,enemy.id));
     assert.ok(enemy.rootRemaining>0);step(room,.07);
     room.handleMessage(p.id,JSON.stringify(input==='move'?{type:'move',x:2750,y:780}:{type:'attack',targetId:selected.id}));

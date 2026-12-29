@@ -126,7 +126,7 @@ test('Morgana E self-cast expires naturally and cannot grant new CC immunity aft
 
 test('Morgana R only links original nearby champions, follows moving caster, and breaks links permanently',()=>{
   const room=new GameRoom(),p=player(room,'morgana','blue',3000),
-    stay=player(room,'vayne','red',3130),escape=player(room,'ashe','red',3020,930),
+    stay=player(room,'vayne','red',3130),escape=player(room,'ashe','red',3020,820),
     late=player(room,'lux','red',3450);
   const before=stay.hp;
   assert.ok(executeCast(room,p,'R'));

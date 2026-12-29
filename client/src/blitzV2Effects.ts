@@ -1,3 +1,4 @@
+import {softDisc} from './skillVisualField';
 import type {ActiveVfx} from './renderer';
 import type {SnapshotPlayer,SkillGeometry} from './protocol';
 import type {SkillIndicatorFrame} from './skillIndicators';
@@ -17,7 +18,7 @@ export function drawBlitzV2Burst(ctx:CanvasRenderingContext2D,v:ActiveVfx,progre
   if(!kinds.has(v.visual??'')||v.radius<=0)return false;
   const t=clamp(progress),fade=1-t,r=v.radius,steam=v.visual==='blitzcrank_w',barrier=v.visual==='blitzcrank_p';
   ctx.save();ctx.translate(v.x,v.y);
-  ctx.beginPath();ctx.arc(0,0,r,0,tau);ctx.strokeStyle=steam?gold:cyan;ctx.lineWidth=1.6;ctx.globalAlpha=.75*fade;ctx.stroke();ctx.clip();
+  softDisc(ctx,0,0,r,steam?gold:cyan,fade*.22);ctx.beginPath();ctx.arc(0,0,r,0,tau);ctx.clip();
   ctx.globalAlpha=fade*.11;ctx.fillStyle=steam?gold:cyan;ctx.fill();
   ctx.globalAlpha=fade;ctx.strokeStyle=steam?gold:cyan;ctx.lineWidth=3;
   ring(ctx,r*(.1+.85*t));ctx.lineWidth=1.5;ctx.strokeStyle=white;ring(ctx,r*(.08+.67*t));

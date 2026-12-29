@@ -5,8 +5,10 @@
       "pickupMpRatio": 0.1,
       "aoeHpRatio": 0.12,
       "aoeMissingHpRatio": 0.14,
-      "aoeMpRatio": 0.16
+      "aoeMpRatio": 0.16,
+      "respawnSeconds": 80
     },
+    "minionWaveIntervalSeconds": 20,
     "minionAi": {
       "acquireRange": 420,
       "championAcquirePadding": 85,
@@ -14,10 +16,21 @@
       "minSlowMultiplier": 0.3
     },
     "turretCombat": {
+      "range": 450,
       "rampMaxStacks": 3,
       "rampPerStackPct": 0.4,
       "projectileSpeed": 920,
       "projectileRadius": 9
+    },
+    "layout": {
+      "width": 7200,
+      "innerTurretX": 1500,
+      "outerTurretX": 2140,
+      "inhibitorX": 1050,
+      "inhibitorRadius": 36,
+      "inhibitorHp": 2000,
+      "inhibitorArmor": 20,
+      "inhibitorMr": 20
     }
   },
   "shared": {
@@ -29,8 +42,28 @@
     "bushRevealSeconds": 1.5,
     "autoTargetExtraRange": 160,
     "projectileContactRadiusFactor": 0.65,
-    "respawnBaseSeconds": 6,
-    "respawnSecondsPerLevel": 0.6,
+    "respawnByLevel": [
+      {
+        "level": 3,
+        "seconds": 8
+      },
+      {
+        "level": 6,
+        "seconds": 16
+      },
+      {
+        "level": 11,
+        "seconds": 24
+      },
+      {
+        "level": 16,
+        "seconds": 32
+      },
+      {
+        "level": 18,
+        "seconds": 42
+      }
+    ],
     "fountainHpPerSecond": 180,
     "fountainMpPerSecond": 160,
     "bonusManaRegenPerSecond": 3,
@@ -84,7 +117,8 @@
       "minion": {
         "melee": 62,
         "caster": 34,
-        "cannon": 100
+        "cannon": 100,
+        "super": 140
       },
       "championBase": 180,
       "championPerLevel": 45,
@@ -92,14 +126,16 @@
       "lastHitBonus": {
         "melee": 12,
         "caster": 8,
-        "cannon": 24
+        "cannon": 24,
+        "super": 32
       },
       "eventBonus": {
         "kill": 80,
         "turretKill": 60,
         "assist": 40,
         "turretAssist": 30
-      }
+      },
+      "inhibitor": 200
     },
     "cannonFarmMultiplier": 3,
     "takedownManaRestorePct": 0.15,
@@ -143,6 +179,17 @@
       "as": 0.65,
       "projectileSpeed": 650,
       "projectileRadius": 9
+    },
+    "super": {
+      "radius": 38,
+      "hp": 1800,
+      "ad": 75,
+      "armor": 35,
+      "mr": 25,
+      "range": 42,
+      "ms": 165,
+      "animationSeconds": 0.38,
+      "as": 0.85
     }
   },
   "minionWaves": {
@@ -153,6 +200,8 @@
     "meleeOffsetX": 30,
     "casterOffsetX": 30,
     "cannonOffsetX": 30,
-    "cannonOffsetY": 155
+    "cannonOffsetY": 155,
+    "superOffsetX": 102,
+    "superOffsetY": 0
   }
 }

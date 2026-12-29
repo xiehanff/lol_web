@@ -1,3 +1,4 @@
+import {softCorridor} from './skillVisualField';
 import type {SnapshotProjectile,SnapshotZone} from './protocol';
 import type {ActiveVfx} from './renderer';
 const GOLD='#ffdc82',WHITE='#fff8dc',BLUE='#9cdcff',DARK='#997b42',tau=Math.PI*2;
@@ -33,12 +34,9 @@ export function drawLuxV2Projectile(ctx:CanvasRenderingContext2D,p:SnapshotProje
 /** E zone countdown is the server remaining/duration, not a new timer. */
 export function drawLuxV2Zone(ctx:CanvasRenderingContext2D,z:SnapshotZone,clock:number):boolean{
   if(z.visual!=='lux_e')return false;const r=z.radius;if(!(r>0))return true;
-  const remaining=z.duration>0?clamp(z.remaining/z.duration):0;
   ctx.save();ctx.translate(z.x,z.y);circle(ctx,r);
-  const g=ctx.createRadialGradient(0,0,0,0,0,r);g.addColorStop(0,'rgba(255,229,138,.32)');g.addColorStop(.6,'rgba(255,215,102,.06)');g.addColorStop(1,'rgba(255,199,74,.19)');
-  ctx.fillStyle=g;ctx.fill();ctx.strokeStyle=GOLD;ctx.lineWidth=1.8;ctx.stroke();ctx.clip();
-  ctx.strokeStyle=GOLD;ctx.globalAlpha=.8;ctx.lineWidth=3.5;ctx.beginPath();ctx.arc(0,0,r-3,-Math.PI/2,-Math.PI/2+tau*remaining);ctx.stroke();
-  ctx.globalAlpha=.45;ctx.lineWidth=1;circle(ctx,r*.71);ctx.stroke();ctx.setLineDash([3,7]);circle(ctx,r*.4);ctx.stroke();ctx.setLineDash([]);
+  const g=ctx.createRadialGradient(0,0,0,0,0,r);g.addColorStop(0,'rgba(255,229,138,.32)');g.addColorStop(.6,'rgba(255,215,102,.06)');g.addColorStop(1,'rgba(255,199,74,0)');
+  ctx.fillStyle=g;ctx.fill();ctx.clip();
   ctx.globalAlpha=.85;petal(ctx,r*.73,clock*.8,GOLD,8);petal(ctx,r*.38,-clock*1.4,WHITE,4);
   ctx.fillStyle=WHITE;diamond(ctx,0,0,7+Math.sin(clock*3)*2);ctx.fill();
   ctx.restore();return true;
@@ -53,7 +51,7 @@ export function drawLuxV2Burst(ctx:CanvasRenderingContext2D,v:ActiveVfx,progress
     const dx=(v.x2??v.x)-v.x,dy=(v.y2??v.y)-v.y,len=Math.hypot(dx,dy);
     if(len>0){
       ctx.rotate(Math.atan2(dy,dx));ctx.beginPath();ctx.moveTo(0,-r);ctx.lineTo(len,-r);ctx.arc(len,0,r,-Math.PI/2,Math.PI/2);ctx.lineTo(0,r);ctx.arc(0,0,r,Math.PI/2,Math.PI*1.5);ctx.closePath();
-      ctx.fillStyle=v.telegraph?'rgba(255,213,117,.10)':'rgba(255,213,117,.23)';ctx.fill();ctx.strokeStyle=GOLD;ctx.globalAlpha=v.telegraph?.85:fade;ctx.lineWidth=1.7;if(v.telegraph)ctx.setLineDash([12,7]);ctx.stroke();ctx.setLineDash([]);ctx.clip();
+      if(v.telegraph){ctx.fillStyle='rgba(255,213,117,.10)';ctx.fill();ctx.strokeStyle=GOLD;ctx.globalAlpha=.85;ctx.lineWidth=1.7;ctx.setLineDash([12,7]);ctx.stroke();ctx.setLineDash([]);ctx.clip();}else{ctx.clip();softCorridor(ctx,len,r,GOLD,fade*.55);}
       if(v.telegraph){
         ctx.strokeStyle=WHITE;ctx.lineWidth=1+t*2;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(len,0);ctx.stroke();
         ctx.fillStyle=GOLD;for(let i=0;i<8;i++){const x=len*(i+.5)/8;diamond(ctx,x,0,3+t*4);ctx.fill();}

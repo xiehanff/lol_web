@@ -39,21 +39,32 @@ function chargeInterrupted(p:PlayerEntity):boolean{
 }
 function clearSpearCharge(p:PlayerEntity):void{
   p.heroState.spearCharging=0;p.heroState.spearElapsed=0;p.heroState.spearOrderChanged=0;
+  delete p.heroState.spearAimX;delete p.heroState.spearAimY;
   if(p.anim==='cast'&&p.castSkill==='Q'){p.anim='idle';p.animTimer=0;}
+}
+function spearAimAngle(p:PlayerEntity):number{
+  const ax=p.heroState.spearAimX,ay=p.heroState.spearAimY;
+  if(ax!==undefined&&ay!==undefined&&Math.hypot(ax-p.x,ay-p.y)>1e-6){
+    p.heroState.spearAngle=Math.atan2(ay-p.y,ax-p.x);
+  }
+  return state(p,'spearAngle');
 }
 export function startPantheonQ(room:GameRoomContext,p:PlayerEntity,tx:number,ty:number):boolean{
   if(!p.joined||!p.alive||p.championId!=='pantheon'||room.matchState==='ended'||p.ranks.Q<=0||
       !Number.isFinite(tx)||!Number.isFinite(ty)||isPantheonQCharging(p)||chargeInterrupted(p)||
       p.cooldowns.Q>0||p.mp<Q.mana||state(p,'starfallRemaining')>0||state(p,'shieldRemaining')>0)return false;
   cancelFollow(p);cancelWindup(p);
-  p.moveTarget=null;p.attackMoveTarget=null;p.attackTargetId=null;p.pendingCast=null;p.resumeAttackOnlyInRange=false;
-  p.heroState.spearCharging=1;p.heroState.spearElapsed=0;p.heroState.spearOrderChanged=0;
-  p.heroState.spearRank=p.ranks.Q-1;p.heroState.spearAngle=direction(p,tx,ty).angle;
+  const walking=!p.attackTargetId&&!p.pendingCast?p.moveTarget:null;
+  p.moveTarget=walking;p.attackMoveTarget=null;p.attackTargetId=null;p.pendingCast=null;p.resumeAttackOnlyInRange=false;
+  p.heroState.spearCharging=1;p.heroState.spearElapsed=0;p.heroState.spearOrderChanged=walking?1:0;
+  p.heroState.spearRank=p.ranks.Q-1;p.heroState.spearAimX=tx;p.heroState.spearAimY=ty;
+  p.heroState.spearAngle=direction(p,tx,ty).angle;
   p.facing=p.heroState.spearAngle;p.anim='cast';p.castSkill='Q';p.animTimer=Q.maxHoldSeconds;
   return true;
 }
 export function aimPantheonQ(p:PlayerEntity,tx:number,ty:number):void{
   if(!isPantheonQCharging(p)||!Number.isFinite(tx)||!Number.isFinite(ty))return;
+  p.heroState.spearAimX=tx;p.heroState.spearAimY=ty;
   p.heroState.spearAngle=direction(p,tx,ty).angle;p.facing=p.heroState.spearAngle;
 }
 function strikeQ(room:GameRoomContext,p:PlayerEntity,tx:number,ty:number,rank:number,range:number,thrown:boolean):boolean{
@@ -178,11 +189,10 @@ export const pantheonKit:HeroKit={
     if(isPantheonQCharging(p)){
       if(chargeInterrupted(p)){clearSpearCharge(p);return;}
       p.heroState.spearElapsed=Math.min(Q.maxHoldSeconds,state(p,'spearElapsed')+dt);
-      p.facing=state(p,'spearAngle');
+      const angle=spearAimAngle(p);
+      p.facing=angle;
       if(state(p,'spearElapsed')>=Q.maxHoldSeconds-1e-9){
-        const angle=state(p,'spearAngle');
         executeCast(room,p,'Q',p.x+Math.cos(angle)*spearRange(p),p.y+Math.sin(angle)*spearRange(p));
-
       }
       return;
     }
@@ -209,7 +219,6 @@ export const pantheonKit:HeroKit={
     if(state(p,'shieldRemaining')>0)stats.ms*=1-E.movePenaltyPct;
     if(state(p,'shieldHaste')>0)stats.ms*=1+E.empoweredHastePct;
   },
-  canMove(p){return !isPantheonQCharging(p);},
   canAttack(p){return !isPantheonQCharging(p)&&state(p,'shieldRemaining')<=0&&state(p,'starfallRemaining')<=0;},
   onOrder(p){if(isPantheonQCharging(p))p.heroState.spearOrderChanged=1;},
   requiresMobility(_p,skill){return skill==='W'||skill==='R';},
@@ -236,7 +245,7 @@ export const pantheonKit:HeroKit={
   passive(p){const stacks=state(p,'mortalWill');return{cd:0,maxCd:0,active:stacks>=P.maxStacks,stacks,maxStacks:P.maxStacks};},
   skillState(p,skill){
     if(skill==='Q'&&isPantheonQCharging(p))return{active:true,activeTimer:fade(Q.maxHoldSeconds,state(p,'spearElapsed')),activeDuration:Q.maxHoldSeconds,
-      aimAngle:state(p,'spearAngle'),chargeRatio:spearRatio(p),geometry:{kind:'line',range:spearRange(p),corridorRadius:Q.corridorRadius}};
+      aimAngle:spearAimAngle(p),chargeRatio:spearRatio(p),geometry:{kind:'line',range:spearRange(p),corridorRadius:Q.corridorRadius}};
     const timer=skill==='W'?state(p,'tripleRemaining'):skill==='E'?state(p,'shieldRemaining'):skill==='R'?state(p,'starfallRemaining'):0;
     return{active:p.alive&&timer>0,activeTimer:timer,activeDuration:skill==='W'?W.empowerDuration:skill==='E'?E.duration:skill==='R'?R.windup:undefined,...(skill==='E'&&timer>0?{aimAngle:state(p,'shieldAngle')}:{})};
   },

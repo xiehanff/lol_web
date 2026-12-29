@@ -1,3 +1,4 @@
+import {softDisc} from './skillVisualField';
 import type {ActiveVfx} from './renderer';
 import type {SnapshotPlayer} from './protocol';
 const BLOOD='#d55f40',GOLD='#f5bf75',WHITE='#fff1be',TAU=Math.PI*2;
@@ -18,7 +19,7 @@ export function drawTryndV2Burst(ctx:CanvasRenderingContext2D,v:ActiveVfx,progre
    for(let i=0;i<6;i++){const a=i*TAU/6+t; spark(ctx,Math.cos(a)*r*.7,Math.sin(a)*r*.7-28*t,'#c9ffc8',2);}
  }else if(w){
    for(let i=0;i<3;i++){const f=Math.max(.05,t-i*.16);ring(ctx,r*f,GOLD,3-i*.5);}
-   ring(ctx,r,'rgba(245,191,117,.55)',1.5);
+   softDisc(ctx,0,0,r,GOLD,.2);
  }else{
    const rad=r*(.5+.5*t);if(ult)ring(ctx,r*(.8+.2*t),BLOOD,5);
    ctx.rotate(t*TAU);for(let i=0;i<4;i++){const a=i*TAU/4;ring(ctx,rad,a%2?GOLD:BLOOD,6,a,a+.9);ring(ctx,rad-2,WHITE,1.4,a,a+.7);spark(ctx,Math.cos(a)*rad,Math.sin(a)*rad,GOLD,2);}

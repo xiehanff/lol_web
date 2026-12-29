@@ -1,3 +1,4 @@
+import {softDisc} from './skillVisualField';
 import type {SnapshotPlayer,SnapshotProjectile} from './protocol';
 import type {ActiveVfx,InterpPos} from './renderer';
 const gold='#f5d395',white='#fff8db',bronze='#ad8450',tau=Math.PI*2;
@@ -39,7 +40,7 @@ export function drawLucianV2Burst(ctx:CanvasRenderingContext2D,v:ActiveVfx,t:num
    ctx.strokeStyle=gold;ctx.lineWidth=r*1.8;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(l,0);ctx.stroke();ctx.strokeStyle=white;ctx.lineWidth=Math.max(1,r*.55);ctx.stroke();
    for(let i=0;i<8;i++){const x=l*(i+.5)/8;for(const y of [-r*.5,r*.5])spark(ctx,x,y,3*(1-t)+1,gold);}
  }else{
-   ctx.strokeStyle=gold;ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,r,0,tau);ctx.stroke();
+   softDisc(ctx,0,0,r,gold,.25);
    for(let i=0;i<8;i++){const a=i*tau/8,dist=r*(.3+.65*t);spark(ctx,Math.cos(a)*dist,Math.sin(a)*dist,2+4*(1-t),gold);}
    ctx.rotate(t*.3);spark(ctx,0,0,r*.52*(1-t)+3,white);
  }ctx.restore();return true;

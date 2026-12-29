@@ -1,3 +1,4 @@
+import {softDisc} from './skillVisualField';
 import type {GameRenderer,InterpPos} from './renderer';
 import type {SnapshotPlayer,SnapshotProjectile,SnapshotZone} from './protocol';
 
@@ -26,12 +27,10 @@ export function drawMorganaZone(owner:GameRenderer,ctx:CanvasRenderingContext2D,
   const r=z.radius;if(r<=0)return true;
   const center=z.ownerId?owner.interp.get(z.ownerId)??z:z;
   const {x,y}=z.visual==='morgana_r'?center:z;
-  const clock=owner.animClock,t=z.duration>0?Math.max(0,Math.min(1,z.remaining/z.duration)):0;
+  const clock=owner.animClock;
   ctx.save();
   if(z.visual==='morgana_w'){
-    ctx.fillStyle='rgba(42,16,62,.5)';ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
-    ring(ctx,x,y,r,'#c17ce3',2);
-    ring(ctx,x,y,r*.92,'rgba(197,129,237,.44)',1.4);
+    softDisc(ctx,x,y,r,'#35144c',.65);
     ctx.save();ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.clip();
     for(let i=0;i<13;i++){
       const a=i*2.39996+clock*.18,d=r*(.17+.76*((i*7)%13)/13),px=x+Math.cos(a)*d,py=y+Math.sin(a)*d;
@@ -43,8 +42,9 @@ export function drawMorganaZone(owner:GameRenderer,ctx:CanvasRenderingContext2D,
     ctx.restore();
   }else{
     // Actual R break radius, with only server-confirmed, visible chain targets.
-    ctx.fillStyle='rgba(88,36,110,.09)';ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
-    ctx.setLineDash([10,8]);ring(ctx,x,y,r,'#ba89de',2);ctx.setLineDash([]);
+    softDisc(ctx,x,y,r,'#ba89de',.17);
+    for(let i=0;i<10;i++){const a=clock*.8+i*Math.PI*2/10,d=r*(.68+.18*Math.sin(clock*2+i));ctx.fillStyle='#ba89de';ctx.globalAlpha=.52;ctx.fillRect(x+Math.cos(a)*d-1,y+Math.sin(a)*d-1,3,3);}
+    ctx.globalAlpha=1;
     for(const id of z.linkedTargetIds??[]){
       const target=owner.snapshot?.players.find(p=>p.id===id&&p.alive);
       if(!target)continue;
@@ -63,7 +63,6 @@ export function drawMorganaZone(owner:GameRenderer,ctx:CanvasRenderingContext2D,
       ring(ctx,v.x,v.y,Math.max(6,target.radius+5),'#c981eb',2);
     }
   }
-  if(t>0){ctx.strokeStyle='#e3b0ff';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,r,-Math.PI/2,-Math.PI/2+2*Math.PI*t);ctx.stroke();}
   ctx.restore();return true;
 }
 

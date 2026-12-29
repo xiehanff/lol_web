@@ -1,3 +1,4 @@
+import {respawnSeconds} from './respawnSchedule.js';
 import {
   COMBAT_TUNING, XP_REWARDS, CANNON_FARM_MULTIPLIER,
   MALPHITE_P,
@@ -169,7 +170,7 @@ function handleUnitDeath(
   if (victim.kind === 'player') {
     heroKitFor(victim.championId)?.onLeaveCombat?.(room,victim);
     victim.deaths+=1;victim.multiKillCount=0;victim.lastChampionKillTime=undefined;
-    victim.respawnTimer=COMBAT_TUNING.respawnBaseSeconds+victim.level*COMBAT_TUNING.respawnSecondsPerLevel;
+    victim.respawnTimer=respawnSeconds(victim.level);
     clearLifeCombatState(room,victim);
 
     if(victim.trainingDummy){
@@ -224,6 +225,7 @@ function handleUnitDeath(
     const enemyTeam = victim.team === 'blue' ? 'red' : 'blue';
     awardTurretDestroy(room,killer,victim);
     if(victim.structureType==='turret')room.grantXp(enemyTeam, victim.x, victim.y, XP_REWARDS.turret);
+    if(victim.structureType==='inhibitor'){room.grantXp(enemyTeam,victim.x,victim.y,XP_REWARDS.inhibitor);room.emitEffect({kind:'text',x:victim.x,y:victim.y-68,text:'小水晶摧毁 · 敌方超级兵即将出发',color:'#ffe2a0'});}
     if (victim.structureType === 'nexus') {
       room.matchState = 'ended';
       room.winner = enemyTeam;

@@ -1,3 +1,5 @@
+import {softDisc} from './skillVisualField';
+import {muzzleAnchor} from './projectileMuzzle';
 import {drawAnnieV2Projectile} from './annieV2Effects';
 import {drawAsheV2Projectile,drawAsheVision} from './asheV2Art';
 import {drawBlitzV2Hook} from './blitzV2Effects';
@@ -15,21 +17,16 @@ import {drawRosterProjectile,drawRosterAuras,drawRosterZone} from './rosterHeroE
 import {drawExpandedProjectile,drawExpandedAuras,drawExpandedZone} from './expandedHeroEffects';
 import type { SnapshotProjectile } from './protocol';
 
-function ring(ctx:CanvasRenderingContext2D,x:number,y:number,r:number,color:string,fill:string){
-  ctx.save();ctx.strokeStyle=color;ctx.fillStyle=fill;ctx.lineWidth=2;
-  ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.restore();
-}
-
 /** Long-lived AoE and protection rings must come from live authoritative snapshots. */
 export function drawHeroZones(owner:GameRenderer,ctx:CanvasRenderingContext2D):void{
   if(!owner.snapshot)return;
   for(const z of owner.snapshot.zones??[]){
+    const left=-owner.renderOriginX,top=-owner.renderOriginY,margin=z.radius+100;
+    if(owner.viewW>0&&owner.viewH>0&&(z.x+margin<left||z.x-margin>left+owner.viewW/owner.zoom||z.y+margin<top||z.y-margin>top+owner.viewH/owner.zoom))continue;
     if(drawAsheVision(ctx,z,owner.animClock)||drawLuxV2Zone(ctx,z,owner.animClock)||drawMissFortuneRain(ctx,z,owner.animClock)||drawSyndraV2Zone(ctx,z,owner.animClock)||drawVeigarV2Meteor(ctx,z,owner.animClock)||drawVeigarZone(owner,ctx,z)||drawRosterZone(owner,ctx,z)||drawExpandedZone(owner,ctx,z))continue;
-    const t=z.duration>0?z.remaining/z.duration:0;
     const color=z.visual==='lux_e'?'#ffdf8d':z.visual==='ashe_vision'?'#91dfff':z.color;
-    const fill=z.visual==='lux_e'?'rgba(255,213,100,.12)':z.visual==='ashe_vision'?'rgba(90,195,255,.08)':'rgba(225,215,150,.08)';
-    ring(ctx,z.x,z.y,z.radius,color,fill);
-    ctx.save();ctx.strokeStyle=color;ctx.lineWidth=4;ctx.beginPath();ctx.arc(z.x,z.y,z.radius+4,-Math.PI/2,-Math.PI/2+Math.PI*2*Math.max(0,Math.min(1,t)));ctx.stroke();
+    softDisc(ctx,z.x,z.y,z.radius,color,.18);
+    ctx.save();
     if(z.visual==='lux_e'||z.visual==='ashe_vision'){
       ctx.fillStyle=color;ctx.globalAlpha=.77;ctx.fillRect(z.x-4,z.y-4,8,8);
       for(let i=0;i<8;i++){const a=owner.animClock*.9+i*Math.PI/4;ctx.fillRect(z.x+Math.cos(a)*z.radius*.76-2,z.y+Math.sin(a)*z.radius*.76-2,4,4);}
@@ -48,9 +45,11 @@ export function drawHeroProjectile(owner:GameRenderer,ctx:CanvasRenderingContext
   if(visual==='blitz_hook'&&p.ownerId){
     const caster=owner.snapshot?.players.find(u=>u.id===p.ownerId);
     if(caster){
-      const from=owner.interp.get(caster.id)??caster;
-      ctx.strokeStyle='#50677a';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(from.x,from.y-7);ctx.lineTo(p.x,p.y);ctx.stroke();
-      ctx.strokeStyle='#d7e3e9';ctx.lineWidth=2;ctx.setLineDash([5,6]);ctx.beginPath();ctx.moveTo(from.x,from.y-7);ctx.lineTo(p.x,p.y);ctx.stroke();ctx.setLineDash([]);
+      const pos=owner.interp.get(caster.id)??caster;
+      const hand=muzzleAnchor('blitzcrank',p.vx,p.vy,p.id,false,'blitz_hook');
+      const from={x:pos.x+hand.x,y:pos.y+hand.y};
+      ctx.strokeStyle='#50677a';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(from.x,from.y);ctx.lineTo(p.x,p.y);ctx.stroke();
+      ctx.strokeStyle='#d7e3e9';ctx.lineWidth=2;ctx.setLineDash([5,6]);ctx.beginPath();ctx.moveTo(from.x,from.y);ctx.lineTo(p.x,p.y);ctx.stroke();ctx.setLineDash([]);
     }
   }
   ctx.translate(p.x,p.y);ctx.rotate(Math.atan2(p.vy,p.vx));

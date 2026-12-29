@@ -2,6 +2,7 @@ import type {
   ChampionId,ChampionMeta,LobbyClientMessage,LobbyWelcomeMessage,RoomState,RoomSummary,SummonerId,Team,ThemeColorDef,
 } from './protocol';
 import {getChampionSprite} from './sprites';
+import {IdleWarmup} from './idleWarmup';
 import {isSummonerSlot,selectSummoner} from './summonerUi';
 import {roomActions,joinableRoom} from './roomLobbyState';
 import {lobbyMarkup,type LobbyViewModel} from './roomLobbyView';
@@ -27,6 +28,8 @@ export class LobbyManager implements LobbyViewModel{
   error='';
   pending:string|null=null;
   private visible=true;
+  private readonly previewWarmup=new IdleWarmup();
+  private readonly paintedPreviews=new WeakMap<HTMLCanvasElement,string>();
   private submittedName:string|null=null;
   private expected:LobbyClientMessage|null=null;
 
@@ -110,9 +113,9 @@ export class LobbyManager implements LobbyViewModel{
 
   showError(message:string):void{this.pending=null;this.expected=null;this.submittedName=null;this.error=message;this.render();}
   sessionReplaced():void{this.guestId=null;this.room=null;this.rooms=[];this.pending=null;this.reconnectNotice=false;this.showError('该游客会话已在另一个窗口恢复。点击重连可作为新游客进入。');}
-  hide():void{this.visible=false;this.element.style.display='none';}
+  hide():void{this.visible=false;this.previewWarmup.replace([]);this.element.style.display='none';}
   show():void{this.visible=true;this.element.style.display='';this.render();}
-  destroy():void{this.element.remove();}
+  destroy():void{this.previewWarmup.replace([]);this.element.remove();}
 
   private render(resetScroll=false):void{
     if(!this.visible)return;
@@ -125,13 +128,23 @@ export class LobbyManager implements LobbyViewModel{
     const me=this.room?.members.find(m=>m.guestId===this.guestId);
     const color=this.colors.find(c=>c.id===me?.preferredColorId)??this.colors[0];
     if(!color)return;
-    this.element.querySelectorAll<HTMLCanvasElement>('canvas[data-preview]').forEach(cv=>{
-      const canvas=cv.getContext('2d');if(!canvas)return;
-      canvas.imageSmoothingEnabled=false;canvas.clearRect(0,0,cv.width,cv.height);
-      const id=cv.dataset.preview as ChampionId;
-      const sp=getChampionSprite(id,color,'idle',false,2);
-      canvas.drawImage(sp,(cv.width-sp.width)/2,(cv.height-sp.height)/2+2);
-    });
+    const pending:(()=>void)[]=[];
+    for(const cv of this.element.querySelectorAll<HTMLCanvasElement>('canvas[data-preview]')){
+      const id=cv.dataset.preview as ChampionId,key=id+':'+color.hex;
+      if(this.paintedPreviews.get(cv)===key)continue;
+      const paint=()=>{
+        if(!this.visible||!cv.isConnected||this.paintedPreviews.get(cv)===key)return;
+        const canvas=cv.getContext('2d');if(!canvas)return;
+        canvas.imageSmoothingEnabled=false;canvas.clearRect(0,0,cv.width,cv.height);
+        const sp=getChampionSprite(id,color,'idle',false,2);
+        canvas.drawImage(sp,(cv.width-sp.width)/2,(cv.height-sp.height)/2+2);
+        this.paintedPreviews.set(cv,key);
+      };
+      // Selected hero first, then one preview per idle slice. Room-state
+      // WebSocket events no longer repaint the entire roster synchronously.
+      if(id===me?.championId)pending.unshift(paint);else pending.push(paint);
+    }
+    this.previewWarmup.replace(pending);
   }
   /** The page, not the hero grid, owns scrolling. On short screens bring
    * the roster into view without moving its heading above the viewport. */

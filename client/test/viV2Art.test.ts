@@ -9,7 +9,7 @@ import type {SnapshotPlayer,VfxEvent} from '../src/protocol';
 function recorder(){
   const calls:Array<[PropertyKey,...unknown[]]>=[];
   const ctx=new Proxy({globalAlpha:1} as CanvasRenderingContext2D,{
-    get(target,key){if(key==='globalAlpha')return target.globalAlpha;return (...args:unknown[])=>calls.push([key,...args]);},
+    get(target,key){if(key==='globalAlpha')return target.globalAlpha;if(key==='createRadialGradient'||key==='createLinearGradient')return (...args:unknown[])=>{calls.push([key,...args]);return {addColorStop(){}};};return (...args:unknown[])=>calls.push([key,...args]);},
   });
   return {ctx,calls};
 }

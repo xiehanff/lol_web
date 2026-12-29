@@ -3,7 +3,7 @@ import type {SummonerId,SummonerSlot,SummonerState} from './summonerSpells.js';
 import type { ThemeColorDef } from './constants.js';
 
 export type Team = 'blue' | 'red';
-export type MinionKind='melee'|'caster'|'cannon';
+export type MinionKind='melee'|'caster'|'cannon'|'super';
 export type SkillKey = 'Q' | 'W' | 'E' | 'R';
 export type CCType = 'stun' | 'knockup' | 'knockback' | 'slow' | 'as_slow' | 'root' | 'silence' | 'charm' | 'blind' | null;
 export type CombatStatusKind=Exclude<CCType,null>|'haste'|'shield'|'magicShield'|'unstoppable'|'untargetable'|'undying'|'ad_down'|'exhaust'|'controlShield'|'resistance';
@@ -51,6 +51,7 @@ export interface LobbyPlayerDTO {
 }
 
 export interface SnapshotSkillState {
+  moveWhileCasting?:boolean;
   geometry?: SkillGeometry;
   heldKind?:'sphere'|'minion';
   heldMinionKind?:MinionKind;
@@ -218,7 +219,7 @@ export interface SnapshotMinion {
 export interface SnapshotStructure {
   id: string;
   team: Team;
-  kind: 'turret' | 'nexus';
+  kind: 'turret' | 'nexus' | 'inhibitor';
   x: number;
   y: number;
   radius: number;
@@ -230,7 +231,10 @@ export interface SnapshotStructure {
   targetId: string | null;
 }
 
+export interface ProjectileLaunch {tick:number;x:number;y:number;fromCaster:boolean;facing?:number;distance?:number;championId?:ChampionId;targetKind?:'player'|'minion'|'structure'}
 export interface SnapshotProjectile {
+  launch?:ProjectileLaunch;
+  endedAtTick?:number;
   id: string;
   kind: 'vayne_aa' | 'vayne_e' | 'malphite_q' | 'turret_shot' | 'minion_shot' | 'hero_homing' | 'hero_aa' | 'hero_skillshot';
   visual?:string;
@@ -325,6 +329,8 @@ export interface SnapshotMessage {
   minions: SnapshotMinion[];
   structures: SnapshotStructure[];
   projectiles: SnapshotProjectile[];
+  /** Recent authoritative terminal positions for delayed visual playback only. */
+  projectileEnds?: SnapshotProjectile[];
   zones?:SnapshotZone[];
   relics: SnapshotRelic[];
   effects: VfxEvent[];

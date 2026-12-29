@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
+import {WORLD_W} from '../src/constants.js';
 import {once} from 'node:events';
 import {WebSocket,WebSocketServer} from 'ws';
 import {LobbyCoordinator,MEMBER_GRACE_MS} from '../src/lobbyCoordinator.js';
@@ -406,11 +407,11 @@ test('local art-lab mode centers private practice with no waves; normal public r
   await a.next('joined',a.send({type:'room_start'}));
   const game=lobby.rooms.get(training.id)!.game!;
   game.stop();assert.equal(game.nextWaveTime,Infinity);assert.equal(game.minions.size,0);
-  const player=[...game.players.values()][0];assert.equal(player.x,2820);assert.equal(player.y,580);
+  const player=[...game.players.values()][0];assert.equal(player.x,WORLD_W/2-180);assert.equal(player.y,580);
   game.step(60,false);assert.equal(game.minions.size,0);
   await a.state(a.send({type:'room_leave'}),r=>r===null);
   const {c:b,welcome:wb}=await client();const normal=(await b.state(b.send({type:'room_create'})))!;
   await ready(b,wb.guestId);await b.next('joined',b.send({type:'room_start'}));
   const existing=lobby.rooms.get(normal.id)!.game!;existing.stop();assert.ok(Number.isFinite(existing.nextWaveTime));
-  assert.notEqual([...existing.players.values()][0].x,2820);
+  assert.notEqual([...existing.players.values()][0].x,WORLD_W/2-180);
 });

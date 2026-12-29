@@ -30,3 +30,8 @@ test('hidden duration and first resume frame do not contaminate foreground metri
  assert.equal(active.frameMaxMs,60);assert.equal(active.longFrames,1);assert.equal(active.backgroundResumes,1);
  assert.equal(active.backgroundResumeMaxMs,40005);assert.equal(active.snapshotGapMaxMs,0);assert.equal(active.ackCount,0);
 });
+
+test('16ms draw budget uses actual rendering work and ignores hidden intervals',()=>{
+ const p=new ClientPerformance();p.start(0);for(let i=1;i<=100;i++)p.observeFrame(i*1000/60,i===100?24:i===99?16:4,false);
+ const r=p.take(6000,false,true)!;assert.equal(r.renderP95Ms,4);assert.equal(r.renderP99Ms,16);assert.equal(r.renderMaxMs,24);assert.equal(r.renderOverBudgetFrames,2);
+});

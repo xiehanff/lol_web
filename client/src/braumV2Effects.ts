@@ -1,3 +1,4 @@
+import {softDisc} from './skillVisualField';
 import type {ActiveVfx} from './renderer';
 import type {SnapshotPlayer,SkillGeometry} from './protocol';
 import type {SkillIndicatorFrame} from './skillIndicators';
@@ -15,7 +16,7 @@ export function drawBraumV2Burst(ctx:CanvasRenderingContext2D,v:ActiveVfx,progre
   if(!['braum_p','braum_w','braum_e'].includes(v.visual??'')||v.radius<=0)return false;
   const r=v.radius,t=clamp(progress),fade=1-t;
   ctx.save();ctx.translate(v.x,v.y);
-  ctx.strokeStyle=ice;ctx.lineWidth=1.5;ctx.globalAlpha=.85*fade;ring(ctx,r);
+  softDisc(ctx,0,0,r,ice,fade*.23);ctx.globalAlpha=.85*fade;
   ctx.beginPath();ctx.arc(0,0,r,0,tau);ctx.fillStyle='rgba(115,201,241,.1)';ctx.fill();ctx.clip();
   ctx.lineWidth=3;ctx.strokeStyle=bright;ring(ctx,r*(.15+.8*t));
   for(let i=0;i<(v.visual==='braum_p'?8:5);i++){

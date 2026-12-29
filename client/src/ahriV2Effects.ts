@@ -1,3 +1,4 @@
+import {softDisc} from './skillVisualField';
 import type {SnapshotPlayer,SnapshotProjectile} from './protocol';
 import type {ActiveVfx,InterpPos} from './renderer';
 import {particle} from './skillFxParticle';
@@ -50,7 +51,7 @@ export function drawAhriV2Burst(ctx:CanvasRenderingContext2D,v:ActiveVfx,t0:numb
   if(v.visual!=='ahri_r'&&v.visual!=='ahri_p'||v.kind!=='hero_area')return false;
   const r=v.radius,t=clamp(t0),fade=clamp((1-t)*1.8);if(r<=0)return true;
   ctx.save();ctx.translate(v.x,v.y);ctx.globalAlpha=fade;
-  arc(ctx,r);ctx.strokeStyle=v.visual==='ahri_p'?'#c3ffe1':blue;ctx.lineWidth=1.4;ctx.stroke();ctx.clip();
+  softDisc(ctx,0,0,r,blue,.22);arc(ctx,r);ctx.clip();
   for(let i=0;i<3;i++){
     const a=i*tau/3+t*.4,d=r*(.15+.65*t);ctx.save();ctx.translate(Math.cos(a)*d,Math.sin(a)*d);ctx.rotate(a);
     flame(ctx,Math.min(8,r*.17),v.visual==='ahri_p'?'#a5e9c0':'#77ccf7');ctx.restore();

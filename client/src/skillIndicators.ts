@@ -64,9 +64,11 @@ export function drawSkillIndicators(owner:SkillIndicatorFrame,ctx:CanvasRenderin
     if(g&&skill&&drawMalphiteV2Aim(ctx,owner,me,skill,g,enemy)){ctx.restore();return;}
     if(g&&skill&&drawMaokaiV2Aim(ctx,owner,me,skill,g)){ctx.restore();return;}
     if (g) {
-      const aim=pantheonQ&&pantheonQ.aimAngle!==undefined
-        ?{dx:Math.cos(pantheonQ.aimAngle),dy:Math.sin(pantheonQ.aimAngle),distance:g.range}
-        :direction(me,owner.mouseInCanvas?cursor:{x:me.x+Math.cos(me.facing)*100,y:me.y+Math.sin(me.facing)*100},me.facing);
+      const aim=owner.mouseInCanvas
+        ?direction(me,cursor,pantheonQ?.aimAngle??me.facing)
+        :pantheonQ&&pantheonQ.aimAngle!==undefined
+          ?{dx:Math.cos(pantheonQ.aimAngle),dy:Math.sin(pantheonQ.aimAngle),distance:g.range}
+          :direction(me,{x:me.x+Math.cos(me.facing)*100,y:me.y+Math.sin(me.facing)*100},me.facing);
       if(me.championId==='swain'&&skill&&drawSwainV2Aim(ctx,skill,g,mp.x,mp.y,Math.atan2(aim.dy,aim.dx),g.kind==='ground'?groundSpellPoint(owner.map,me,owner.mouseInCanvas?cursor:{x:me.x+aim.dx*g.range,y:me.y+aim.dy*g.range},g.range):undefined)){
         // Swain-specific authority geometry rendered above.
       }else if(g.kind==='dash'){

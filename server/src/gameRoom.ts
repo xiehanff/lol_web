@@ -262,8 +262,8 @@ export class GameRoom implements GameRoomContext {
     for (const p of this.players.values()) if(p.joined)this.sendJson(p.ws,evt);
   }
 
-  sendJson(ws: WebSocket, obj: unknown): void {
-    sendPacket(ws,obj);
+  sendJson(ws: WebSocket, obj: unknown): boolean {
+    return sendPacket(ws,obj);
   }
 
   step(dt: number, publish=true): void {

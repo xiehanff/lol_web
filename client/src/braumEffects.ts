@@ -1,3 +1,4 @@
+import {softDisc} from './skillVisualField';
 import type {GameRenderer} from './renderer';
 import type {SkillGeometry,SnapshotPlayer,SnapshotProjectile,SnapshotZone} from './protocol';
 
@@ -36,15 +37,12 @@ export function drawBraumZone(owner:GameRenderer,ctx:CanvasRenderingContext2D,z:
   ctx.save();ctx.translate(x,y);
   // Adjacent server-authored circles form the fissure, fading only as their
   // individual slow zones actually expire.
-  ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);
-  ctx.fillStyle='rgba(89,181,219,.15)';ctx.fill();ctx.clip();
+  softDisc(ctx,0,0,r,ice,.25);ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.clip();
   ctx.globalAlpha=.35+.55*ratio;
   for(let i=0;i<4;i++){
     const a=i*2.4+owner.animClock*.13,px=Math.cos(a)*r*.53,py=Math.sin(a)*r*.48;
     shard(ctx,px,py,Math.min(5,r*.13),Math.min(12,r*.24));
   }
-  ctx.strokeStyle=ice;ctx.lineWidth=1.5;ctx.setLineDash([7,6]);
-  ctx.beginPath();ctx.arc(0,0,r-1,0,Math.PI*2);ctx.stroke();
   ctx.restore();return true;
 }
 

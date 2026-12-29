@@ -1,3 +1,6 @@
+import {projectileEnds,projectileForTeam,snapshotProjectile,pendingProjectileEnds,markProjectileEndsSent} from './projectileTimeline.js';
+import {castBlocksWalking,preservesWalkOnCast} from './castMobility.js';
+import {respawnSeconds} from './respawnSchedule.js';
 import {visibleEffectsForTeam} from './effectVisibility.js';
 import {BRAUM_PASSIVE_MAX_STACKS,braumStacksFor} from './braumPassive.js';
 import {canSendSnapshot,sendPacket} from './socketDelivery.js';
@@ -49,6 +52,7 @@ export function buildSkillState(ctx: GameRoom, p: PlayerEntity, skill: 'Q' | 'W'
     const rank = p.ranks[skill];
     const base: SnapshotSkillState = {
       rank,
+      ...(preservesWalkOnCast(p.championId,skill)?{moveWhileCasting:true}:{}),
       geometry: getSkillGeometry(p.championId, skill),
       markedCast: markedCastRange(p,skill,ctx.time),
       cd: Number(p.cooldowns[skill].toFixed(2)),
@@ -148,23 +152,19 @@ export function broadcastSnapshots(ctx: GameRoom): void {
       pickupRadius: RELIC_PICKUP_RADIUS,
     }));
 
-    const projectilesSnap = ctx.projectiles.map((pr) => ({
-      id: pr.id,
-      kind: pr.kind,
-      visual:pr.visual,
-      ownerId:pr.ownerId,
-      team: pr.team,
-      ownerColor: pr.ownerColor,
-      x: Number(pr.x.toFixed(2)),
-      y: Number(pr.y.toFixed(2)),
-      vx: Math.round(pr.vx),
-      vy: Math.round(pr.vy),
-      radius: pr.radius,
-    }));
+    const projectilesSnap=ctx.projectiles.map(snapshotProjectile);
+    const ended=ctx.matchState==='ended';
+    const projectilesByTeam={blue:projectilesSnap.map(pr=>projectileForTeam(pr,'blue',ended)),red:projectilesSnap.map(pr=>projectileForTeam(pr,'red',ended))};
+    const ends=projectileEnds(ctx);
 
     const joinedPlayers = Array.from(ctx.players.values()).filter((x) => x.joined);
     const playersNeeded = Math.max(1, Math.ceil(joinedPlayers.filter(p=>!p.trainingDummy&&p.ws.readyState===WebSocket.OPEN).length / 2));
     const effectsByTeam = {blue:visibleEffectsForTeam(ctx,'blue'),red:visibleEffectsForTeam(ctx,'red')};
+    const abilitiesByTeam={blue:abilitySnapshot(ctx,'blue'),red:abilitySnapshot(ctx,'red')};
+    const teamRoster={blue:joinedPlayers.filter(p=>p.alive&&p.team==='blue'),red:joinedPlayers.filter(p=>p.alive&&p.team==='red')};
+    // The base DTO contains no viewer-only state. Visibility/marks/stack counts
+    // are composed for each recipient after the visibility check.
+    const basePlayers=new Map<string,SnapshotPlayer>();
 
     for (const viewer of ctx.players.values()) {
       if (!viewer.joined||viewer.ws.readyState !== WebSocket.OPEN) continue;
@@ -177,8 +177,10 @@ export function broadcastSnapshots(ctx: GameRoom): void {
         continue;
       }
       const viewerTeam = viewer.team;
-      const abilities=abilitySnapshot(ctx,viewerTeam);
-      const teamPlayers=joinedPlayers.filter(p=>p.alive&&p.team===viewerTeam);
+      const abilities=abilitiesByTeam[viewerTeam];
+      const teamPlayers=teamRoster[viewerTeam];
+      const unsentEnds=pendingProjectileEnds(ctx,viewer.ws,ends);
+      const visibleEnds=unsentEnds.map(pr=>projectileForTeam(pr,viewerTeam,ended));
       const marked=(id:string)=>{const target=ctx.getUnit(id);if(!target?.alive)return {};const kinds=new Set<string>();
         if(teamPlayers.some(p=>hasSummonerMark(p,id)))kinds.add('snowball');
         if(teamPlayers.some(p=>hasLeeQMark(p,id)))kinds.add('leesin');
@@ -192,6 +194,8 @@ export function broadcastSnapshots(ctx: GameRoom): void {
         // Respect Vayne R+Q invisibility & bush stealth strictly on the server!
         const visible = ctx.matchState==='ended' || p.id === viewer.id || ctx.isEnemyVisibleToTeam(p, viewerTeam,true);
         if (!visible && p.alive) continue;
+        const decorate=(base:SnapshotPlayer):SnapshotPlayer=>({...base,...marked(p.id),vayneWStacks:p.vayneWStacksBy.get(viewer.id)??0,viWStacks:p.viWStacksBy.get(viewer.id)?.count??0});
+        const cached=basePlayers.get(p.id);if(cached){visiblePlayers.push(decorate(cached));continue;}
 
         const extraPassive=heroKitFor(p.championId)?.passive?.(p);
         const passiveMaxCd =
@@ -207,7 +211,7 @@ export function broadcastSnapshots(ctx: GameRoom): void {
               ? p.viPassiveCd
               : 0;
 
-        visiblePlayers.push({
+        const base:SnapshotPlayer={
           id: p.id, trainingDummy:!!p.trainingDummy,
           username: p.username,
           championId: p.championId,
@@ -221,8 +225,7 @@ export function broadcastSnapshots(ctx: GameRoom): void {
           anim: p.anim,
           radius: p.radius,
           animTimer: p.animTimer,
-          ranged:!!basicAttackOf(p.championId).projectile,untargetable:isUntargetable(p),resourceType:resourceTypeOf(p.championId),deathVisual:!p.alive&&!p.trainingDummy&&p.respawnTimer>COMBAT_TUNING.respawnBaseSeconds+p.level*COMBAT_TUNING.respawnSecondsPerLevel-2,
-          ...marked(p.id),
+          ranged:!!basicAttackOf(p.championId).projectile,untargetable:isUntargetable(p),resourceType:resourceTypeOf(p.championId),deathVisual:!p.alive&&!p.trainingDummy&&p.respawnTimer>respawnSeconds(p.level)-2,
           attackPhase: p.anim === 'attack' && p.animTimer > 0 ? (p.aaWindup > 0 ? 'windup' : p.animTimer > basicAttackOf(p.championId).animationSeconds*.32 ? 'attack' : 'recover') : undefined,
           castSkill: p.anim === 'cast' ? p.castSkill : undefined,
           dashKind: p.dash?.kind,
@@ -306,13 +309,14 @@ export function broadcastSnapshots(ctx: GameRoom): void {
                 aimY: Math.round(p.viQAimY),
               }
             : null,
-          vayneWStacks: p.vayneWStacksBy.get(viewer.id) ?? 0,
-          viWStacks: p.viWStacksBy.get(viewer.id)?.count ?? 0,
+          vayneWStacks: 0,
+          viWStacks: 0,
           vayneWStacksBy: Object.fromEntries(p.vayneWStacksBy),
           viWStacksBy: Object.fromEntries(
             Array.from(p.viWStacksBy.entries()).map(([k, v]) => [k, v.count])
           ),
-        });
+        };
+        basePlayers.set(p.id,base);visiblePlayers.push(decorate(base));
       }
 
       const snap: SnapshotMessage = {
@@ -320,8 +324,8 @@ export function broadcastSnapshots(ctx: GameRoom): void {
         inputAck:ctx.inputs.ack(viewer.id),
         prediction:{
           allowed:ctx.matchState==='playing'&&viewer.alive&&!viewer.dash&&!viewer.knockback&&!viewer.charm&&viewer.ccHardRemaining<=0&&viewer.rootRemaining<=0&&
-            !(viewer.anim==='cast'&&viewer.animTimer>0)&&heroKitFor(viewer.championId)?.canMove?.(viewer)!==false&&
-            heroKitFor(viewer.championId)?.canReceiveOrders?.(viewer)!==false&&!viewer.viQCharging,
+            !castBlocksWalking(viewer)&&heroKitFor(viewer.championId)?.canMove?.(viewer)!==false&&
+            heroKitFor(viewer.championId)?.canReceiveOrders?.(viewer)!==false,
           target:!viewer.attackTargetId&&!viewer.attackMoveTarget&&!viewer.pendingCast&&viewer.moveTarget?{...viewer.moveTarget}:null,
         },
         training:viewer.devTraining?{...viewer.devTraining,dummies:joinedPlayers.filter(p=>p.trainingDummy?.ownerId===viewer.id).length}:undefined,
@@ -336,11 +340,12 @@ export function broadcastSnapshots(ctx: GameRoom): void {
         players: visiblePlayers,
         minions: minionsSnap.map(m=>{const live=ctx.minions.get(m.id);return {...m,...marked(m.id),...(live&&isMinionExecutable(viewer,live)?{lastHit:true}:{})};}),
         structures: structuresSnap,
-        projectiles: [...projectilesSnap,...abilities.projectiles],
+        projectiles: [...projectilesByTeam[viewerTeam],...abilities.projectiles],
+        ...(visibleEnds.length?{projectileEnds:visibleEnds}:{}),
         zones:abilities.zones,
         relics: relicsSnap,
         effects: effectsByTeam[viewerTeam],
       };
-      ctx.sendJson(viewer.ws, snap);
+      if(ctx.sendJson(viewer.ws,snap))markProjectileEndsSent(ctx,viewer.ws,unsentEnds);
     }
   }

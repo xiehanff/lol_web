@@ -86,7 +86,7 @@ export class LobbyCoordinator {
         const sample=parseClientPerf(msg);if(!sample)return;peer.lastPerfAt=t;
         const {type:_,...metrics}=sample;
         this.log?.('client_perf',{roomId:r.id,playerId:m.playerId,...metrics},
-          metrics.frameMaxMs>=80||metrics.renderMaxMs>=50||metrics.snapshotGapMaxMs>=150||metrics.ackMaxMs>=150||metrics.pingMaxMs>=150?'warn':'info');
+          metrics.frameMaxMs>=80||metrics.renderMaxMs>=50||(metrics.renderP99Ms??0)>=16||metrics.snapshotGapMaxMs>=150||metrics.ackMaxMs>=150||metrics.pingMaxMs>=150?'warn':'info');
         return;
       }
       if(!isBattlePacket(msg)){this.error(ws,'invalid_message','无效消息');return;}

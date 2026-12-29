@@ -25,7 +25,7 @@ function load(id:ChampionId,m:HeroV2Manifest):Promise<boolean>{
     const im=new Image();
     const finish=(ok:boolean)=>{clearTimeout(timer);im.onload=im.onerror=null;if(ok)atlases.set(id,im);resolve(ok);};
     const timer=setTimeout(()=>finish(false),15000);
-    im.onload=()=>finish(im.naturalWidth===m.columns*heroV2NativeCell(m)&&im.naturalHeight===4*heroV2NativeCell(m));
+    im.onload=()=>{if(im.naturalWidth!==m.columns*heroV2NativeCell(m)||im.naturalHeight!==4*heroV2NativeCell(m)){finish(false);return;}void im.decode().then(()=>finish(true),()=>finish(false));};
     im.onerror=()=>finish(false);im.src='/art/'+id+'-v2/atlas.png?rev='+encodeURIComponent(m.revision)+'&density='+HERO_V2_ATLAS_DENSITY;
   });
   loads.set(id,p);return p;
@@ -37,7 +37,7 @@ export function drawHeroV2Sprite(id:ChampionId,color:ThemeColorDef,pose:HeroPose
   // Missing special transitions fall back to the corresponding V2 idle, never legacy art.
   const cell=high?(m.cellSize??64)*DETAIL_DENSITY:heroV2NativeCell(m);
   const c=document.createElement('canvas');c.width=c.height=heroV2SpriteSize(m,scale);
-  const g=c.getContext('2d')!;g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+  const g=c.getContext('2d',{willReadFrequently:true})!;g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
   const size=c.width,col=heroV2Column(m,pose,empowered,bladeGlow);
   const turn=id==='garen'&&pose.startsWith('spin')?Number(pose.slice(-1))-1:0;
   const sx=col*cell,sy=((ART_DIRECTIONS.indexOf(direction)+turn)%4)*cell;

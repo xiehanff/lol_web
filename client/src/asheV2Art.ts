@@ -1,3 +1,4 @@
+import {softDisc} from './skillVisualField';
 import type {SnapshotPlayer,SnapshotProjectile,SnapshotZone} from './protocol';
 import type {ActiveVfx,InterpPos} from './renderer';
 const ice='#b6efff',white='#effcff',blue='#568ede',tau=2*Math.PI;
@@ -28,14 +29,14 @@ export function drawAsheV2Projectile(ctx:CanvasRenderingContext2D,p:SnapshotProj
 export function drawAsheVision(ctx:CanvasRenderingContext2D,z:SnapshotZone,clock:number):boolean{
  if(z.visual!=='ashe_vision')return false;
  const r=z.radius,t=z.duration>0?z.remaining/z.duration:0;
- ctx.save();ctx.translate(z.x,z.y);ctx.fillStyle='rgba(93,182,249,.09)';ctx.beginPath();ctx.arc(0,0,r,0,tau);ctx.fill();ctx.strokeStyle=ice;ctx.lineWidth=2;ctx.stroke();
+ ctx.save();ctx.translate(z.x,z.y);softDisc(ctx,0,0,r,ice,.16);
  ctx.lineWidth=4;arc(ctx,r,-Math.PI/2,-Math.PI/2+tau*Math.max(0,Math.min(1,t)));ctx.lineWidth=1.5;ctx.globalAlpha=.5;
  for(let n=0;n<8;n++){const a=n*tau/8+clock*.35;gem(ctx,Math.cos(a)*r*.91,Math.sin(a)*r*.91,3);}
  arc(ctx,r*(.25+.66*(clock%1)),0,tau);ctx.restore();return true;
 }
 export function drawAsheV2Burst(ctx:CanvasRenderingContext2D,v:ActiveVfx,t:number):boolean{
  if(v.visual!=='ashe_r'||v.kind!=='hero_area')return false;
- const r=v.radius;ctx.save();ctx.translate(v.x,v.y);ctx.globalAlpha=1-t;ctx.strokeStyle=ice;ctx.lineWidth=2.5;arc(ctx,r,0,tau);arc(ctx,r*(.2+.8*t),0,tau);
+ const r=v.radius;ctx.save();ctx.translate(v.x,v.y);ctx.globalAlpha=1-t;ctx.strokeStyle=ice;ctx.lineWidth=2.5;arc(ctx,r*(.2+.72*t),0,tau);
  for(let i=0;i<12;i++){const a=i*tau/12;const d=r*(.16+.65*t);gem(ctx,Math.cos(a)*d,Math.sin(a)*d,3+(1-t)*4);}ctx.restore();return true;
 }
 export function drawAsheVolleyAim(ctx:CanvasRenderingContext2D,p:Point,angle:number,range:number,half:number){

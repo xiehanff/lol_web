@@ -1,3 +1,11 @@
+/** Suppress native page menus and drag previews without consuming gameplay pointer events. */
+export function blockGamePageMenus(target:EventTarget):()=>void{
+  const cancel=(event:Event)=>event.preventDefault();
+  const options={capture:true,passive:false};
+  for(const type of ['contextmenu','dragstart'])target.addEventListener(type,cancel,options);
+  return ()=>{for(const type of ['contextmenu','dragstart'])target.removeEventListener(type,cancel,true);};
+}
+
 /** Keep trackpad pinch gestures inside the game from changing browser zoom.
  * Leave ordinary scrolling alone so the lobby and hero list stay usable. */
 export function blockGamePageZoom(target:EventTarget):()=>void{

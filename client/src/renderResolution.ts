@@ -1,6 +1,9 @@
-/** Render at up to 2x logical resolution; cap the backing buffer on large screens. */
+/** Bound the actual backing buffer even during fullscreen/monitor changes.
+ * Asset resolution is independent of this compositing budget. */
+export const MAX_RENDER_PIXELS=3_700_000;
 export function renderDensity(width:number,height:number):number{
-  return Math.max(1,Math.min(2,Math.floor(Math.sqrt(8_500_000/Math.max(1,width*height))*4)/4));
+  const limit=Math.min(2,Math.sqrt(MAX_RENDER_PIXELS/Math.max(1,width*height)));
+  return Math.floor(limit*8)/8||limit;
 }
 export function cameraScroll(origin:number,logicalSize:number,zoom:number,density:number):number{
   return origin+logicalSize/(2*zoom)-logicalSize*density/2;

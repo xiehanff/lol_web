@@ -21,7 +21,7 @@ export function syncDetailAtlases(specs:readonly DetailSpec[]):Promise<void>{
   if(next===signature)return current;
   signature=next;wanted=new Set(chosen.map(s=>s.id));
   for(const id of atlases.keys())if(!wanted.has(id))atlases.delete(id);
-  current=Promise.all(chosen.map(load)).then(()=>undefined);
+  current=(async()=>{for(let i=0;i<chosen.length&&signature===next;i+=2)await Promise.all(chosen.slice(i,i+2).map(load));})();
   return current;
 }
 function load(spec:DetailSpec):Promise<boolean>{
@@ -29,9 +29,11 @@ function load(spec:DetailSpec):Promise<boolean>{
   const prev=pending.get(spec.id);if(prev)return prev;
   const promise=new Promise<boolean>(resolve=>{
     const im=new Image();
-    const finish=(ok:boolean)=>{clearTimeout(timer);im.onload=im.onerror=null;if(ok&&wanted.has(spec.id))atlases.set(spec.id,im);resolve(ok);};
+    let finished=false;
+    const finish=(ok:boolean)=>{if(finished)return;finished=true;clearTimeout(timer);im.onload=im.onerror=null;if(ok&&wanted.has(spec.id))atlases.set(spec.id,im);resolve(ok);};
     const timer=setTimeout(()=>finish(false),20000);
-    im.onload=()=>finish(im.naturalWidth===spec.cell*spec.columns&&im.naturalHeight===spec.cell*4);
+    im.onload=()=>{if(im.naturalWidth!==spec.cell*spec.columns||im.naturalHeight!==spec.cell*4){finish(false);return;}
+      void im.decode().then(()=>finish(true),()=>finish(false));};
     im.onerror=()=>finish(false);
     im.src='/art/'+spec.id+'-v2/detail.webp?rev='+encodeURIComponent(spec.revision)+'&density='+DETAIL_DENSITY;
   }).finally(()=>pending.delete(spec.id));

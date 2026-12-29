@@ -151,7 +151,7 @@
           6
         ],
         "maxCharges": 2,
-        "castDelay": 1,
+        "castDelay": 0.03,
         "empowerDuration": 6,
         "bonusRange": 20,
         "bonusDmg": [
@@ -169,8 +169,8 @@
       "display": {
         "name": "透体之劲",
         "shortDesc": "充能强化普攻和穿透冲击波",
-        "details": "储存{maxCharges}层充能，激活时重置普攻，强化持续{empowerDuration}s，额外射程{bonusRange}；对主目标背后{coneLength}范围造成冲击。",
-        "stats": "耗蓝 {mana} | 充能恢复 {rechargeCd}s | 间隔 {castDelay}s | 额外伤害 {bonusDmg}",
+        "details": "储存{maxCharges}层充能，激活时重置普攻，强化消耗后可立即使用下一层充能，强化持续{empowerDuration}s，额外射程{bonusRange}；对主目标背后{coneLength}范围造成冲击。",
+        "stats": "耗蓝 {mana} | 充能恢复 {rechargeCd}s | 额外伤害 {bonusDmg}",
         "castType": "self"
       }
     },

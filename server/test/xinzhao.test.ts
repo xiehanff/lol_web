@@ -65,8 +65,8 @@ test('Xin E grants buff and damage only when terrain-safe dash reaches target',(
   assert.ok(enemy.hp<700);
   assert.equal(p.heroState.eAsPct,E.asBonusPct[0]);
   assert.equal(p.heroTarget,enemy.id);
-  const room2=new GameRoom(),p2=player(room2,'xinzhao','blue',1600);
-  const behind=player(room2,'vayne','red',1800);
+  const room2=new GameRoom(),tower=room2.structures.get('blue_turret')!.x,p2=player(room2,'xinzhao','blue',tower-100);
+  const behind=player(room2,'vayne','red',tower+100);
   assert.equal(executeCast(room2,p2,'E',behind.x,behind.y,behind.id),true);
   for(let i=0;i<90&&p2.dash;i++)updatePlayerDash(room2,p2,DT);
   assert.equal(p2.dash,null);
@@ -109,7 +109,7 @@ test('Xin W second hit has a real dodge window and uses the original direction',
 });
 test('Xin W mark extends only corresponding E target to 1.5x; snapshot and pending range agree',()=>{
   const room=new GameRoom(),p=player(room,'xinzhao','blue',3000);
-  const marked=player(room,'vayne','red',3300),other=player(room,'vi','red',3000,LANE_Y+350);
+  const marked=player(room,'vayne','red',3300),other=player(room,'vi','red',3450,LANE_Y+350);
   assert.ok(executeCast(room,p,'W',3400,LANE_Y));
   for(let i=0;i<Math.ceil(W.castSeconds/DT)+1;i++)room.step(DT);
   marked.x=3400;

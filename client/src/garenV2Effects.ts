@@ -1,3 +1,4 @@
+import {softDisc} from './skillVisualField';
 import type {ActiveVfx} from './renderer';
 import type {SnapshotPlayer} from './protocol';
 const GOLD='#f0c470',WHITE='#fff5ce',BLUE='#9bdce8',TAU=Math.PI*2;
@@ -36,8 +37,7 @@ export function drawGarenV2Aura(ctx:CanvasRenderingContext2D,p:SnapshotPlayer,x:
   if(p.skills.E.active){
     const r=p.skills.E.geometry?.range??0;
     if(r>0){
-      ctx.fillStyle='rgba(235,190,104,.085)';ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.fill();
-      arc(ctx,r,0,TAU,'rgba(247,212,139,.8)',1.4);
+      softDisc(ctx,0,0,r,GOLD,.15);
       for(let i=0;i<4;i++){const a=clock*14+i*TAU/4;arc(ctx,r-4,a,a+.55,GOLD,5);arc(ctx,r-5,a,a+.48,WHITE,1.2);}
     }
   }

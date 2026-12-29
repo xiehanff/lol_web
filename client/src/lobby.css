@@ -36,8 +36,8 @@ input {
 
 #game-canvas {
   display: block;
-  width: 100vw;
-  height: 100vh;
+  width: 100vw !important;
+  height: 100vh !important;
   cursor: crosshair;
   /* Phaser sets an inline pixelated style; keep texture-level filtering, not CSS pixel enlargement. */
   image-rendering: auto !important;

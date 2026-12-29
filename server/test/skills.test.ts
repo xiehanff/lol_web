@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type { WebSocket } from 'ws';
 import { GameRoom } from '../src/gameRoom.js';
 import { CHAMPIONS, COMBAT_TUNING, MINION_BALANCE, FARM_GROWTH, basicAttackOf, getSkillGeometry, MALPHITE_E, MALPHITE_R, VAYNE_E, VAYNE_Q, VI_E, VI_Q, VI_R, MALPHITE_Q, type ChampionId } from '../src/champions.js';
-import { BRIDGE_TOP, BLUE_FOUNTAIN, DT, LANE_Y, WORLD_W } from '../src/constants.js';
+import { BRIDGE_TOP, BLUE_FOUNTAIN, DT, LANE_Y, WORLD_W, RELIC_RESPAWN } from '../src/constants.js';
 import { executeCast, releaseViQ, startKnockback, startViQCharge, triggerViEShockwave, updatePlayerDash, updateUnitKnockback, walkToward } from '../src/skills.js';
 import type { PlayerEntity } from '../src/types.js';
 
@@ -20,7 +20,7 @@ const near=(actual:number,expected:number,epsilon=.001)=>assert.ok(Math.abs(actu
 
 test('Vayne Q travels the compact fixed distance and refuses to overrun a wall',()=>{
   const room=new GameRoom(),p=player(room,'vayne');
-  assert.ok(executeCast(room,p,'Q',1700,560));drain(room,p);near(p.x,1400+VAYNE_Q.dashDist);near(p.y,560);
+  p.x=3000;assert.ok(executeCast(room,p,'Q',3300,560));drain(room,p);near(p.x,3000+VAYNE_Q.dashDist);near(p.y,560);
   p.vayneQWaitingCd=false;p.cooldowns.Q=0;p.x=1400;p.y=BRIDGE_TOP+p.radius+65;
   assert.ok(executeCast(room,p,'Q',1400,0));drain(room,p);near(p.y,BRIDGE_TOP+p.radius);
 });
@@ -31,10 +31,10 @@ test('Vi Q minimum, maximum, and first champion contact regardless of insertion 
     assert.ok(releaseViQ(room,p,1100,330));drain(room,p);near(p.x,150+(ratio?VI_Q.maxDist:VI_Q.minDist));
   }
   const room=new GameRoom(),p=player(room,'vi'),far=player(room,'vayne','red'),close=player(room,'malphite','red');
-  p.x=1400;far.x=1570;close.x=1540;
-  assert.ok(startViQCharge(room,p,2200,560));p.viQChargeElapsed=VI_Q.maxPowerTime;assert.ok(releaseViQ(room,p,2200,560));
+  p.x=3000;far.x=3170;close.x=3140;
+  assert.ok(startViQCharge(room,p,3800,560));p.viQChargeElapsed=VI_Q.maxPowerTime;assert.ok(releaseViQ(room,p,3800,560));
   const farHP=far.hp;drain(room,p);
-  near(p.x,1540-p.radius-close.radius-VI_Q.corridorRadius);assert.equal(far.hp,farHP);assert.ok(close.knockback);
+  near(p.x,3140-p.radius-close.radius-VI_Q.corridorRadius);assert.equal(far.hp,farHP);assert.ok(close.knockback);
 });
 test('targeted spells reject empty space and walk into current authoritative range',()=>{
   const room=new GameRoom(),p=player(room,'vayne'),enemy=player(room,'vi','red');enemy.x=p.x+VAYNE_E.range+enemy.radius+1;
@@ -130,10 +130,10 @@ test('turret can acquire every player within its advertised radius, including hu
 
 test('Vayne Q remains directional near the cursor and stealth starts after the roll',()=>{
   const room=new GameRoom(),p=player(room,'vayne');
-  p.vayneRRemaining=8;
+  p.x=3000;p.vayneRRemaining=8;
   assert.ok(executeCast(room,p,'Q',p.x+10,p.y));
   assert.equal(p.invisibleRemaining,0);
-  drain(room,p);near(p.x,1400+VAYNE_Q.dashDist);
+  drain(room,p);near(p.x,3000+VAYNE_Q.dashDist);
   assert.equal(p.invisibleRemaining,VAYNE_Q.invisDuration);
   assert.equal(p.vayneQEmpowerTimer,VAYNE_Q.empowerDuration);
   assert.ok(p.vayneQWaitingCd);
@@ -202,7 +202,7 @@ test('relic contest picks nearest player once, heals both in range and respawns'
   a.hp=100;b.hp=100;room.step(DT);assert.equal(r.healTriggerTeam,'red');assert.equal(r.available,false);assert.ok(b.hp>a.hp+20);
   for(let i=0;i<80;i++)room.step(DT);assert.ok(a.hp>120);assert.equal(r.healingActive,false);
   a.x=1500;b.x=1800;a.y=b.y=560;
-  for(let i=0;i<1400;i++)room.step(DT);assert.equal(r.available,true);
+  for(let i=0;i<Math.ceil((RELIC_RESPAWN+1)/DT);i++)room.step(DT);assert.equal(r.available,true);
 });
 
 test('classic map has four turrets per side, wide neutral zone and ordered protection',async()=>{
@@ -223,6 +223,10 @@ test('classic map has four turrets per side, wide neutral zone and ordered prote
     outer.alive=false;
     assert.equal(getStructureInvulnerable(room,inner),false);
     inner.alive=false;
+    const inhibitor=room.structures.get(team+'_inhibitor')!;
+    assert.equal(getStructureInvulnerable(room,inhibitor),false);
+    assert.equal(getStructureInvulnerable(room,top),true);
+    inhibitor.alive=false;
     assert.equal(getStructureInvulnerable(room,top),false);
     assert.equal(getStructureInvulnerable(room,bottom),false);
     top.alive=false;assert.equal(getStructureInvulnerable(room,nexus),true);

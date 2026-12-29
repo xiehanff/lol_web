@@ -6,6 +6,7 @@ import { LobbyCoordinator } from './lobbyCoordinator.js';
 import {bindLobbySocket} from './lobbyTransport.js';
 import {frontendBuilt,serveFrontend} from './staticFrontend.js';
 import {lanCompression} from './wsOptions.js';
+import {registerSocketTransport} from './socketDelivery.js';
 import {DiagnosticLog} from './diagnosticLog.js';
 import {ServerDiagnostics} from './serverDiagnostics.js';
 import {MAX_PAYLOAD} from './packetValidation.js';
@@ -61,6 +62,7 @@ const server = http.createServer((req, res) => {
 
 const wss = new WebSocketServer({server,maxPayload:MAX_PAYLOAD,perMessageDeflate:lanCompression});
 wss.on('connection',(ws,req)=>{
+  registerSocketTransport(ws,req.socket);
   bindLobbySocket(lobby,ws,devToolsEnabled&&isTrainingPeer(req.socket.remoteAddress,req.headers.origin));
 });
 

@@ -1,3 +1,4 @@
+import {softDisc} from './skillVisualField';
 import type {SnapshotPlayer,SnapshotProjectile,SnapshotZone} from './protocol';
 import type {ActiveVfx,InterpPos} from './renderer';
 const brass='#f1b46c',white='#ffefc4',red='#c96a4d',tau=2*Math.PI;
@@ -23,8 +24,8 @@ export function drawMissFortuneV2Projectile(ctx:CanvasRenderingContext2D,p:Snaps
 }
 export function drawMissFortuneRain(ctx:CanvasRenderingContext2D,z:SnapshotZone,clock:number):boolean{
  if(z.visual!=='missfortune_e')return false;
- const r=z.radius,t=z.duration>0?Math.max(0,Math.min(1,z.remaining/z.duration)):0;
- ctx.save();ctx.translate(z.x,z.y);ctx.fillStyle='rgba(157,80,46,.17)';ctx.beginPath();ctx.arc(0,0,r,0,tau);ctx.fill();ctx.strokeStyle=brass;ctx.lineWidth=2;ctx.stroke();ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,r,-Math.PI/2,-Math.PI/2+tau*t);ctx.stroke();
+ const r=z.radius;
+ ctx.save();ctx.translate(z.x,z.y);softDisc(ctx,0,0,r,brass,.19);
  // All rain visuals clipped to confirmed zone. Independent moving trajectories and short impact flashes.
  ctx.beginPath();ctx.arc(0,0,r,0,tau);ctx.clip();
  for(let i=0;i<15;i++){

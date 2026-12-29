@@ -1,6 +1,5 @@
 import type {ServerOptions} from 'ws';
-/** JSON snapshots repeat field names and values. Cheap, independent deflate
- * frames cut LAN traffic without changing snapshot semantics. */
+/** Independent compressed frames; preserve bounded CPU cost and full state. */
 export const lanCompression:ServerOptions['perMessageDeflate']={
   threshold:1024,
   serverNoContextTakeover:true,

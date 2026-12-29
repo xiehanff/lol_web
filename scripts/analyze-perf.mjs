@@ -54,12 +54,18 @@ for(const [id,g] of groups){
   '| snapshot max',peak(r,e=>e.snapshot?.maxMs),'ms',
   '| foreground frame gap max',peak(front,e=>e.frameMaxMs),'ms',
   '| dropped simulation ms',r.reduce((n,e)=>n+(e.droppedMs??0),0));
+ const wireWindows=new Map();
+ for(const e of p){if(typeof e.socket?.wireBytes!=='number'||!(e.windowMs>0))continue;
+  const key=(e.sampleId??e.ts)+'/'+e.roomId,old=wireWindows.get(key)??{bytes:0,json:0,ms:e.windowMs};
+  old.bytes+=e.socket.wireBytes;old.json+=e.socket.jsonBytes??0;wireWindows.set(key,old);}
+ if(wireWindows.size){const rows=[...wireWindows.values()],rate=peak(rows,e=>e.bytes/e.ms*1000/1048576);
+  console.log('Wire TCP payload (compressed WS framing): peak room',rate.toFixed(2),'MiB/s | raw JSON peak',peak(rows,e=>e.json/e.ms*1000/1048576).toFixed(2),'MiB/s');}
  const resumed=c.filter(e=>e.backgroundResumes>0).sort((a,b)=>b.backgroundResumeMaxMs-a.backgroundResumeMaxMs);
  if(resumed.length)console.log('Background resume windows:',resumed.length,'| max',peak(resumed,e=>e.backgroundResumeMaxMs),'ms (not foreground stutter)');
  if(mixed.length){
   console.log('Legacy mixed visibility windows:',mixed.length,'| max',peak(mixed,e=>e.frameMaxMs),'ms (not ranked as foreground)');
   for(const e of mixed.filter(e=>e.level==='warn').sort((a,b)=>severity(b)-severity(a)).slice(0,4)){
-    console.log(e.ts,e.playerId,'legacy visibility mixed','frame',e.frameMaxMs,'render',e.renderMaxMs,'snap gap',e.snapshotGapMaxMs,'ack',e.ackMaxMs);
+    console.log(e.ts,e.playerId,'legacy visibility mixed','frame',e.frameMaxMs,'render',e.renderMaxMs,'render p99',e.renderP99Ms??'n/a','>=16ms frames',e.renderOverBudgetFrames??'n/a','snap gap',e.snapshotGapMaxMs,'ack',e.ackMaxMs);
   }
  }
  const suspicious=front.filter(e=>e.level==='warn').sort((a,b)=>severity(b)-severity(a)).slice(0,12);
@@ -73,11 +79,12 @@ for(const [id,g] of groups){
   if(host>=50&&sim<25&&snap<25&&callback<33.34)hints.push('server scheduling/host contention or GC');
   if(e.hidden||e.hiddenFrames>0||e.visibilityChanges>0)hints.push('tab visibility change');
   if(e.renderMaxMs>=40)hints.push('client render CPU work');
+  if((e.renderP99Ms??0)>=16)hints.push('render P99 exceeds 16ms budget');
   else if(e.frameMaxMs>=80)hints.push('browser scheduling/compositor gap (not necessarily game render)');
   if(skipped||e.ackMaxMs>=150||e.snapshotGapMaxMs>=150||e.pingMaxMs>=150){
     hints.push(skipped?'network/queue candidate (server skipped snapshots)':'network or client message scheduling candidate');
   }
-  console.log(e.ts,e.playerId,'frame',e.frameMaxMs,'at',e.frameMaxAtMs?new Date(e.frameMaxAtMs).toISOString():'unknown','render',e.renderMaxMs,'snap gap',e.snapshotGapMaxMs,'ack',e.ackMaxMs,
+  console.log(e.ts,e.playerId,'frame',e.frameMaxMs,'at',e.frameMaxAtMs?new Date(e.frameMaxAtMs).toISOString():'unknown','render',e.renderMaxMs,'render p99',e.renderP99Ms??'n/a','>=16ms frames',e.renderOverBudgetFrames??'n/a','snap gap',e.snapshotGapMaxMs,'ack',e.ackMaxMs,
     '| host',host,'simulation',sim,'snapshot',snap,'callback',callback,'skipped',skipped,'|',hints.join('; ')||'inspect window');
  }
  for(const e of [...h,...r,...p,...g.events].filter(e=>e.level==='warn'||e.level==='error').sort((a,b)=>Date.parse(b.ts)-Date.parse(a.ts)).slice(0,12)){

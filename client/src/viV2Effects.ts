@@ -1,3 +1,4 @@
+import {softDisc} from './skillVisualField';
 import type {SnapshotPlayer} from './protocol';
 import type {ActiveVfx,InterpPos} from './renderer';
 
@@ -38,9 +39,7 @@ function drawEWave(ctx:CanvasRenderingContext2D,v:ActiveVfx,t:number){
   if(!(r>0&&half>0))return;
   ctx.rotate(v.angle??0);
   ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,r,-half,half);ctx.closePath();
-  ctx.fillStyle='rgba(87,197,220,.12)';ctx.fill();
-  ctx.strokeStyle='rgba(255,186,135,.72)';ctx.lineWidth=1.5;ctx.stroke();
-  ctx.clip();
+  ctx.clip();softDisc(ctx,0,0,r,core,.23);
   // Shock fronts expand from the *primary target*, with a short metallic
   // fracture at the impact and a cyan pressure wave behind it.
   for(let i=0;i<3;i++){

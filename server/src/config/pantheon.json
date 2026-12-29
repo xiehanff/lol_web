@@ -56,8 +56,8 @@
         "range": 185,
         "maxRange": 277.5,
         "tapThreshold": 0.15,
-        "chargeSeconds": 0.65,
-        "maxHoldSeconds": 1.5,
+        "chargeSeconds": 1.3,
+        "maxHoldSeconds": 3,
         "projectileSpeed": 1200,
         "corridorRadius": 18,
         "castSeconds": 0.16,
@@ -83,7 +83,7 @@
       "display": {
         "name": "贯星长枪",
         "shortDesc": "点按突刺，长按蓄力投矛，满层强化伤害",
-        "details": "点按立即突刺；长按蓄力后释放穿透飞矛，蓄力{chargeSeconds}s达最大距离，最长{maxHoldSeconds}s自动释放。蓄力时不能移动、普攻或释放其他技能；成功释放才消耗技能资源与被动层数。对非建筑敌人造成物理伤害，低于阈值的英雄承受额外伤害，强化后额外增加伤害。",
+        "details": "点按立即突刺；长按蓄力后释放穿透飞矛，蓄力{chargeSeconds}s达最大距离，最长{maxHoldSeconds}s自动释放。蓄力时可以移动，但不能普攻或释放其他技能；成功释放才消耗技能资源与被动层数。对非建筑敌人造成物理伤害，低于阈值的英雄承受额外伤害，强化后额外增加伤害。",
         "stats": "距离 {range}～{maxRange} | CD {cd}s | 伤害 {damage} + {pct:bonusAdRatio} 额外AD | 低血线 {pct:executeThreshold}",
         "castType": "direction"
       },

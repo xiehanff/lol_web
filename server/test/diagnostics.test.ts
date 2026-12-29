@@ -8,6 +8,7 @@ import {DiagnosticLog} from '../src/diagnosticLog.js';
 import {pruneGameLogs} from '../src/logRetention.js';
 import {ServerDiagnostics} from '../src/serverDiagnostics.js';
 import {LobbyCoordinator} from '../src/lobbyCoordinator.js';
+import {GameRoom} from '../src/gameRoom.js';
 import {parseClientPerf} from '../src/clientPerfProtocol.js';
 import {TickMetrics} from '../src/fixedTickLoop.js';
 
@@ -56,6 +57,23 @@ test('host sampler identifies a real isolated event-loop stall',async()=>{
    assert.equal(host.level,'warn');assert.ok(host.fields.cpuCorePct>0);
  }finally{diagnostics.stop();lobby.stop();}
 });
+test('multi-player peer_perf logs from the same sample share a sampleId',()=>{
+ const entries:{event:string;fields:any;level?:string}[]=[];
+ const lobby=new LobbyCoordinator(),diagnostics=new ServerDiagnostics(lobby,(event,fields,level)=>entries.push({event,fields,level}),5000);
+ try{
+  const wsA={readyState:1,send(){}} as any,wsB={readyState:1,send(){}} as any;
+  const game=new GameRoom(undefined,undefined,'room_1');
+  const pA=game.handleConnect(wsA),pB=game.handleConnect(wsB);
+  game.handleMessage(pA,JSON.stringify({type:'join',username:'a',championId:'vayne',team:'blue'}));
+  game.handleMessage(pB,JSON.stringify({type:'join',username:'b',championId:'lux',team:'red'}));
+  lobby.rooms.set('room_1',{id:'room_1',name:'r',hostId:'a',members:new Map(),game,revision:1,lastStatus:'playing'});
+  diagnostics.sample();
+  const peers=entries.filter(e=>e.event==='peer_perf');
+  assert.equal(peers.length,2);
+  assert.equal(typeof peers[0].fields.sampleId,'number');
+  assert.equal(peers[0].fields.sampleId,peers[1].fields.sampleId);
+ }finally{diagnostics.stop();lobby.stop();}
+});
 test('client diagnostic packet is sanitized and bounded; extra content never forwarded',()=>{
  const input={type:'client_perf',windowMs:6000,frames:300,frameP95Ms:17,frameMaxMs:180,frameMaxAtMs:Date.now(),renderP95Ms:4,renderMaxMs:8,longFrames:1,
   snapshotCount:180,snapshotGapMaxMs:180,snapshotWorkMaxMs:3,pingMaxMs:5,ackMaxMs:50,ackCount:10,lastTick:300,hidden:false,focused:true,
@@ -82,6 +100,10 @@ test('visibility telemetry is optional for old clients but new fields are valida
   snapshotCount:180,snapshotGapMaxMs:40,snapshotWorkMaxMs:3,pingMaxMs:5,ackMaxMs:50,ackCount:10,lastTick:300,hidden:false,focused:true,
   hiddenFrames:0,focusChanges:2,visibilityChanges:2,clientTimeMs:Date.now()};
  assert.equal(parseClientPerf(input)?.backgroundResumes,undefined);
+ assert.equal(parseClientPerf({...input,renderP99Ms:7,renderOverBudgetFrames:0})?.renderP99Ms,7);
+ assert.equal(parseClientPerf({...input,renderP99Ms:3,renderOverBudgetFrames:0}),null);
+ assert.equal(parseClientPerf({...input,renderP99Ms:7,renderOverBudgetFrames:301}),null);
+ assert.equal(parseClientPerf({...input,renderP99Ms:7}),null);
  assert.equal(parseClientPerf({...input,backgroundResumes:1,backgroundResumeMaxMs:40000})?.backgroundResumeMaxMs,40000);
  assert.equal(parseClientPerf({...input,backgroundResumes:301,backgroundResumeMaxMs:40000}),null);
  assert.equal(parseClientPerf({...input,backgroundResumes:1}),null);

@@ -1,7 +1,9 @@
+import worldBalance from './config/champions.json' with {type:'json'};
 export const TICK_RATE = 30;
 export const DT = 1 / TICK_RATE;
 
-export const WORLD_W = 6000;
+const layout=worldBalance.world.layout;
+export const WORLD_W = layout.width;
 export const WORLD_H = 1160;
 export const BRIDGE_TOP = 180;
 export const BRIDGE_BOTTOM = WORLD_H - 180;
@@ -14,44 +16,45 @@ export const RED_FOUNTAIN = { x1: WORLD_W-280, y1: LANE_Y-140, x2: WORLD_W-60, y
 export const MINION_SPAWN_X = 600;
 
 // Classic ARAM: two lane towers and two nexus towers for each team.
-const TURRET={kind:'turret' as const,radius:38,hp:2400,armor:40,mr:40,range:600,ad:165,as:.83};
+const TURRET={kind:'turret' as const,radius:38,hp:2400,armor:40,mr:40,range:worldBalance.world.turretCombat.range,ad:165,as:.83};
 export const STRUCTURE_CONFIGS = (['blue','red'] as const).flatMap(team=>{
   const x=(blueX:number)=>team==='blue'?blueX:WORLD_W-blueX;
-  const outer=team+'_turret',inner=team+'_inner_turret',upper=team+'_nexus_turret_top',lower=team+'_nexus_turret_bottom';
+  const outer=team+'_turret',inner=team+'_inner_turret',inhibitor=team+'_inhibitor',upper=team+'_nexus_turret_top',lower=team+'_nexus_turret_bottom';
   return [
-    {...TURRET,id:outer,team,x:x(1700),y:LANE_Y,protectedBy:[] as string[]},
-    {...TURRET,id:inner,team,x:x(1190),y:LANE_Y,protectedBy:[outer]},
-    {...TURRET,id:upper,team,x:x(730),y:LANE_Y-142,protectedBy:[inner]},
-    {...TURRET,id:lower,team,x:x(730),y:LANE_Y+142,protectedBy:[inner]},
+    {...TURRET,id:outer,team,x:x(layout.outerTurretX),y:LANE_Y,protectedBy:[] as string[]},
+    {...TURRET,id:inner,team,x:x(layout.innerTurretX),y:LANE_Y,protectedBy:[outer]},
+    {id:inhibitor,team,kind:'inhibitor' as const,x:x(layout.inhibitorX),y:LANE_Y,radius:layout.inhibitorRadius,hp:layout.inhibitorHp,armor:layout.inhibitorArmor,mr:layout.inhibitorMr,range:0,ad:0,as:0,protectedBy:[inner]},
+    {...TURRET,id:upper,team,x:x(730),y:LANE_Y-142,protectedBy:[inhibitor]},
+    {...TURRET,id:lower,team,x:x(730),y:LANE_Y+142,protectedBy:[inhibitor]},
     {id:team+'_nexus',team,kind:'nexus' as const,x:x(460),y:LANE_Y,radius:52,hp:3200,armor:20,mr:20,range:0,ad:0,as:0,protectedBy:[upper,lower]},
   ];
 });
 
 export const BUSHES = [
-  {id:'bush_blue_top',x:2210,y:BRIDGE_TOP+4,w:340,h:140},
-  {id:'bush_red_top',x:WORLD_W-2550,y:BRIDGE_TOP+4,w:340,h:140},
-  {id:'bush_blue_bottom',x:1920,y:BRIDGE_BOTTOM-144,w:280,h:140},
-  {id:'bush_red_bottom',x:WORLD_W-2200,y:BRIDGE_BOTTOM-144,w:280,h:140},
-  {id:'bush_blue_mid_top',x:2700,y:BRIDGE_TOP+4,w:220,h:140},
-  {id:'bush_red_mid_top',x:WORLD_W-2920,y:BRIDGE_TOP+4,w:220,h:140},
-  {id:'bush_blue_mid_bottom',x:2500,y:BRIDGE_BOTTOM-144,w:280,h:140},
-  {id:'bush_red_mid_bottom',x:WORLD_W-2780,y:BRIDGE_BOTTOM-144,w:280,h:140},
+  {id:'bush_blue_top',x:2620,y:BRIDGE_TOP+4,w:340,h:140},
+  {id:'bush_red_top',x:WORLD_W-2960,y:BRIDGE_TOP+4,w:340,h:140},
+  {id:'bush_blue_bottom',x:2310,y:BRIDGE_BOTTOM-144,w:280,h:140},
+  {id:'bush_red_bottom',x:WORLD_W-2590,y:BRIDGE_BOTTOM-144,w:280,h:140},
+  {id:'bush_blue_mid_top',x:3190,y:BRIDGE_TOP+4,w:220,h:140},
+  {id:'bush_red_mid_top',x:WORLD_W-3410,y:BRIDGE_TOP+4,w:220,h:140},
+  {id:'bush_blue_mid_bottom',x:2950,y:BRIDGE_BOTTOM-144,w:280,h:140},
+  {id:'bush_red_mid_bottom',x:WORLD_W-3230,y:BRIDGE_BOTTOM-144,w:280,h:140},
 ];
 
 export const RELIC_CONFIGS = [
-  {id:'relic_blue_home',x:1420,y:LANE_Y+245},
-  {id:'relic_blue',x:2380,y:LANE_Y+245},
-  {id:'relic_red',x:WORLD_W-2380,y:LANE_Y+245},
-  {id:'relic_red_home',x:WORLD_W-1420,y:LANE_Y+245},
+  {id:'relic_blue_home',x:1680,y:LANE_Y+245},
+  {id:'relic_blue',x:2860,y:LANE_Y+245},
+  {id:'relic_red',x:WORLD_W-2860,y:LANE_Y+245},
+  {id:'relic_red_home',x:WORLD_W-1680,y:LANE_Y+245},
 ];
 
 export const RELIC_INITIAL_SPAWN = 20;
-export const RELIC_RESPAWN = 45;
+export const RELIC_RESPAWN = worldBalance.world.relic.respawnSeconds;
 export const RELIC_HEAL_DELAY = 2.5;
 export const RELIC_HEAL_RADIUS = 220;
 export const RELIC_PICKUP_RADIUS = 52;
 
-export const MINION_WAVE_INTERVAL = 26;
+export const MINION_WAVE_INTERVAL = worldBalance.world.minionWaveIntervalSeconds;
 export const MINION_FIRST_WAVE = 4;
 
 export interface ThemeColorDef {

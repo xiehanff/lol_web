@@ -66,7 +66,7 @@ export function drawLeonaV2Burst(ctx:CanvasRenderingContext2D,v:ActiveVfx,t:numb
   ctx.translate(len,0);sun(ctx,Math.min(13,r*.8));
  }else{
   ctx.fillStyle='rgba(244,187,82,.095)';ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.fill();
-  ctx.strokeStyle=GOLD;ctx.globalAlpha=fade;ctx.lineWidth=2.5;arc(ctx,0,0,r);arc(ctx,0,0,r*(.25+.75*t));
+  ctx.strokeStyle=GOLD;ctx.globalAlpha=fade;ctx.lineWidth=2.5;arc(ctx,0,0,r*(.25+.68*t));
   ctx.strokeStyle=LIGHT;ctx.lineWidth=1.3;rays(ctx,r,Math.min(13,r*.28),kind==='leona_r'?16:8);
   sun(ctx,Math.min(r*.65,kind==='leona_r'?31:18));
  }

@@ -1,3 +1,4 @@
+import {softDisc} from './skillVisualField';
 import type {SnapshotProjectile,SnapshotMinion,SnapshotPlayer} from './protocol';
 import type {ActiveVfx,InterpPos} from './renderer';
 const FIRE='#ff7a32',EMBER='#ffc266',HOT='#fff2bc',tau=Math.PI*2;
@@ -24,13 +25,13 @@ export function drawAnnieV2Burst(ctx:CanvasRenderingContext2D,v:ActiveVfx,progre
   ctx.save();ctx.translate(v.x,v.y);ctx.globalAlpha=fade;
   if(v.visual==='annie_w'){
     const half=v.halfAngle??0;if(!(half>0)){ctx.restore();return true;}
-    ctx.rotate(v.angle??0);ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,r,-half,half);ctx.closePath();ctx.fillStyle='rgba(255,105,28,.22)';ctx.fill();ctx.strokeStyle=EMBER;ctx.lineWidth=1.7;ctx.stroke();ctx.clip();
+    ctx.rotate(v.angle??0);ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,r,-half,half);ctx.closePath();ctx.clip();
     for(let i=0;i<3;i++){const front=r*clamp(.18+t*1.12-i*.16);if(front<=0)continue;
       ctx.strokeStyle=[HOT,EMBER,FIRE][i];ctx.lineWidth=[3,8,15][i];ctx.beginPath();ctx.arc(0,0,front,-half,half);ctx.stroke();
     }
     flameParticles(ctx,r,t,13,half*.94);
   }else{
-    circle(ctx,r);ctx.fillStyle=v.visual==='annie_r'?'rgba(255,95,25,.28)':'rgba(255,180,70,.17)';ctx.fill();ctx.strokeStyle=EMBER;ctx.lineWidth=2;ctx.stroke();ctx.clip();
+    softDisc(ctx,0,0,r,v.visual==='annie_r'?FIRE:EMBER,.28);circle(ctx,r);ctx.clip();
     const rr=r*(.22+.75*t);ctx.strokeStyle=FIRE;ctx.lineWidth=v.visual==='annie_r'?9:4;circle(ctx,rr);ctx.stroke();ctx.strokeStyle=HOT;ctx.lineWidth=2;circle(ctx,rr);ctx.stroke();
     flameParticles(ctx,r,t,v.visual==='annie_r'?16:8);
   }
@@ -47,7 +48,6 @@ export function drawTibbersAura(ctx:CanvasRenderingContext2D,m:SnapshotMinion,ip
   const r=m.summonAuraRadius;if(m.summon!=='tibbers'||!r||r<=0)return;
   ctx.save();ctx.translate(ip.x,ip.y);const g=ctx.createRadialGradient(0,0,0,0,0,r);
   g.addColorStop(0,'rgba(255,100,25,.14)');g.addColorStop(1,'rgba(255,100,25,.02)');ctx.fillStyle=g;circle(ctx,r);ctx.fill();
-  ctx.strokeStyle='rgba(255,185,99,.65)';ctx.lineWidth=1.5;ctx.setLineDash([8,7]);circle(ctx,r);ctx.stroke();ctx.setLineDash([]);
   for(let i=0;i<8;i++){const a=clock*.85+i*tau/8;ctx.fillStyle=i%2?EMBER:FIRE;spark(ctx,Math.cos(a)*r*.72,Math.sin(a)*r*.72,2);}
   ctx.restore();
 }

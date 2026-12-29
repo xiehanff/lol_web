@@ -12,7 +12,7 @@ export function loadViV2Art():Promise<boolean>{
   if(pending)return pending;
   pending=new Promise<boolean>(resolve=>{
     const im=new Image();
-    im.onload=()=>{if(im.naturalWidth===12*CELL&&im.naturalHeight===4*CELL)atlas=im;resolve(!!atlas);};
+    im.onload=()=>{if(im.naturalWidth!==12*CELL||im.naturalHeight!==4*CELL){resolve(false);return;}void im.decode().then(()=>{atlas=im;resolve(true);},()=>resolve(false));};
     im.onerror=()=>resolve(false);
     im.src=atlasUrl;
   }).then(ok=>{if(!ok)pending=undefined;return ok;});
@@ -43,12 +43,12 @@ export function drawViV2Sprite(color:ThemeColorDef,pose:HeroPose,direction:ArtDi
   if(!source)return null;
   const cell=high?LOGICAL_CELL*DETAIL_DENSITY:CELL;
   const frame=document.createElement('canvas');frame.width=frame.height=cell;
-  const f=frame.getContext('2d')!;
+  const f=frame.getContext('2d',{willReadFrequently:true})!;
   f.imageSmoothingEnabled=false;
   f.drawImage(source,viFrameColumn(pose)*cell,ART_DIRECTIONS.indexOf(direction)*cell,cell,cell,0,0,cell,cell);
   tintEnergy(f,color,empowered);
   const c=document.createElement('canvas');c.width=c.height=Math.round(36*scale);
-  const g=c.getContext('2d')!;g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+  const g=c.getContext('2d',{willReadFrequently:true})!;g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
   const size=c.width,pixel=size/LOGICAL_CELL;
   if(pose==='death'){
     g.translate(size*.50,size*.68);g.rotate(direction==='left'?-Math.PI/2:Math.PI/2);

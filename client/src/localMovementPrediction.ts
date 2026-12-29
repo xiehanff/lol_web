@@ -22,7 +22,8 @@ export class LocalMovementPrediction {
   private lastAuthority?:Point;
   private direction?:number;
   reset():void{this.pending=undefined;this.state=undefined;this.shown=undefined;this.age=0;this.lastAlive=undefined;this.lastAuthority=undefined;this.direction=undefined;}
-  input(data:BattleClientMessage,seq:number):void{
+  input(data:BattleClientMessage,seq:number,me?:SnapshotPlayer|null):void{
+    if(data.type==='cast'&&me?.skills[data.skill]?.moveWhileCasting||data.type==='cast_start'&&(me?.championId==='vi'||me?.championId==='pantheon'))return;
     if(data.type==='move'&&typeof data.x==='number'&&typeof data.y==='number'){
       this.pending={seq,target:{x:data.x,y:data.y},kind:'move',age:0};
     }else if(data.type==='stop')this.pending={seq,target:null,kind:'stop',age:0};
@@ -78,7 +79,23 @@ export class LocalMovementPrediction {
     const old=this.shown??position(me);
     const along=dist>0?((old.x-me.x)*dx+(old.y-me.y)*dy)/dist:0;
     const lateral=dist>0?Math.abs((old.x-me.x)*dy-(old.y-me.y)*dx)/dist:Infinity;
-    const oldIsSafe=along>travel&&along<=Math.min(dist,me.stats.ms*CONFIRMED_LEAD,MAX_PREVIEW_DISTANCE)+.5&&lateral<PATH_TOLERANCE&&
+    const maxLead=!this.pending||alignedDestination(me,state.target,dest)?CONFIRMED_LEAD:UNCONFIRMED_LEAD;
+    const cap=Math.min(dist,me.stats.ms*maxLead,MAX_PREVIEW_DISTANCE);
+    // Integrate a continuous stride along the established path. Packet arrival
+    // resets age and repeated clicks reset input age, but neither should reset
+    // the visual walking velocity. Correct speed gently around the authority
+    // target instead of repeatedly easing to a new point each snapshot.
+    if(dist>6&&lateral<PATH_TOLERANCE&&along<=cap+.5&&clearPath(me,old,structures,me.radius+6)){
+      const step=me.stats.ms*dt,correction=clamp((travel-along)*8*dt,-step*.30,step*.30);
+      const nextAlong=Math.max(along,Math.min(cap,along+step+correction));
+      if(nextAlong-along<=.025){this.shown=old;return {...old};}
+      const vx=dx/dist,vy=dy/dist,sideX=old.x-me.x-vx*along,sideY=old.y-me.y-vy*along,sideDecay=Math.exp(-10*dt);
+      const goal={x:me.x+vx*nextAlong+sideX*sideDecay,y:me.y+vy*nextAlong+sideY*sideDecay,z:me.z};
+      if(clearPath(old,goal,structures,me.radius)){
+        this.shown=goal;if(nextAlong-along>.025)this.direction=Math.atan2(dy,dx);return {...goal};
+      }
+    }
+    const oldIsSafe=along>travel&&along<=cap+.5&&lateral<PATH_TOLERANCE&&
       clearPath(me,old,structures,me.radius+6);
     // Burst delivery resets snapshot age repeatedly. Holding the last safe
     // position on the same straight path avoids forward/back rubber-banding.
@@ -121,4 +138,10 @@ function correctionFraction(error:number,dt:number,speed:number,smooth:number):n
 }
 function clearPath(a:Point,b:Point,structures:SnapshotStructure[],radius:number):boolean{
   return !structures.some(s=>s.alive&&segmentDistance(a,b,s)<s.radius+radius-.01);
+}
+function alignedDestination(origin:Point,confirmed:Point|null,next:Point):boolean{
+  if(!confirmed)return false;
+  const ax=confirmed.x-origin.x,ay=confirmed.y-origin.y,ad=Math.hypot(ax,ay);
+  const bx=next.x-origin.x,by=next.y-origin.y,bd=Math.hypot(bx,by);
+  return ad>1e-3&&bd>1e-3&&(ax*bx+ay*by)/(ad*bd)>=0.95;
 }

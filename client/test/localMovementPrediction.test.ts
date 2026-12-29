@@ -172,3 +172,25 @@ test('a near-tower prediction converges smoothly on the legal side, without cros
  for(let i=0;i<30;i++)g.advance(1/60,me,map,[tower]);
  assert.ok(Math.abs(g.advance(1/60,me,map,[tower]).x-me.x)<.5);
 });
+
+test('confirmed stride stays near walking speed across 30Hz snapshots and repeated forward clicks',()=>{
+  const g=new LocalMovementPrediction(),target={x:1200,y:100};let me={...p,x:100,stats:{...p.stats,ms:186},anim:'walk' as const};
+  g.observe({allowed:true,target},0,me);let previous=me.x,seq=0;
+  for(let frame=1;frame<=180;frame++){
+    if(frame%6===0)g.input({type:'move',x:1200+(frame%12?1:2),y:100},++seq);
+    if(frame%2===0){me={...me,x:me.x+186/30};g.observe({allowed:true,target},seq,me);}
+    const next=g.advance(1/60,me,map,[]).x,delta=next-previous;
+    if(frame>10){assert.ok(delta>1.8&&delta<4.3,'uneven stride: '+delta);}
+    previous=next;
+  }
+});
+
+test('unconfirmed reverse move respects the 120ms cap even while an older walk target is confirmed',()=>{
+  const g=new LocalMovementPrediction(),me={...p,x:300,stats:{...p.stats,ms:300},anim:'walk' as const};
+  g.observe({allowed:true,target:{x:900,y:100}},0,me);
+  g.advance(1/60,me,map,[]);
+  g.input({type:'move',x:20,y:100},1);
+  let shown=me;
+  for(let i=0;i<14;i++)shown=g.advance(1/60,me,map,[]);
+  assert.ok(me.x-shown.x<=300*.12+1e-6,'unconfirmed reversal exceeded 120ms cap: '+(me.x-shown.x));
+});

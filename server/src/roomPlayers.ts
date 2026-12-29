@@ -1,5 +1,6 @@
 import {tickAsSlows,tickResistances,tickSlows} from './timedEffects.js';
 import {tickSummoners} from './summonerSpells.js';
+import {castBlocksWalking} from './castMobility.js';
 import {interruptViQCharge} from './viCharge.js';
 import {
   CHAMPIONS, XP_REWARDS,
@@ -201,7 +202,7 @@ export function updatePlayer(ctx: GameRoom, p: PlayerEntity, dt: number): void {
     }
 
     if (heroKitFor(p.championId)?.canMove?.(p)===false){p.aaWindup=0;p.aaWindupTargetId=null;return;}
-    if (p.anim === 'cast' && p.animTimer > 0) return;
+    if (castBlocksWalking(p)) return;
 
     if(p.trainingDummy){p.anim='idle';return;}
 

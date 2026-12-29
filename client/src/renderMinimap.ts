@@ -44,8 +44,9 @@ export function drawMinimap(owner: GameRenderer, ctx: CanvasRenderingContext2D):
     for (const s of owner.snapshot.structures) {
       if (!s.alive) continue;
       ctx.fillStyle = s.team === 'blue' ? '#60a5fa' : '#f87171';
-      const sz = s.kind === 'nexus' ? 6 : 4;
-      ctx.fillRect(mx + s.x * sx - sz / 2, my + s.y * sy - sz / 2, sz, sz);
+      const sz = s.kind === 'nexus' ? 6 : s.kind==='inhibitor'?5:4;
+      if(s.kind==='inhibitor'){const x=mx+s.x*sx,y=my+s.y*sy;ctx.beginPath();ctx.moveTo(x,y-sz/2);ctx.lineTo(x+sz/2,y);ctx.lineTo(x,y+sz/2);ctx.lineTo(x-sz/2,y);ctx.closePath();ctx.fill();}
+      else ctx.fillRect(mx + s.x * sx - sz / 2, my + s.y * sy - sz / 2, sz, sz);
     }
 
     // Minions

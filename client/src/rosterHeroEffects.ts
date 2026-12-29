@@ -1,3 +1,4 @@
+import {softDisc} from './skillVisualField';
 import {drawAkaliV2Shuriken,drawAkaliV2Smoke} from './akaliV2Effects';
 import {drawJinxRocketV2,drawJinxV2Aura} from './jinxV2Effects';
 import {drawLeonaV2Zone,drawLeonaV2Aura} from './leonaV2Effects';
@@ -102,7 +103,8 @@ export function drawRosterZone(owner:GameRenderer,ctx:CanvasRenderingContext2D,z
   const [fill,edge]=zonePalette(v),clock=owner.animClock;
   ctx.save();
   {
-    circle(ctx,x,y,r,v==='leona_r_center'?'rgba(255,211,117,.22)':fill,edge,v==='leona_r_center'?3:2);
+    const warning=v.includes('warning')||v==='leona_r'||v==='leona_r_center'||v==='pantheon_r';
+    if(warning)circle(ctx,x,y,r,fill,edge,2);else softDisc(ctx,x,y,r,edge,.18);
     if(v==='missfortune_e'){
       // Rain marks stay inside the true circle rather than implying larger coverage.
       ctx.save();ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.clip();
@@ -129,7 +131,7 @@ export function drawRosterZone(owner:GameRenderer,ctx:CanvasRenderingContext2D,z
       ctx.save();ctx.translate(x,y);star(ctx,Math.min(r,8),edge);ctx.restore();
     }
   }
-  if(t>0){ctx.beginPath();ctx.arc(x,y,r,-Math.PI/2,Math.PI*2*t-Math.PI/2);ctx.strokeStyle=edge;ctx.lineWidth=3;ctx.stroke();}
+  if(t>0&&(v.includes('warning')||v==='leona_r'||v==='leona_r_center'||v==='pantheon_r')){ctx.beginPath();ctx.arc(x,y,r,-Math.PI/2,Math.PI*2*t-Math.PI/2);ctx.strokeStyle=edge;ctx.lineWidth=3;ctx.stroke();}
   ctx.restore();return true;
 }
 

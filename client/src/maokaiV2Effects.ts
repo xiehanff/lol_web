@@ -1,3 +1,4 @@
+import {softDisc,softCorridor} from './skillVisualField';
 import type {ActiveVfx} from './renderer';
 import type {SnapshotPlayer,SnapshotProjectile,SnapshotZone,SkillGeometry} from './protocol';
 import type {SkillIndicatorFrame} from './skillIndicators';
@@ -31,12 +32,12 @@ export function drawMaokaiV2Burst(ctx:CanvasRenderingContext2D,v:ActiveVfx,progr
   if(v.kind==='hero_line'&&v.visual==='maokai_q'){
     const dx=(v.x2??v.x)-v.x,dy=(v.y2??v.y)-v.y,len=Math.hypot(dx,dy);
     if(len>0){
-      ctx.rotate(Math.atan2(dy,dx));ctx.fillStyle='rgba(130,194,100,.12)';ctx.fillRect(0,-r,len,r*2);ctx.strokeStyle=bright;ctx.lineWidth=1.3;ctx.strokeRect(0,-r,len,r*2);
+      ctx.rotate(Math.atan2(dy,dx));softCorridor(ctx,len,r,root,fade*.35);
       ctx.beginPath();ctx.rect(0,-r,len,r*2);ctx.clip();
       for(let i=0;i<8;i++){const x=len*(i/8+t*.18);ctx.globalAlpha=fade*.8;ctx.strokeStyle=bark;ctx.lineWidth=4;ctx.beginPath();ctx.moveTo(x,-r*.65);ctx.lineTo(x+12,0);ctx.lineTo(x,r*.65);ctx.stroke();sprout(ctx,x+8,0,Math.min(7,r*.4),0);}
     }
   }else{
-    ctx.beginPath();ctx.arc(0,0,r,0,tau);ctx.fillStyle='rgba(135,188,89,.10)';ctx.fill();ctx.strokeStyle=root;ctx.lineWidth=1.5;ctx.stroke();ctx.clip();
+    ctx.beginPath();ctx.arc(0,0,r,0,tau);ctx.clip();softDisc(ctx,0,0,r,root,fade*.25);
     ctx.globalAlpha=fade*.8;ctx.strokeStyle=bright;ctx.lineWidth=2;arc(ctx,r*(.1+.84*t));
     roots(ctx,r,v.visual==='maokai_e'?12:8,t);
     if(v.visual==='maokai_w'){ctx.strokeStyle=leaf;ctx.lineWidth=4;arc(ctx,r*.72);ctx.lineWidth=1;ctx.strokeStyle=bright;arc(ctx,r*.78);}
@@ -75,9 +76,9 @@ export function drawMaokaiV2Projectile(ctx:CanvasRenderingContext2D,p:SnapshotPr
 export function drawMaokaiV2Zone(ctx:CanvasRenderingContext2D,z:SnapshotZone,clock:number):boolean{
   if(z.visual!=='maokai_e_trap'&&z.visual!=='maokai_e_bush')return false;
   const r=z.radius;if(r<=0)return true;
-  ctx.save();ctx.translate(z.x,z.y);ctx.strokeStyle=root;ctx.fillStyle='rgba(120,184,81,.11)';ctx.beginPath();ctx.arc(0,0,r,0,tau);ctx.fill();ctx.stroke();
+  ctx.save();ctx.translate(z.x,z.y);softDisc(ctx,0,0,r,root,.24);
   const ratio=z.duration>0?clamp(z.remaining/z.duration):0;
-  ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,r,-Math.PI/2,-Math.PI/2+tau*ratio);ctx.stroke();
+
   sapling(ctx,Math.min(r*.36,15));
   if(z.visual==='maokai_e_bush')for(let i=0;i<5;i++){const a=i*tau/5+clock*.25;sprout(ctx,Math.cos(a)*r*.6,Math.sin(a)*r*.6,4,a);}
   ctx.restore();return true;

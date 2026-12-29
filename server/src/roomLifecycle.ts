@@ -30,12 +30,13 @@ import type {
   PlayerEntity
 } from './types.js';
 
+import {clearProjectileTimeline} from './projectileTimeline.js';
 import { clearAbilityRuntime } from './heroRuntime.js';
 import { resetHeroState } from './heroKits.js';
 import type { GameRoom } from './gameRoom.js';
 
 export function resetWorld(ctx: GameRoom): void {
-    clearAbilityRuntime(ctx);
+    clearAbilityRuntime(ctx);clearProjectileTimeline(ctx);
     ctx.inputs.reset();
     for(const [id,p] of ctx.players)if(p.trainingDummy)ctx.players.delete(id);
     ctx.time = 0;

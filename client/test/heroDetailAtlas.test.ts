@@ -4,6 +4,7 @@ import {syncDetailAtlases,heroDetailAtlas,type DetailSpec} from '../src/heroDeta
 class MockImage {
   naturalWidth=0;naturalHeight=0;onload:(()=>void)|null=null;onerror:(()=>void)|null=null;src='';
   constructor(){images.push(this);}
+  async decode(){}
   finish(spec:DetailSpec){this.naturalWidth=spec.cell*spec.columns;this.naturalHeight=spec.cell*4;this.onload?.();}
 }
 const images:MockImage[]=[];

@@ -1,0 +1,3 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {mapViewportSlice} from '../src/mapViewportSlice.ts';
+test('map draws only viewport slice and preserves world-to-source scale across the bridge',()=>{assert.deepEqual(mapViewportSlice(7200,1160,3600,580,1000,200,1600,800),{sx:500,sy:100,sw:800,sh:400,x:1000,y:200,w:1600,h:800});});
+test('off-map camera regions are clipped without stretching the static map',()=>{assert.deepEqual(mapViewportSlice(7200,1160,3600,580,-100,-80,700,800),{sx:0,sy:0,sw:300,sh:360,x:0,y:0,w:600,h:720});assert.equal(mapViewportSlice(7200,1160,3600,580,7300,0,800,800),null);});

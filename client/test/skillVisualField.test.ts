@@ -1,0 +1,13 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';
+import {drawSkillBurst} from '../src/skillBurstArt.ts';import {drawViV2Burst} from '../src/viV2Effects.ts';import {drawLuxV2Burst} from '../src/luxV2Effects.ts';import {drawXinV2Burst} from '../src/xinV2Effects.ts';import {drawPantheonV2Burst} from '../src/pantheonV2Effects.ts';import {softDisc,softCorridor} from '../src/skillVisualField.ts';import type {ActiveVfx} from '../src/renderer';
+function record(){const strokes:unknown[][]=[],stops:unknown[][]=[];let path:unknown[]=[];const ctx=new Proxy({globalAlpha:1} as CanvasRenderingContext2D,{get(t,k){if(k==='globalAlpha')return t.globalAlpha;if(k==='createRadialGradient'||k==='createLinearGradient')return()=>({addColorStop:(...a:unknown[])=>stops.push(a)});if(k==='beginPath')return()=>{path=[];};if(k==='stroke')return()=>strokes.push([...path]);if(k==='strokeRect')return(...a:unknown[])=>strokes.push([['rect',...a]]);return(...a:unknown[])=>{if(['moveTo','lineTo','arc','rect','closePath'].includes(String(k)))path.push([k,...a]);};}});return {ctx,strokes,stops};}
+const v:ActiveVfx={kind:'hero_line',visual:'lux_r',x:10,y:20,x2:610,y2:20,radius:36.45,color:'#ffaa00',life:.2,maxLife:.4};
+const exactEdge=(strokes:unknown[][],r:number)=>strokes.some(path=>path.some(a=>Array.isArray(a)&&((a[0]==='arc'&&a[3]===r)||(a[0]==='rect'&&a[2]===-r&&a[4]===r*2))));
+test('Lux and Xin warning ranges visible; released beams never stroke the hitbox',()=>{
+ for(const [draw,visual] of [[drawLuxV2Burst,'lux_r'],[drawXinV2Burst,'xinzhao_w']] as const){const actual=record(),warning=record();assert.ok(draw(actual.ctx,{...v,visual},.3));assert.ok(draw(warning.ctx,{...v,visual,telegraph:true},.3));assert.equal(exactEdge(actual.strokes,v.radius),false);assert.equal(exactEdge(warning.strokes,v.radius),true);assert.ok(actual.stops.some(s=>s[1]==='transparent'));}
+});
+test('V2 impact cones and thrusts keep particles without outlining their authority geometry',()=>{
+ for(const [draw,ev] of [[drawViV2Burst,{...v,kind:'vi_e_cone',halfAngle:.4,radius:240}],[drawPantheonV2Burst,{...v,visual:'pantheon_q'}],[drawSkillBurst,{...v,kind:'hero_cone',visual:'annie_w',halfAngle:.5,radius:150}],[drawSkillBurst,{...v,kind:'hero_area',visual:'syndra_q',radius:100}]] as const){const q=record();assert.ok(draw(q.ctx,ev as ActiveVfx,.3));assert.equal(exactEdge(q.strokes,ev.radius),false);assert.ok(q.strokes.length>0||q.stops.length>0);}
+});
+test('feathered fields terminate at transparent edges and never stroke the hitbox',()=>{const q=record();softDisc(q.ctx,0,0,100,'#fff',.2);softCorridor(q.ctx,300,30,'#fff');assert.equal(q.strokes.length,0);assert.equal(q.stops.filter(s=>s[1]==='transparent').length,3);});
+

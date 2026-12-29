@@ -1,3 +1,4 @@
+import {softDisc} from './skillVisualField';
 import type {ActiveVfx,GameRenderer} from './renderer';
 import type {SnapshotProjectile,SnapshotZone} from './protocol';
 
@@ -44,8 +45,7 @@ function xinSweep(ctx:CanvasRenderingContext2D,v:ActiveVfx,t:number){
   if(r<=0)return;
   ctx.translate(v.x,v.y);ctx.rotate(v.angle??0);
   ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,r,-h,h);ctx.closePath();
-  ctx.globalAlpha=fade*.11;ctx.fillStyle='#e2b56e';ctx.fill();
-  ctx.globalAlpha=fade*.65;ctx.strokeStyle='#ffe4b1';ctx.lineWidth=1.5;ctx.stroke();ctx.clip();
+  ctx.clip();softDisc(ctx,0,0,r,'#e2b56e',fade*.24);
   // The sweeping crescent follows the actual sector, unlike the straight second thrust.
   const sweep=-h+2*h*t;
   ctx.globalAlpha=fade*.52;ctx.fillStyle='#d7a361';
@@ -68,7 +68,7 @@ export function drawSignatureBurst(ctx:CanvasRenderingContext2D,v:ActiveVfx,prog
   if(v.visual==='jinx_e'&&v.kind==='hero_area'){
     const r=v.radius,fade=Math.min(1,(1-t)*1.7);ctx.save();ctx.translate(v.x,v.y);
     ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fillStyle='#c970a4';ctx.globalAlpha=fade*.12;ctx.fill();
-    ctx.strokeStyle='#f7a6d3';ctx.lineWidth=2;ctx.globalAlpha=fade*.85;ctx.stroke();ctx.clip();
+    ctx.clip();softDisc(ctx,0,0,r,'#f7a6d3',fade*.2);
     for(let i=0;i<8;i++){
       const a=i*Math.PI/4,d=r*(.2+.7*t),s=Math.max(2,r*.13);
       ctx.save();ctx.translate(Math.cos(a)*d,Math.sin(a)*d);ctx.rotate(a);
@@ -101,17 +101,14 @@ export function drawPantheonThrownSpear(ctx:CanvasRenderingContext2D,p:SnapshotP
   ctx.restore();return true;
 }
 
-/** Jinx E is a mechanical jaw trap with a low-opacity true trigger perimeter.
- * Jaw animation and dashed/solid perimeter use the authoritative armed flag. */
+/** Jinx E uses visible jaw mechanics and a soft warning glow instead of a hitbox perimeter. */
 export function drawJinxTrap(owner:GameRenderer,ctx:CanvasRenderingContext2D,z:SnapshotZone):boolean{
   if(z.visual!=='jinx_e_trap'&&z.visual!=='jinx_e_trap_arming')return false;
   const r=z.radius;if(r<=0)return true;
-  const t=z.duration>0?clamp(z.remaining/z.duration):0,clock=owner.animClock;
+  const clock=owner.animClock;
   const arming=z.armed===false||z.visual.endsWith('_arming');
   ctx.save();ctx.translate(z.x,z.y);
-  ctx.fillStyle='rgba(202,85,152,.025)';ctx.strokeStyle=arming?'rgba(234,199,143,.62)':'rgba(243,169,213,.40)';ctx.lineWidth=1;
-  if(arming)ctx.setLineDash([4,4]);
-  ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.setLineDash([]);
+  softDisc(ctx,0,0,r,arming?'#eac78f':'#f3a9d5',arming?.20:.13);
   const s=Math.min(12.75,r*.56);ctx.scale(s/10,s/10);
   // Gunmetal chassis, four feet, hot-pink jaw plates, tooth tips and warning lamp.
   for(const [x,y] of [[-8,-7],[-8,7],[8,-7],[8,7]]){ctx.fillStyle='#48546e';ctx.fillRect(x-2,y-2,4,4);ctx.fillStyle='#a3a2a9';ctx.fillRect(x-1,y-1,2,2);}
@@ -127,6 +124,6 @@ export function drawJinxTrap(owner:GameRenderer,ctx:CanvasRenderingContext2D,z:S
   ctx.fillStyle='#31243c';ctx.fillRect(-2,-2,4,4);
   ctx.fillStyle=arming?'#e8b259':Math.sin(clock*10)>0?'#fff1ae':'#e16c9e';ctx.fillRect(-1,-1,2,2);
   ctx.restore();
-  if(t>0&&!arming){ctx.save();ctx.strokeStyle='rgba(246,175,216,.62)';ctx.lineWidth=1.25;ctx.beginPath();ctx.arc(z.x,z.y,r,-Math.PI/2,-Math.PI/2+Math.PI*2*t);ctx.stroke();ctx.restore();}
+
   return true;
 }

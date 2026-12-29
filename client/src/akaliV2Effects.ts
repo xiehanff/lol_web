@@ -1,3 +1,4 @@
+import {softDisc} from './skillVisualField';
 import type {ActiveVfx} from './renderer';
 import type {SnapshotProjectile,SnapshotZone} from './protocol';
 import {particle} from './skillFxParticle';
@@ -9,10 +10,10 @@ function arc(ctx:CanvasRenderingContext2D,r:number,a=0,b=tau){ctx.beginPath();ct
 
 export function drawAkaliV2Smoke(ctx:CanvasRenderingContext2D,z:SnapshotZone,clock:number):boolean{
   if(z.visual!=='akali_smoke')return false;
-  const r=z.radius,t=z.duration>0?clamp(z.remaining/z.duration):0;
+  const r=z.radius;
   if(r<=0)return true;
   ctx.save();ctx.translate(z.x,z.y);
-  arc(ctx,r);ctx.fillStyle='rgba(24,35,40,.45)';ctx.fill();
+  softDisc(ctx,0,0,r,'#182328',.65);
   ctx.save();arc(ctx,r);ctx.clip();
   for(let i=0;i<12;i++){
     const a=i*tau/12+clock*.17,dist=r*(.33+.31*(i%3)/2),puff=r*(.30+.07*Math.sin(clock*1.8+i));
@@ -21,9 +22,7 @@ export function drawAkaliV2Smoke(ctx:CanvasRenderingContext2D,z:SnapshotZone,clo
     mist.addColorStop(0,i%2?'rgba(80,105,102,.46)':'rgba(27,40,44,.57)');mist.addColorStop(1,'rgba(40,65,64,0)');
     ctx.fillStyle=mist;ctx.fillRect(x-puff,y-puff,puff*2,puff*2);
   }
-  ctx.restore();ctx.setLineDash([9,6]);arc(ctx,r);
-  ctx.strokeStyle='rgba(130,202,177,.74)';ctx.lineWidth=1.5;ctx.stroke();ctx.setLineDash([]);
-  if(t>0){arc(ctx,r,-Math.PI/2,-Math.PI/2+t*tau);ctx.strokeStyle=jade;ctx.lineWidth=2.5;ctx.stroke();}
+  ctx.restore();
   ctx.restore();return true;
 }
 
@@ -49,7 +48,7 @@ export function drawAkaliV2Cast(ctx:CanvasRenderingContext2D,v:ActiveVfx,t0:numb
   if(v.visual==='akali_q'&&v.kind==='hero_cone'){
     const half=v.halfAngle??0;
     ctx.rotate(v.angle??0);ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,r,-half,half);ctx.closePath();
-    ctx.fillStyle='rgba(55,174,122,.12)';ctx.fill();ctx.strokeStyle=jade;ctx.lineWidth=1.5;ctx.globalAlpha=fade;ctx.stroke();ctx.clip();
+    ctx.clip();ctx.globalAlpha=fade;
     for(let i=0;i<5;i++){
       const a=(-1+i/2)*half*.88,d=r*(.3+.64*t);
       ctx.strokeStyle=teal;ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(Math.cos(a)*d*.3,Math.sin(a)*d*.3);ctx.lineTo(Math.cos(a)*d,Math.sin(a)*d);ctx.stroke();

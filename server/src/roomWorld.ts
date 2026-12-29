@@ -1,3 +1,4 @@
+import {projectileLaunch,recordProjectileEnd,snapshotProjectile} from './projectileTimeline.js';
 import {tickAsSlows,tickSlows} from './timedEffects.js';
 import {
   COMBAT_TUNING, WORLD_COMBAT,
@@ -48,9 +49,12 @@ export function spawnMinionWave(ctx: GameRoom): void {
     const waveConfigs=[...row('melee',wave.meleeCount,wave.meleeOffsetX),...row('caster',wave.casterCount,-wave.casterOffsetX)];
     if(ctx.waveCount%wave.cannonEvery===0)waveConfigs.push({kind:'cannon',ox:-wave.cannonOffsetX,oy:wave.cannonOffsetY});
     for (const team of ['blue', 'red'] as Team[]) {
+      const enemyTeam=team==='blue'?'red':'blue';
+      const configs=ctx.structures.get(enemyTeam+'_inhibitor')?.alive===false
+        ?[...waveConfigs,{kind:'super' as const,ox:wave.superOffsetX,oy:wave.superOffsetY}]:waveConfigs;
       const baseX = team === 'blue' ? MINION_SPAWN_X : WORLD_W-MINION_SPAWN_X;
       const dir = team === 'blue' ? 1 : -1;
-      for (const wc of waveConfigs) {
+      for (const wc of configs) {
         const stats=MINION_BALANCE[wc.kind];
         const id = `m_${ctx.nextEntityId++}`;
         const m: MinionEntity = {
@@ -210,7 +214,7 @@ export function updateMinions(ctx: GameRoom, dt: number): void {
             m.aaCooldown = 1 / effAs;
             m.attackTimer = MINION_BALANCE[m.minionType].animationSeconds;
             if((m.blindRemaining??0)>0){ctx.emitEffect({kind:'text',x:m.x,y:m.y-35,text:'未命中',color:'#f5dda0'});continue;}
-            if (m.minionType === 'melee') {
+            if (m.minionType === 'melee'||m.minionType==='super') {
               applyDamage(ctx, summoner??m, target, m.ad, 'physical', m.summon?'summon':'minion');
             } else {
               ctx.projectiles.push({
@@ -349,8 +353,9 @@ export function updateProjectiles(ctx: GameRoom, dt: number): void {
     const keep: ProjectileEntity[] = [];
     for (const pr of ctx.projectiles) {
       const original = ctx.getUnit(pr.targetId);
+      if(!pr.visualLaunch){const caster=ctx.getUnit(pr.ownerId);pr.visualLaunch=projectileLaunch(ctx,pr.x,pr.y,!!caster&&Math.hypot(pr.x-caster.x,pr.y-caster.y)<=caster.radius,original?Math.atan2(original.y-pr.y,original.x-pr.x):undefined,original?Math.hypot(original.x-pr.x,original.y-pr.y):undefined,caster?.kind==='player'?caster.championId:undefined,original?.kind,caster);}
       if (!original || !original.alive||(original.kind==='player'&&isUntargetable(original))) {
-        continue;
+        recordProjectileEnd(ctx,snapshotProjectile(pr));continue;
       }
       const dx = original.x - pr.x;
       const dy = original.y - pr.y;
@@ -366,6 +371,8 @@ export function updateProjectiles(ctx: GameRoom, dt: number): void {
         emitBraumBlock(ctx,pr.x,pr.y,pr.radius);
       }
       if (intercept||contact<=step) {
+        // Capture exact visual contact, without moving the damage/collision origin.
+        recordProjectileEnd(ctx,{...snapshotProjectile(pr),vx:ux*pr.speed,vy:uy*pr.speed},intercept?pr.x:pr.x+ux*contact,intercept?pr.y:pr.y+uy*contact);
         // Projectile hit!
         const owner = ctx.getUnit(pr.ownerId);
         let dealt=0;

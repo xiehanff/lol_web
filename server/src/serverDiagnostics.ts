@@ -20,6 +20,7 @@ export class ServerDiagnostics {
   private prevElu=performance.eventLoopUtilization();
   private prevSystemCpu=systemCpu();
   private previousRooms=new Map<string,{tick:number;droppedMs:number;game:object}>();
+  private sampleSeq=0;
   constructor(private readonly lobby:LobbyCoordinator,private readonly log:DiagnosticSink,private readonly intervalMs=5000){}
   start():void{
     if(this.timer)return;
@@ -32,6 +33,7 @@ export class ServerDiagnostics {
     this.timer=setInterval(()=>this.sample(),this.intervalMs);this.timer.unref();
   }
   sample():void{
+    const sampleId=++this.sampleSeq;
     const now=performance.now(),elapsed=Math.max(1,now-this.prevTime);
     const usage=process.cpuUsage(),cpu={user:usage.user-this.prevCpu.user,system:usage.system-this.prevCpu.system};
     const elu=performance.eventLoopUtilization(),deltaElu=performance.eventLoopUtilization(elu,this.prevElu);
@@ -62,7 +64,7 @@ export class ServerDiagnostics {
       for(const player of game.players.values()){
         if(!player.joined||player.trainingDummy||player.ws.readyState!==WebSocket.OPEN)continue;
         const socket=takeSocketMetrics(player.ws),input=game.inputs.takeMetrics(player.id);
-        this.log('peer_perf',{roomId:room.id,playerId:player.id,windowMs:n(elapsed),socket,input},
+        this.log('peer_perf',{sampleId,roomId:room.id,playerId:player.id,windowMs:n(elapsed),socket,input},
           socket.snapshotSkipped>0||socket.hardDisconnects>0||socket.sendFailures>0||input.maxWaitMs>100?'warn':'info');
       }
     }

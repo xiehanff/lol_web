@@ -218,3 +218,13 @@ test('Vi V2 E impact retains an authoritative visual cue after empowerment is co
   assert.ok(seen.some(s=>s.phase==='attack'&&s.cue&&!s.armed),'E attack pose disappears on actual hit');
   assert.ok(seen.some(s=>s.phase==='attack'&&!s.cue&&!s.armed),'next normal AA retained E visual cue');
 });
+
+
+test('Vi AA → E → AA → E → AA consumes both charges and resets immediately without a hidden one-second gate',()=>{
+ const room=new GameRoom(),p=join(room,'vi','blue',3000),target=join(room,'garen','red',3055);
+ firstAttack(room,p,target);const hp=target.hp;
+ send(room,p,{type:'cast',skill:'E'});until(room,()=>!p.viEEmpowered,'first empowered hit');
+ assert.ok(target.hp<hp);assert.ok(p.aaCooldown>0);const old=p.aaCooldown,hp2=target.hp;
+ send(room,p,{type:'cast',skill:'E'});assert.ok(p.viEEmpowered);near(p.aaCooldown,0);assert.equal(p.viECharges,0);
+ const at=room.time;until(room,()=>!p.viEEmpowered,'second empowered hit');assert.ok(target.hp<hp2);assert.ok(room.time-at<old);
+});

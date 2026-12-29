@@ -64,14 +64,16 @@ test('Pantheon Q tap via actual WS start/release is immediate short thrust, spen
   near(nearby.hp,after);near(p.mp,mp-Q.mana);near(p.cooldowns.Q,Q.cd[0]);
 });
 
-test('Pantheon Q charge publishes interpolated range and aim, locks movement/AA/other casts, and only damages on actual thrown impact',()=>{
+test('Pantheon Q charge publishes interpolated range and aim, permits movement and locks AA/other casts, and only damages on actual thrown impact',()=>{
   const room=new GameRoom(),p=join(room,'pantheon'),nearby=join(room,'garen','red'),far=join(room,'garen','red'),outside=join(room,'garen','red');
   nearby.x+=110;far.x+=Q.maxRange+far.radius+Q.corridorRadius-.01;outside.x+=Q.maxRange+outside.radius+Q.corridorRadius+.01;
   const x=p.x,hp=nearby.hp,farHp=far.hp,outHp=outside.hp,mp=p.mp;
   near(Q.maxRange,Q.range*1.5);
   qPacket(room,p,'cast_start',p.x,p.y+100);
   room.handleMessage(p.id,JSON.stringify({type:'move',x:p.x+40,y:p.y}));step(room,.1);
-  near(p.x,x);near(nearby.hp,hp);room.firePlayerAutoAttack(p,nearby,false);near(nearby.hp,hp);
+  assert.ok(p.x>x,'held Q must permit movement');
+  const moved=p.x-x;far.x+=moved;outside.x+=moved;
+  near(nearby.hp,hp);room.firePlayerAutoAttack(p,nearby,false);near(nearby.hp,hp);
   assert.equal(executeCast(room,p,'W',nearby.x,nearby.y,nearby.id),false);near(p.cooldowns.W,0);
   pantheonKit.tick!(room,p,(Q.chargeSeconds+Q.tapThreshold)/2-.1);
   const half=room.buildSkillState(p,'Q');near(half.chargeRatio!,.5);near(half.geometry!.range,(Q.range+Q.maxRange)/2);
@@ -202,13 +204,30 @@ test('Pantheon R terrain projection cannot extend the advertised cast range',()=
 });
 test('Pantheon R leaps over intermediate live turrets and pulls back only at the destination structure',()=>{
   const room=new GameRoom(),p=join(room,'pantheon');
-  p.x=2610;p.y=LANE_Y;
   const outer=room.structures.get('red_turret')!;
+  p.x=outer.x-300;p.y=LANE_Y;
   const inner=room.structures.get('red_inner_turret')!;
   assert.ok(outer.alive&&inner.alive);
-  assert.ok(executeCast(room,p,'R',inner.x+10,LANE_Y));
+  assert.ok(executeCast(room,p,'R',inner.x-10,LANE_Y));
   const zone=abilitySnapshot(room,'blue').zones.find(z=>z.visual==='pantheon_r')!;
   assert.ok(zone.x>outer.x+outer.radius,'must leap over the intermediate outer turret');
   near(zone.x,inner.x-inner.radius-p.radius);
   assert.ok(Math.hypot(zone.x-p.x,zone.y-p.y)<=R.range+1e-6);
+});
+
+test('Pantheon Q moving past a fixed cursor keeps pre-aim, manual release and timeout release aligned',()=>{
+  for(const timed of [false,true]){
+    const room=new GameRoom(),p=join(room,'pantheon');
+    const aimX=p.x+100,aimY=p.y;
+    qPacket(room,p,'cast_start',aimX,aimY);
+    room.handleMessage(p.id,JSON.stringify({type:'move',x:p.x+400,y:p.y}));
+    step(room,1);
+    assert.ok(p.x>aimX+50,'expected Pantheon to walk past the fixed cursor');
+    const angle=room.buildSkillState(p,'Q').aimAngle!;
+    assert.ok(Math.cos(angle)<-0.99,'advertised pre-aim must flip left once past cursor');
+    if(timed){while(isPantheonQCharging(p))room.step(DT);}
+    else qPacket(room,p,'cast_release',aimX,aimY);
+    const shot=abilitySnapshot(room,p.team).projectiles.find(q=>q.visual==='pantheon_q_throw')!;
+    assert.ok(shot&&shot.vx<0,'released spear must match flipped pre-aim direction');
+  }
 });

@@ -1,3 +1,4 @@
+import {softDisc} from './skillVisualField';
 import type {ActiveVfx} from './renderer';
 import type {SnapshotPlayer,SnapshotProjectile} from './protocol';
 import {groundLanding,direction} from './aim';
@@ -23,8 +24,7 @@ export function drawMalphiteV2Burst(ctx:CanvasRenderingContext2D,v:ActiveVfx,pro
   if(half<=0)return false;
   const a=v.kind==='malphite_w_cone'?(v.angle??0):0,fade=1-t;
   ctx.save();ctx.translate(v.x,v.y);ctx.rotate(a);
-  ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,r,-half,half);ctx.closePath();ctx.fillStyle='rgba(141,86,40,.12)';ctx.fill();
-  ctx.strokeStyle=ember;ctx.globalAlpha=fade*.8;ctx.lineWidth=1.5;ctx.stroke();ctx.clip();
+  ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,r,-half,half);ctx.closePath();ctx.clip();softDisc(ctx,0,0,r,rock,fade*.25);
   ctx.strokeStyle=lava;ctx.lineWidth=5;ctx.globalAlpha=fade*.65;ring(ctx,r*(.15+.82*t),-half,half);
   ctx.strokeStyle=ember;ctx.lineWidth=1.7;ring(ctx,r*(.07+.66*t),-half,half);
   const n=v.kind==='malphite_r_impact'?16:v.kind==='malphite_w_cone'?7:12;

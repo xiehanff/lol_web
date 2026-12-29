@@ -114,17 +114,17 @@ test('Lee Q misses cannot recast and expired/dead marks never dash or spend reca
 });
 
 test('Lee Q2 does not hit a target behind collision terrain',()=>{
-  const room=new GameRoom(),p=player(room,'leesin','blue',1600);
-  const behind=player(room,'vayne','red',1800);
+  const room=new GameRoom(),tower=room.structures.get('blue_turret')!.x,p=player(room,'leesin','blue',tower-100);
+  const behind=player(room,'vayne','red',tower+100);
   // The outer turret lies between these positions. Q projectile can mark across
   // it, but the terrain-limited dash cannot reach the target.
-  assert.ok(executeCast(room,p,'Q',1900,LANE_Y));
+  assert.ok(executeCast(room,p,'Q',tower+200,LANE_Y));
   step(room,.3);assert.equal(p.heroTarget,behind.id);
   const hp=behind.hp;
   assert.ok(executeCast(room,p,'Q'));
   finishDash(room,p);
   assert.equal(behind.hp,hp);
-  assert.ok(p.x<1700);
+  assert.ok(p.x<tower);
 });
 
 test('Lee W self shield and actual ally arrival, no distant shield on terrain-blocked dash, W2 healing',()=>{
@@ -146,8 +146,8 @@ test('Lee W self shield and actual ally arrival, no distant shield on terrain-bl
   assert.ok(enemy.hp<enemyHp);
   assert.ok(Math.abs(p.hp-hp-(enemyHp-enemy.hp)*W.lifestealPct[0])<.001);
 
-  const room2=new GameRoom(),p2=player(room2,'leesin','blue',1600);
-  const blockedAlly=player(room2,'vayne','blue',1800);
+  const room2=new GameRoom(),tower=room2.structures.get('blue_turret')!.x,p2=player(room2,'leesin','blue',tower-100);
+  const blockedAlly=player(room2,'vayne','blue',tower+100);
   assert.ok(executeCast(room2,p2,'W',blockedAlly.x,blockedAlly.y,blockedAlly.id));
   finishDash(room2,p2);
   assert.equal(blockedAlly.shields.length,0);
@@ -184,8 +184,8 @@ test('Lee R kicks away primary, path hits each champion once, ignores off-axis a
   for(let i=0;i<90&&primary.knockback;i++)updateUnitKnockback(room,primary,DT);
   assert.equal(primary.knockback,null);assert.ok(Math.abs(primary.x-3090-R.knockbackDistance)<1);
 
-  const room2=new GameRoom(),p2=player(room2,'leesin','blue',1510);
-  const beforeTower=player(room2,'vayne','red',1600),afterTower=player(room2,'vi','red',1800);
+  const room2=new GameRoom(),tower=room2.structures.get('blue_turret')!.x,p2=player(room2,'leesin','blue',tower-190);
+  const beforeTower=player(room2,'vayne','red',tower-100),afterTower=player(room2,'vi','red',tower+100);
   const hp=afterTower.hp;
   assert.ok(executeCast(room2,p2,'R',beforeTower.x,beforeTower.y,beforeTower.id));
   assert.equal(afterTower.hp,hp);assert.equal(afterTower.ccHardType,null);

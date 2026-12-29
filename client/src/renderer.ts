@@ -2,9 +2,11 @@ import Phaser from 'phaser';
 import { SoundEngine } from './audio';
 import { BattleLayers } from './battleLayers';
 import {cameraScroll} from './renderResolution';
+import {CameraFollow,CameraShake} from './cameraMotion';
 import {FxSystem} from './fx/fxSystem';
 import { MapRenderer } from './mapRenderer';
 import {LocalMovementPrediction} from './localMovementPrediction';
+import {ProjectilePlayback} from './projectilePlayback';
 import { PositionInterpolator } from './positionInterpolator';
 import type {
   MapConfig,
@@ -93,6 +95,7 @@ export class GameRenderer {
 
   interp = new Map<string, InterpPos>();
   positionInterpolator = new PositionInterpolator();
+  readonly projectilePlayback=new ProjectilePlayback();
   readonly localPrediction=new LocalMovementPrediction();
   hoveredEnemyId: string|null=null;
   floatingTexts: FloatingText[] = [];
@@ -100,17 +103,19 @@ export class GameRenderer {
   ripples: ClickRipple[] = [];
   private lastEffectId=0;
   animClock = 0;
-  shakeTimer = 0;
-  shakeAmp = 0;
+  readonly cameraFollow=new CameraFollow();
+  readonly cameraShake=new CameraShake();
 
-  constructor(scene:Phaser.Scene,audio:SoundEngine,readonly rasterDensity=1){
+  constructor(scene:Phaser.Scene,audio:SoundEngine,public rasterDensity=1){
     this.scene=scene;this.canvas=scene.game.canvas;this.audio=audio;
     this.camera=scene.cameras.main;this.camera.setZoom(this.zoom*rasterDensity).setRoundPixels(false);
-    this.layers=new BattleLayers(scene,rasterDensity);
+    this.layers=new BattleLayers(scene);
     this.fx=new FxSystem(scene);
     this.applyCamera();
   }
 
+  prepareMap(map:MapConfig):void{this.mapRenderer.prepare(map,canvas=>this.layers.setMap(canvas,map.worldW,map.worldH,!!this.snapshot));}
+  setRasterDensity(density:number):void{this.rasterDensity=density;this.camera.setZoom(this.zoom*density);}
   get viewW():number{return this.scene.scale.width/this.rasterDensity;}
   get viewH():number{return this.scene.scale.height/this.rasterDensity;}
 
@@ -143,7 +148,8 @@ export class GameRenderer {
     if (!me || !this.map) return;
     const p = this.interp.get(me.id) ?? me;
     this.camX = p.x - this.viewW / this.zoom / 2;
-    this.camY = p.y - this.viewH / this.zoom / 2 + 42;
+    this.camY = p.y - this.viewH / this.zoom / 2 + 65;
+    this.cameraFollow.reset();
     this.cameraInitialized = true;
     this.clampCamera();this.applyCamera();
   }
@@ -154,7 +160,7 @@ export class GameRenderer {
     if (r.w <= 0 || r.h <= 0 || sx < r.x || sx > r.x + r.w || sy < r.y || sy > r.y + r.h) return false;
     const rx = (sx - r.x) / r.w;
     const ry = (sy - r.y) / r.h;
-    this.camLocked = false;
+    this.camLocked = false;this.cameraFollow.reset();
     this.camX = rx * this.map.worldW - this.viewW / this.zoom / 2;
     this.camY = ry * this.map.worldH - this.viewH / this.zoom / 2;
     this.clampCamera();
@@ -163,22 +169,25 @@ export class GameRenderer {
     return true;
   }
 
-  clampCamera(): void {
-    if (!this.map) return;
+  clampCameraPoint(x:number,y:number):{x:number;y:number} {
+    if (!this.map) return {x,y};
     const maxCamX = Math.max(0, this.map.worldW - this.viewW / this.zoom);
     const maxCamY = Math.max(0, this.map.worldH - this.viewH / this.zoom + 130);
-    this.camX = Math.max(0, Math.min(maxCamX, this.camX));
-    this.camY = Math.max(-80, Math.min(maxCamY, this.camY));
+    return {x:Math.max(0, Math.min(maxCamX,x)),y:Math.max(-80,Math.min(maxCamY,y))};
+  }
+
+  clampCamera():void {
+    const p=this.clampCameraPoint(this.camX,this.camY);this.camX=p.x;this.camY=p.y;
   }
 
   resetSession():void{
     this.snapshot=null;this.map=null;this.localPlayerId=null;this.fx.reset();
     this.camX=0;this.camY=0;this.cameraInitialized=false;this.minimapRect={x:0,y:0,w:0,h:0};
-    this.interp.clear();this.positionInterpolator=new PositionInterpolator();
+    this.interp.clear();this.positionInterpolator=new PositionInterpolator();this.projectilePlayback.reset();
     this.lastEffectId=0;this.localPrediction.reset();this.activeVfx=[];this.floatingTexts=[];this.ripples=[];
     this.aimedSkill=null;this.hoveredSkill=null;this.hoveredEnemyId=null;this.attackMoveMode=false;
-    this.shakeTimer=0;this.shakeAmp=0;
-    this.layers.begin(-this.renderOriginX,-this.renderOriginY,this.viewW,this.viewH,this.zoom);
+    this.cameraShake.reset();this.cameraFollow.reset();
+    this.layers.begin(-this.renderOriginX,-this.renderOriginY,this.zoom,this.rasterDensity);
     this.layers.finish();
   }
 
@@ -188,7 +197,7 @@ export class GameRenderer {
   }
 
   resumePlayback():void{
-    this.positionInterpolator.resume();
+    this.positionInterpolator.resume();this.projectilePlayback.resume();
     this.localPrediction.reset();
     const me=this.getLocalPlayer();
     if(me&&this.snapshot)this.localPrediction.observe(this.snapshot.prediction,this.snapshot.inputAck??0,me);
@@ -197,9 +206,10 @@ export class GameRenderer {
   onSnapshot(snap: SnapshotMessage): void {
     if(this.snapshot&&snap.tick<this.snapshot.tick){this.localPrediction.reset();this.fx.reset();}
     this.snapshot = snap;
+    this.projectilePlayback.observe(snap.tick,snap.projectiles,snap.projectileEnds??[]);
     const me=this.getLocalPlayer();
     if(me)this.localPrediction.observe(snap.prediction,snap.inputAck??0,me);
-    this.positionInterpolator.push(snap.tick,new Map([...snap.players,...snap.minions,...snap.projectiles.map(p=>({...p,z:0}))].map(p=>[p.id,{x:p.x,y:p.y,z:p.z}])),performance.now());
+    this.positionInterpolator.push(snap.tick,new Map([...snap.players,...snap.minions].map(p=>[p.id,{x:p.x,y:p.y,z:p.z}])),performance.now());
     const aliveIds = new Set<string>();
 
     for (const p of snap.players) {
@@ -216,7 +226,6 @@ export class GameRenderer {
         this.interp.set(m.id, { x: m.x, y: m.y, z: m.z });
       }
     }
-    for (const pr of snap.projectiles) {aliveIds.add(pr.id);if(!this.interp.has(pr.id))this.interp.set(pr.id,{x:pr.x,y:pr.y,z:0});}
     for (const key of this.interp.keys()) {
       if (!aliveIds.has(key)) this.interp.delete(key);
     }
@@ -236,8 +245,7 @@ export class GameRenderer {
   private handleVfxEvent(eff: VfxEvent): void { return renderEffects.handleVfxEvent(this, eff); }
 
   shake(dur: number, amp: number): void {
-    this.shakeTimer = Math.max(this.shakeTimer, dur);
-    this.shakeAmp = Math.max(this.shakeAmp, amp);
+    this.cameraShake.start(dur,amp);
   }
 
   findAllyAt(wx:number,wy:number):SnapshotPlayer|undefined{

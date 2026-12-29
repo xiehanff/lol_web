@@ -32,7 +32,7 @@ export function drawSyndraCarry(ctx:CanvasRenderingContext2D,p:SnapshotPlayer,ip
 }
 /** Throw sprites use the same minion art and sphere identity as the held object. */
 export function drawSyndraThrow(ctx:CanvasRenderingContext2D,p:SnapshotProjectile):boolean{
-  const v=p.visual??'',match=/^syndra_w_minion_(melee|caster|cannon)_throw$/.exec(v);
+  const v=p.visual??'',match=/^syndra_w_minion_(melee|caster|cannon|super)_throw$/.exec(v);
   if(v!=='syndra_w_sphere_throw'&&!match)return false;
   const r=Math.max(5,p.radius);
   ctx.save();ctx.fillStyle='rgba(181,103,255,.4)';ctx.fillRect(-r*2.6,-r*.3,r*2,r*.6);

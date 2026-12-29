@@ -6,7 +6,7 @@ import { summonerCastPayload } from './summonerInput';
 import type { GameRenderer } from './renderer';
 import { ChargeHoldInput } from './chargeHoldInput';
 import {physicalLetter,skillForKey,summonerSlotForKey,upgradeSkillForKey,upgradeShortcut} from './skillShortcuts';
-import {blockGamePageZoom} from './browserGestures';
+import {blockGamePageMenus,blockGamePageZoom} from './browserGestures';
 
 export interface InputCallbacks {
   onTrainingPlacement?:(x:number,y:number)=>boolean;
@@ -26,6 +26,7 @@ export class InputController {
   private viQ=new ChargeHoldInput();
   private pantheonQ = new ChargeHoldInput();
   private upgradeKeys=new Set<SkillKey>();
+  private lastSyncedAim?:{x:number;y:number};
 
   constructor(
     scene: Phaser.Scene,
@@ -45,13 +46,20 @@ export class InputController {
     this.keysDown.clear();
     this.draggingMinimap=false;
     this.viQ.reset();
-    this.pantheonQ.reset();this.upgradeKeys.clear();
+    this.pantheonQ.reset();this.upgradeKeys.clear();this.lastSyncedAim=undefined;
   }
 
   syncSnapshot(ack?:number):void {
     const me=this.renderer.getLocalPlayer();
     this.pantheonQ.observe(!!me?.skills.Q.active,!!me?.alive&&me.championId==='pantheon',ack);
     this.viQ.observe(!!me?.viQCharge?.active,!!me?.alive&&me.championId==='vi',ack);
+    if(this.inGame&&this.net.connected&&this.renderer.mouseInCanvas&&me?.alive&&
+      (me.championId==='pantheon'&&(this.pantheonQ.holding||me.skills.Q.active)||me.championId==='vi'&&(this.viQ.holding||me.viQCharge?.active))){
+      const w=this.renderer.screenToWorld(this.renderer.mouseScreenX,this.renderer.mouseScreenY);
+      if(!this.lastSyncedAim||Math.hypot(w.x-this.lastSyncedAim.x,w.y-this.lastSyncedAim.y)>1){
+        this.lastSyncedAim=w;this.net.send({type:'cast_aim',targetX:w.x,targetY:w.y});
+      }
+    }else this.lastSyncedAim=undefined;
   }
 
   private startViQKeyboard():void{
@@ -106,7 +114,8 @@ export class InputController {
     const input=this.scene.input;
     input.mouse?.disableContextMenu();
     const unblockZoom=blockGamePageZoom(window);
-    this.scene.events.once('shutdown',unblockZoom);
+    const unblockMenus=blockGamePageMenus(window);
+    this.scene.events.once('shutdown',()=>{unblockZoom();unblockMenus();});
     input.on('gameover',()=>{this.renderer.mouseInCanvas=true;});
     input.on('gameout',()=>{this.renderer.mouseInCanvas=false;this.draggingMinimap=false;});
     input.on('pointermove',(e:Phaser.Input.Pointer)=>{
@@ -232,7 +241,7 @@ export class InputController {
 
       if (isSpace) {
         e.preventDefault();
-        this.renderer.centerCameraOnPlayer();
+        if(!e.repeat)this.renderer.centerCameraOnPlayer();
         return;
       }
 

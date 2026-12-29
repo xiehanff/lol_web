@@ -17,7 +17,7 @@ function damage(room:GameRoomContext,p:PlayerEntity,t:CombatUnit,amount:number):
   if(!p.alive||!t.alive||t.team===p.team||t.kind==='structure')return;
   let healthDamage=0;
   applyDamage(room,p,t,amount,'magic','skill',false,actual=>{healthDamage=actual;});
-  if(!p.alive||healthDamage<=0||!(t.kind==='player'||t.kind==='minion'&&t.minionType==='cannon'))return;
+  if(!p.alive||healthDamage<=0||!(t.kind==='player'||t.kind==='minion'&&(t.minionType==='cannon'||t.minionType==='super')))return;
   applyHeal(room,p,healthDamage*P.healRatio);
   p.cooldowns.W=Math.max(0,p.cooldowns.W*(1-P.wRefundPct));
   room.emitEffect({kind:'hero_area',visual:'morgana_p',x:p.x,y:p.y,radius:p.radius,color:DARK},{subjectId:p.id});

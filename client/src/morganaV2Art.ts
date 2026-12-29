@@ -1,3 +1,4 @@
+import {softDisc} from './skillVisualField';
 import type {AimPoint} from './aim';
 import type {ActiveVfx} from './renderer';
 const TAU=Math.PI*2,EDGE='#ce94ef',LIGHT='#f1ceff';
@@ -37,8 +38,7 @@ export function drawMorganaV2Burst(ctx:CanvasRenderingContext2D,v:ActiveVfx,t:nu
   for(let d=8;d<len;d+=13){ctx.beginPath();ctx.ellipse(d,0,6,Math.min(4,r*.45),d%2?.3:-.3,0,TAU);ctx.stroke();}
   ctx.translate(len,0);rune(ctx,r,Math.PI/8,8);ellipse(ctx,0,0,r);ctx.restore();return true;
  }
- ctx.fillStyle='rgba(78,33,124,.12)';ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.fill();
- ctx.lineWidth=2.1;ellipse(ctx,0,0,r);ctx.strokeStyle=LIGHT;
+ softDisc(ctx,0,0,r,EDGE,.24);ctx.strokeStyle=LIGHT;
  const shell=tag==='morgana_p'?r*(1-t*.72):r*(.32+t*.68);
  ellipse(ctx,0,0,shell);rune(ctx,shell,Math.PI/4+t,tag==='morgana_r'?12:6);
  ctx.restore();return true;

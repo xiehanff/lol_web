@@ -1,3 +1,4 @@
+import {softCorridor} from './skillVisualField';
 import type {ActiveVfx} from './renderer';
 import type {SnapshotZone} from './protocol';
 const GOLD='#eebc6d',WHITE='#fff1bc',RED='#d8694e',TAU=Math.PI*2;
@@ -14,8 +15,7 @@ export function drawPantheonV2Burst(ctx:CanvasRenderingContext2D,v:ActiveVfx,pro
  if(!(r>0))return true;ctx.save();ctx.translate(v.x,v.y);ctx.globalAlpha=fade;
  if(v.kind==='hero_line'){
    const dx=(v.x2??v.x)-v.x,dy=(v.y2??v.y)-v.y,l=Math.hypot(dx,dy);
-   ctx.rotate(Math.atan2(dy,dx));ctx.fillStyle='rgba(238,188,109,.18)';ctx.fillRect(0,-r,l,r*2);
-   ctx.strokeStyle=GOLD;ctx.strokeRect(0,-r,l,r*2);spear(ctx,l*(.35+.5*t),0,Math.min(l*.15,28),r*.65,WHITE);
+   ctx.rotate(Math.atan2(dy,dx));softCorridor(ctx,l,r,GOLD,.38);spear(ctx,l*(.35+.5*t),0,Math.min(l*.15,28),r*.65,WHITE);
    for(let i=1;i<=4;i++)spear(ctx,l*i/5,(i%2?-1:1)*r*.48,6,2,GOLD);
  }else if(v.kind==='hero_cone'){
    const h=v.halfAngle??0;ctx.rotate(v.angle??0);

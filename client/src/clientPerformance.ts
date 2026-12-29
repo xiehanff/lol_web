@@ -6,9 +6,9 @@ function add(metric:Timing,value:number):void{
   metric.max=Math.max(metric.max,value);
   if(metric.samples.length<2000)metric.samples.push(value);
 }
-function p95(metric:Timing):number{
+function percentile(metric:Timing,q:number):number{
   const sorted=metric.samples.sort((a,b)=>a-b);
-  return rounded(sorted[Math.max(0,Math.ceil(sorted.length*.95)-1)]??0);
+  return rounded(sorted[Math.max(0,Math.ceil(sorted.length*q)-1)]??0);
 }
 /** Per-window in-memory telemetry; never logs input content or identifiers. */
 export class ClientPerformance {
@@ -17,7 +17,7 @@ export class ClientPerformance {
   private lastSnapshot?:number;
   private frame=timing();private render=timing();
   private frameMaxAtMs=0;
-  private frames=0;private hiddenFrames=0;private longFrames=0;
+  private frames=0;private hiddenFrames=0;private longFrames=0;private renderOverBudgetFrames=0;
   private snapshotCount=0;private snapshotGapMax=0;private snapshotWorkMax=0;
   private pingMax=0;private ackMax=0;private ackCount=0;private lastTick=0;
   private sent=new Map<number,number>();
@@ -32,7 +32,7 @@ export class ClientPerformance {
   }
   stop():void{this.active=false;this.sent.clear();this.lastFrame=this.lastSnapshot=undefined;}
   private clearWindow():void{
-    this.frame=timing();this.render=timing();this.frames=this.hiddenFrames=this.longFrames=this.frameMaxAtMs=0;
+    this.frame=timing();this.render=timing();this.frames=this.hiddenFrames=this.longFrames=this.frameMaxAtMs=this.renderOverBudgetFrames=0;
     this.snapshotCount=this.snapshotGapMax=this.snapshotWorkMax=this.pingMax=this.ackMax=this.ackCount=0;
     this.focusChanges=this.visibilityChanges=this.backgroundResumes=this.backgroundResumeMaxMs=0;
   }
@@ -48,7 +48,7 @@ export class ClientPerformance {
     if(this.lastFrame!==undefined){
       const interval=now-this.lastFrame;if(interval>this.frame.max)this.frameMaxAtMs=Date.now();add(this.frame,interval);if(interval>=50)this.longFrames++;
     }
-    this.lastFrame=now;add(this.render,cost);
+    this.lastFrame=now;add(this.render,cost);if(Number.isFinite(cost)&&cost>=16)this.renderOverBudgetFrames++;
   }
   observeFocus():void{if(this.active)this.focusChanges++;}
   observeVisibility(hidden:boolean,now=performance.now()):void{
@@ -78,7 +78,7 @@ export class ClientPerformance {
   take(now:number,hidden:boolean,focused:boolean,wallClock=Date.now()){
     if(!this.active||now-this.startAt<5000)return null;
     const report={type:'client_perf' as const,windowMs:rounded(now-this.startAt),frames:this.frames,hiddenFrames:this.hiddenFrames,
-      frameP95Ms:p95(this.frame),frameMaxMs:rounded(this.frame.max),frameMaxAtMs:this.frameMaxAtMs,renderP95Ms:p95(this.render),renderMaxMs:rounded(this.render.max),
+      frameP95Ms:percentile(this.frame,.95),frameMaxMs:rounded(this.frame.max),frameMaxAtMs:this.frameMaxAtMs,renderP95Ms:percentile(this.render,.95),renderP99Ms:percentile(this.render,.99),renderMaxMs:rounded(this.render.max),renderOverBudgetFrames:this.renderOverBudgetFrames,
       longFrames:this.longFrames,backgroundResumes:this.backgroundResumes,backgroundResumeMaxMs:rounded(this.backgroundResumeMaxMs),focusChanges:this.focusChanges,visibilityChanges:this.visibilityChanges,snapshotCount:this.snapshotCount,snapshotGapMaxMs:rounded(this.snapshotGapMax),snapshotWorkMaxMs:rounded(this.snapshotWorkMax),
       pingMaxMs:rounded(this.pingMax),ackMaxMs:rounded(this.ackMax),ackCount:this.ackCount,lastTick:this.lastTick,hidden,focused,clientTimeMs:wallClock};
     this.startAt=now;this.clearWindow();return report;

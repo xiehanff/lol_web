@@ -12,15 +12,16 @@ test('bush art opacity uses the unchanged inclusive server rectangle',()=>{
 
 test('foliage cache draws exactly the region at native bounds, without rebuilding every frame',()=>{
   const map={bushes:[bush]} as MapConfig;
-  let canvases=0,brushCalls=0,copies=0;
+  let canvases=0,brushCalls=0,copies=0,fallbacks=0,readbacks=0;
   const draws:{alpha:number;rect:number[]}[]=[];
   const oldDocument=globalThis.document;
   const art=new BushArt();
-  const brush={fillStyle:'',fillRect(){brushCalls++;},save(){},restore(){},beginPath(){},rect(){},clip(){}};
+  const brush={fillStyle:'',fillRect(){brushCalls++;},save(){},restore(){},beginPath(){},rect(){},clip(){},getImageData(){readbacks++;}};
   const originalCtx={
     imageSmoothingEnabled:true,globalAlpha:1,savedAlpha:1,
     save(){this.savedAlpha=this.globalAlpha;},
     restore(){this.globalAlpha=this.savedAlpha;},
+    fillRect(){fallbacks++;},
     drawImage(_:unknown,...rect:number[]){copies++;draws.push({alpha:this.globalAlpha,rect});},
   };
   try{
@@ -31,21 +32,26 @@ test('foliage cache draws exactly the region at native bounds, without rebuildin
       },
     }});
     const ctx=originalCtx as unknown as CanvasRenderingContext2D;
-    art.draw(ctx,map,0,0,0);
-    assert.equal(canvases,1);
+    const jobs=art.prepare(map);
+    art.draw(ctx,map,0,0,0);assert.equal(canvases,0);assert.equal(fallbacks,1);
+    jobs[0]();art.draw(ctx,map,0,0,0);
+    assert.equal(canvases,1);assert.equal(readbacks,1);
     assert.ok(brushCalls>100);
     const initial=brushCalls;
     for(let i=0;i<10;i++)art.draw(ctx,map,250,100,0);
     assert.equal(canvases,1);assert.equal(brushCalls,initial);
+    // The render loop uses the neutral image until background jobs complete.
+    jobs[1]();jobs[2]();
     // Several seconds traverse all three cached wind positions.
     for(let i=1;i<30;i++)art.draw(ctx,map,0,0,i/3);
-    assert.equal(canvases,3);assert.equal(copies,40);
+    assert.equal(canvases,3);assert.equal(copies,40);assert.equal(readbacks,3);
     assert.deepEqual(draws[0],{alpha:.92,rect:[120,50,340,140]});
     assert.deepEqual(draws[1],{alpha:.42,rect:[120,50,340,140]});
     assert.deepEqual(draws[39],{alpha:.92,rect:[120,50,340,140]});
     assert.equal(originalCtx.globalAlpha,1);
     art.draw(ctx,{...map},0,0,0);
-    assert.equal(canvases,4,'a new map invalidates the texture cache');
+    assert.equal(canvases,3,'equivalent battle map never generates textures in render');
+    const replaced=art.prepare({...map});replaced[0]();assert.equal(canvases,4);
   }finally{
     if(oldDocument===undefined)Reflect.deleteProperty(globalThis,'document');
     else Object.defineProperty(globalThis,'document',{configurable:true,value:oldDocument});

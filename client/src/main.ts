@@ -2,6 +2,8 @@
 import Phaser from 'phaser';
 import {loadViV2Art} from './viV2Sprite';
 import {loadHeroV2Art,syncHeroDetails} from './heroV2Sprites';
+import {loadWorldUnitArt} from './worldUnitArt';
+import {clearBattleSpriteWarmup,warmBattleHero} from './sprites';
 import {ArtLabSession} from './artLab/session';
 import type {ChampionId} from './protocol';
 import { SoundEngine } from './audio';
@@ -13,21 +15,24 @@ import { NetworkClient } from './network';
 import { GameRenderer } from './renderer';
 import './style.css';
 import {renderDensity} from './renderResolution';
-// Size for the largest ordinary resize/fullscreen on this display.
-const rasterDensity=renderDensity(Math.max(window.innerWidth,screen.availWidth),Math.max(window.innerHeight,screen.availHeight));
+let rasterDensity=renderDensity(window.innerWidth,window.innerHeight);
 
 class BattleScene extends Phaser.Scene {
   private battleRenderer!:GameRenderer;
   private inputController!:InputController;
   private net!:NetworkClient;
+  private frameStart:number|undefined;
   constructor(){super('battle');}
   create():void{
     const {renderer,input,net}=bootBattle(this);this.battleRenderer=renderer;this.inputController=input;this.net=net;
+    const afterRender=()=>{if(this.frameStart!==undefined){this.net.performance.observeFrame(this.frameStart,performance.now()-this.frameStart,document.hidden);this.frameStart=undefined;}};
+    this.game.events.on(Phaser.Core.Events.POST_RENDER,afterRender);
+    this.events.once('shutdown',()=>this.game.events.off(Phaser.Core.Events.POST_RENDER,afterRender));
   }
+  setRasterDensity(density:number):void{this.battleRenderer?.setRasterDensity(density);}
   update(_time:number,delta:number):void{
-    const start=performance.now();
+    this.frameStart=performance.now();
     this.battleRenderer?.render(Math.min(.05,Math.max(.001,delta/1000)),this.inputController.keysDown);
-    this.net?.performance.observeFrame(start,performance.now()-start,document.hidden);
   }
 }
 
@@ -40,9 +45,17 @@ function bootBattle(scene:Phaser.Scene){
   let artLab:ArtLabSession|undefined;
   let input!:InputController,hud!:HudManager,training!:DevPanel,lobby!:LobbyManager;
   let leavePending=false,detailRoster='';
+  let detailTimer:ReturnType<typeof setTimeout>|undefined;
+  const prepareRoster=(visible:ChampionId[]=[])=>{
+    const members=lobby.room?.members??[],self=members.find(m=>m.guestId===lobby.guestId);
+    const ids=[...new Set([...(self?[self.championId]:[]),...members.map(m=>m.championId),...visible])];
+    const signature=ids.join(',')+'|'+members.map(m=>m.preferredColorId+':'+m.team).join(',');if(signature===detailRoster)return;detailRoster=signature;clearTimeout(detailTimer);
+    const warm=()=>{for(const idle of [true,false])for(const m of members){const color=lobby.colors.find(c=>c.id===m.preferredColorId);if(color)warmBattleHero(m.championId,color,(m.championId==='malphite'?2.8:2.55)*Math.max(1,rasterDensity),m.team==='blue'?'right':'left',idle);}};
+    warm();detailTimer=setTimeout(()=>{void syncHeroDetails(ids).then(()=>{if(detailRoster===signature)warm();});},120);
+  };
 
   const resetBattle=()=>{
-    leavePending=false;detailRoster='';void syncHeroDetails([]);training.reset();input.resetSession();renderer.resetSession();hud.leaveGame();lobby.show();
+    leavePending=false;detailRoster='';clearTimeout(detailTimer);clearBattleSpriteWarmup();void syncHeroDetails([]);training.reset();input.resetSession();renderer.resetSession();hud.leaveGame();lobby.show();
   };
   const net=new NetworkClient({
     onStatus(status){
@@ -52,13 +65,13 @@ function bootBattle(scene:Phaser.Scene){
       }
       lobby.setStatus(status);
     },
-    onBattleInput(data,seq){if(input.inGame)renderer.localPrediction.input(data,seq);},
+    onBattleInput(data,seq){if(input.inGame)renderer.localPrediction.input(data,seq,renderer.getLocalPlayer());},
     onSessionReplaced:()=>lobby.sessionReplaced(),
     onPing(ms){hud.setPing(ms);lobby.setPing(ms);},
     onMessage(msg){
       try{switch(msg.type){
         case 'lobby_welcome':
-          lobby.welcome(msg);hud.setCatalog(msg.champions);return;
+          lobby.welcome(msg);hud.setCatalog(msg.champions);renderer.prepareMap(msg.mapConfig);prepareRoster();return;
         case 'guest_updated':
           lobby.setUsername(msg.username);return;
         case 'room_list':
@@ -74,7 +87,7 @@ function bootBattle(scene:Phaser.Scene){
             if(input.inGame||renderer.localPlayerId!==null||leavePending)resetBattle();
             else lobby.show();
           }
-          return;
+          prepareRoster();return;
         }
         case 'lobby_error':
           leavePending=false;
@@ -82,7 +95,7 @@ function bootBattle(scene:Phaser.Scene){
           return;
         case 'welcome':
           training.authorize(msg.devToolsEnabled===true,lobby.room?.training===true);
-          renderer.localPlayerId=msg.playerId;renderer.map=msg.mapConfig;
+          renderer.localPlayerId=msg.playerId;renderer.map=msg.mapConfig;renderer.prepareMap(msg.mapConfig);
           hud.setCatalog(msg.champions);return;
         case 'lobby_update':
           // Legacy battle-local roster is not the guest/room list.
@@ -101,8 +114,7 @@ function bootBattle(scene:Phaser.Scene){
           if(!input.inGame)return;
           renderer.onSnapshot(msg);input.syncSnapshot(msg.inputAck);
           const me=renderer.getLocalPlayer();
-          const ids=[...new Set([...(me?[me.championId]:[]),...msg.players.filter(p=>!p.trainingDummy).map(p=>p.championId)])];
-          const signature=ids.join(',');if(signature!==detailRoster){detailRoster=signature;void syncHeroDetails(ids);}
+          prepareRoster(msg.players.filter(p=>!p.trainingDummy).map(p=>p.championId));
           hud.updateGameHud(msg,me);training.update(msg,me);return;
         }
       }}finally{artLab?.receive(msg);}
@@ -146,13 +158,14 @@ function bootBattle(scene:Phaser.Scene){
   scene.events.once('shutdown',()=>{
     window.removeEventListener('focus',focus);window.removeEventListener('blur',focus);
     document.removeEventListener('visibilitychange',visibility);
-    hud.destroy();lobby.destroy();training.destroy();renderer.fx.reset();net.disconnect();
+    clearTimeout(detailTimer);hud.destroy();lobby.destroy();training.destroy();renderer.fx.reset();renderer.mapRenderer.dispose();net.disconnect();
   });
   net.connect(defaultWsUrl);
   return {renderer,input,net};
 }
 
-void Promise.all([loadViV2Art(),loadHeroV2Art()]).then(([viOk,rosterOk])=>{
+void Promise.all([loadViV2Art(),loadHeroV2Art(),loadWorldUnitArt()]).then(([viOk,rosterOk,worldOk])=>{
+  if(!worldOk)console.warn('World unit V2 artwork unavailable; using missing-asset markers.');
   if(!viOk||!rosterOk)console.warn('Some V2 sprites are unavailable; using temporary missing texture markers.');
   const game=new Phaser.Game({
   type:Phaser.CANVAS,
@@ -163,7 +176,11 @@ void Promise.all([loadViV2Art(),loadHeroV2Art()]).then(([viOk,rosterOk])=>{
   scale:{mode:Phaser.Scale.NONE,zoom:1/rasterDensity},
   scene:[BattleScene],
 });
-  const resize=()=>game.scale.resize(Math.round(window.innerWidth*rasterDensity),Math.round(window.innerHeight*rasterDensity));
+  const resize=()=>{
+    const density=renderDensity(window.innerWidth,window.innerHeight);
+    if(density!==rasterDensity){rasterDensity=density;(game.scene.getScene('battle') as BattleScene).setRasterDensity(density);game.scale.setZoom(1/density);}
+    game.scale.resize(Math.round(window.innerWidth*density),Math.round(window.innerHeight*density));
+  };
   game.events.once(Phaser.Core.Events.READY,()=>window.addEventListener('resize',resize));
   game.events.once(Phaser.Core.Events.DESTROY,()=>window.removeEventListener('resize',resize));
 });

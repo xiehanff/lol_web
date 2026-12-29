@@ -21,15 +21,15 @@ export function bushFoliageRuns(w:number,h:number,id:string){
   const random=seededRandom(id+'/outline');
   const phase=random()*Math.PI*2,phase2=random()*Math.PI*2;
   const depth=(p:number,a:number,b:number,max:number)=>Math.min(max,Math.round(
-    2.5+2.5*Math.sin(p*.16+a)+1.7*Math.sin(p*.41+b)+1.2*Math.cos(p*.7+a),
+    5.5+4.8*Math.sin(p*.082+a)+3.2*Math.sin(p*.24+b)+1.2*Math.cos(p*.64+a),
   ));
-  const top=Array.from({length:w},(_,x)=>Math.max(1,depth(x,phase,phase2,Math.floor(h/5))));
-  const bottom=Array.from({length:w},(_,x)=>Math.max(1,depth(x,phase2,phase,Math.floor(h/5))));
+  const top=Array.from({length:w},(_,x)=>Math.max(1,depth(x,phase,phase2,Math.floor(h/4))));
+  const bottom=Array.from({length:w},(_,x)=>Math.max(1,depth(x,phase2,phase,Math.floor(h/4))));
   const runs:{x:number;y:number;width:number}[]=[];
   for(let y=1;y<h-1;y++){
     const corner=Math.max(0,6-Math.min(y,h-y-1));
-    const l=Math.min(Math.floor(w/4),corner+Math.max(1,depth(y,phase,phase2,8)));
-    const r=Math.max(l,w-Math.min(Math.floor(w/4),corner+Math.max(1,depth(y,phase2,phase,8))));
+    const l=Math.min(Math.floor(w/4),corner+Math.max(1,depth(y,phase,phase2,13)));
+    const r=Math.max(l,w-Math.min(Math.floor(w/4),corner+Math.max(1,depth(y,phase2,phase,13))));
     let start=-1;
     for(let x=l;x<=r;x++){
       const inside=x<r&&y>=top[x]&&y<h-bottom[x];
@@ -45,11 +45,11 @@ interface Blade {
   body:string;shade:string;edge:string;frost:boolean;
 }
 const FOLIAGE=[
-  ['#214847','#193b3d','#37665d'],
-  ['#306052','#224a45','#487c6c'],
-  ['#387260','#28544b','#64a18a'],
-  ['#477b68','#315d56','#7aaf99'],
-  ['#355e57','#24484a','#548579'],
+  ['#23504e','#153a3c','#46766c'],
+  ['#416a5a','#263f40','#779589'],
+  ['#2d6158','#204543','#4d8c79'],
+  ['#547962','#32514b','#94ad96'],
+  ['#326159','#224649','#669582'],
 ] as const;
 
 function paintBlade(ctx:CanvasRenderingContext2D,blade:Blade,wind:number){
@@ -73,7 +73,7 @@ function buildTexture(b:Bush,wind:number):HTMLCanvasElement{
   const canvas=document.createElement('canvas');
   canvas.width=Math.max(1,Math.ceil(b.w/PIXEL_SCALE));
   canvas.height=Math.max(1,Math.ceil(b.h/PIXEL_SCALE));
-  const ctx=canvas.getContext('2d')!;
+  const ctx=canvas.getContext('2d',{willReadFrequently:true})!;
   const w=canvas.width,h=canvas.height,rand=seededRandom(b.id);
   const integer=(lo:number,hi:number)=>lo+Math.floor(rand()*(hi-lo+1));
   const rect=(x:number,y:number,ww:number,hh:number,color:string)=>{
@@ -84,72 +84,91 @@ function buildTexture(b:Bush,wind:number):HTMLCanvasElement{
   // and sway naturally inside the authoritative rectangle.
   const runs=bushFoliageRuns(w,h,b.id);
   const inside=new Uint8Array(w*h);
-  rect(0,0,w,h,'rgba(45,80,74,0.25)');
+  rect(0,0,w,h,'rgba(36,85,80,0.18)');
   ctx.save();ctx.beginPath();
   for(const run of runs){
     ctx.rect(run.x,run.y,run.width,1);
     inside.fill(1,run.y*w+run.x,run.y*w+run.x+run.width);
   }
   ctx.clip();
-  rect(0,0,w,h,'#234846');
-  const soil=['#1c3f3f','#244e49','#29534d','#305750','#203f42'];
-  for(let i=0;i<w*h/15;i++){
-    const x=integer(0,w-1),y=integer(0,h-1),width=integer(2,7);
-    rect(x,y,width,integer(1,3),soil[integer(0,soil.length-1)]);
+  rect(0,0,w,h,'#193b3c');
+  // Sculpt broad irregular vegetation mounds, with a dark foot and lighter
+  // upper-left canopy. Dense foliage should read as a bed of tall plants,
+  // not a tiled square texture. All mounds are clipped to the organic bed.
+  const soil=['#264c46','#2b514c','#355a4f','#3c6155','#234542'];
+  for(let i=0;i<w*h/175;i++){
+    const x=integer(4,w-4),y=integer(4,h-4),rx=integer(5,12),ry=integer(3,8);
+    const col=soil[integer(0,soil.length-1)];
+    for(let dy=-ry;dy<=ry;dy++){
+      const half=Math.max(1,Math.round(rx*Math.sqrt(Math.max(0,1-(dy/ry)**2))));
+      rect(x-half,y+dy,half*2+1,1,dy<ry*.7?col:'#173638');
+      if(dy<0&&half>3)rect(x-half+2,y+dy,Math.max(1,half-1),1,'#476e60');
+    }
   }
   ctx.restore();
   // Distinct tufts rooted inside the organic silhouette; wind-swaying leaf tips
   // remain naturally tapered while still clamped inside the concealment bounds.
   const tufts:{x:number;y:number;blades:Blade[]}[]=[];
   const rooted=(x:number,y:number)=>x>=2&&x<w-2&&y>=2&&y<h-2&&inside[y*w+x]===1;
-  for(let row=1;row<h+8;row+=7){
+  for(let row=6;row<h+8;row+=9){
     const shift=integer(-3,3);
-    for(let col=-2;col<w+5;col+=7){
+    for(let col=-2;col<w+5;col+=9){
       const x=col+shift+integer(-3,3),y=row+integer(-3,3);
       const count=integer(3,5), blades:Blade[]=[];
       for(let n=0;n<count;n++){
         const [body,shade,edge]=FOLIAGE[integer(0,FOLIAGE.length-1)];
         blades.push({
           x:x+integer(-3,3),y:y+integer(-1,2),
-          height:integer(6,14),width:integer(2,4),bend:integer(-8,8),
-          body,shade,edge,frost:rand()<.23,
+          height:integer(7,16)+(rand()<.10?5:0),width:integer(2,5),bend:integer(-9,9),
+          body,shade,edge,frost:rand()<.25,
         });
       }
       if(rooted(x,y))tufts.push({x,y,blades});
     }
   }
   tufts.sort((a,b)=>a.y-b.y);
-  ctx.save();ctx.beginPath();ctx.rect(1,1,Math.max(0,w-2),Math.max(0,h-2));ctx.clip();
+  ctx.save();ctx.beginPath();for(const run of runs)ctx.rect(run.x,run.y,run.width,1);ctx.clip();
   for(const tuft of tufts){
-    rect(tuft.x-4,tuft.y-1,9,3,'#193c3b');
+    rect(tuft.x-5,tuft.y,10,3,'#183537');
+    rect(tuft.x-3,tuft.y+2,7,1,'#152d30');
     for(const blade of tuft.blades)paintBlade(ctx,blade,wind);
   }
   ctx.restore();
-  // Very subtle edge trace, not a hard bright rectangular foliage border.
-  const boundary='rgba(109,153,138,0.25)';
+  // Faint exact footprint trace communicates concealment beyond ragged leaves.
+  const boundary='rgba(95,151,141,0.13)';
   rect(0,0,w,1,boundary);rect(0,h-1,w,1,boundary);
   rect(0,0,1,h,boundary);rect(w-1,0,1,h,boundary);
+  // Materialize deferred Canvas2D drawing here during the idle job. Without
+  // a readback the first gameplay drawImage can flush the full foliage batch.
+  ctx.getImageData(0,0,1,1);
   return canvas;
 }
 
 /** Cache three 2x pixel textures per bush. Only one composited image is drawn
  * per bush/frame; wind shifts the leaf tips by one pixel without fuzzy paths. */
 export class BushArt {
-  private map:MapConfig|null=null;
   private textures=new Map<string,Map<number,HTMLCanvasElement>>();
+  prepare(map:MapConfig):(()=>void)[]{
+    this.textures.clear();
+    const jobs:(()=>void)[]=[];
+    // Build a neutral image for every bush first, then the two wind variants.
+    for(const wind of [0,-1,1])for(const bush of map.bushes){
+      jobs.push(()=>{let frames=this.textures.get(bush.id);if(!frames){frames=new Map();this.textures.set(bush.id,frames);}
+        frames.set(wind,buildTexture(bush,wind));});
+    }
+    return jobs;
+  }
 
   draw(ctx:CanvasRenderingContext2D,map:MapConfig,x:number,y:number,time:number){
-    if(this.map!==map){this.map=map;this.textures.clear();}
     ctx.save();
     ctx.imageSmoothingEnabled=false;
     for(const bush of map.bushes){
-      let frames=this.textures.get(bush.id);
-      if(!frames){frames=new Map();this.textures.set(bush.id,frames);}
+      const frames=this.textures.get(bush.id);
       const wind=WIND[(Math.floor(time*3+bush.x*.005)%WIND.length+WIND.length)%WIND.length];
-      let texture=frames.get(wind);
-      if(!texture){texture=buildTexture(bush,wind);frames.set(wind,texture);}
+      const texture=frames?.get(wind)??frames?.get(0)??frames?.values().next().value;
       ctx.globalAlpha=bushOpacity(bush,x,y);
-      ctx.drawImage(texture,bush.x,bush.y,bush.w,bush.h);
+      if(texture)ctx.drawImage(texture,bush.x,bush.y,bush.w,bush.h);
+      else {ctx.fillStyle='#28534d';ctx.fillRect(bush.x,bush.y,bush.w,bush.h);}
     }
     ctx.restore();
   }

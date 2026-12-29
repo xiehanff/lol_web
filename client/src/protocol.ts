@@ -1,6 +1,6 @@
 export type ChampionId = 'vayne' | 'malphite' | 'vi' | 'blitzcrank' | 'lux' | 'ashe' | 'annie' | 'xinzhao' | 'garen' | 'leesin' | 'swain' | 'ahri' | 'lucian' | 'missfortune' | 'jinx' | 'tryndamere' | 'pantheon' | 'syndra' | 'veigar' | 'akali' | 'masteryi' | 'maokai' | 'leona' | 'morgana' | 'braum';
 export type Team = 'blue' | 'red';
-export type MinionKind='melee'|'caster'|'cannon';
+export type MinionKind='melee'|'caster'|'cannon'|'super';
 export type SkillKey = 'Q' | 'W' | 'E' | 'R';
 export type SummonerId = 'flash'|'ghost'|'barrier'|'exhaust'|'snowball';
 export type SummonerSlot = 'D'|'F';
@@ -28,7 +28,7 @@ export interface MapConfig {
   redFountain: { x1: number; y1: number; x2: number; y2: number; spawnX: number; spawnY: number };
   bushes: { id: string; x: number; y: number; w: number; h: number }[];
   relics: { id: string; x: number; y: number }[];
-  structures: { id: string; team: Team; kind: 'turret' | 'nexus'; x: number; y: number; radius: number }[];
+  structures: { id: string; team: Team; kind: 'turret' | 'nexus' | 'inhibitor'; x: number; y: number; radius: number }[];
 }
 
 export interface LobbyPlayerDTO {
@@ -63,6 +63,7 @@ export interface SkillGeometry {
   wallMargin?:number;
 }
 export interface SnapshotSkillState {
+  moveWhileCasting?:boolean;
   heldKind?:'sphere'|'minion';
   heldMinionKind?:MinionKind;
   geometry?: SkillGeometry;
@@ -243,7 +244,7 @@ export interface SnapshotMinion {
 export interface SnapshotStructure {
   id: string;
   team: Team;
-  kind: 'turret' | 'nexus';
+  kind: 'turret' | 'nexus' | 'inhibitor';
   x: number;
   y: number;
   radius: number;
@@ -255,7 +256,10 @@ export interface SnapshotStructure {
   targetId: string | null;
 }
 
+export interface ProjectileLaunch {tick:number;x:number;y:number;fromCaster:boolean;facing?:number;distance?:number;championId?:ChampionId;targetKind?:'player'|'minion'|'structure'}
 export interface SnapshotProjectile {
+  launch?:ProjectileLaunch;
+  endedAtTick?:number;
   id: string;
   kind: 'vayne_aa' | 'vayne_e' | 'malphite_q' | 'turret_shot' | 'minion_shot' | 'hero_homing' | 'hero_aa' | 'hero_skillshot';
   visual?:string;
@@ -350,6 +354,8 @@ export interface SnapshotMessage {
   minions: SnapshotMinion[];
   structures: SnapshotStructure[];
   projectiles: SnapshotProjectile[];
+  /** Recent authoritative terminal positions for delayed visual playback only. */
+  projectileEnds?: SnapshotProjectile[];
   zones?:SnapshotZone[];
   relics: SnapshotRelic[];
   effects: VfxEvent[];

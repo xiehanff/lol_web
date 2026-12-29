@@ -14,6 +14,7 @@ export class PositionInterpolator {
   private time:number|null=null;
   private jitterMs=0;
   private receivedAt?:number;
+  get playbackTick():number{return this.time??this.frames.at(-1)?.tick??0;}
   get targetDelayTicks():number{return Math.min(4,2+this.jitterMs/(1000/30));}
   push(tick:number, points:Map<string,Position>,receivedAt?:number):void {
     const last=this.frames.at(-1);

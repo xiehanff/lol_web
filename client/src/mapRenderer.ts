@@ -1,10 +1,15 @@
 import type { MapConfig, SnapshotRelic } from './protocol';
 import {BushArt} from './bushArt';
+import {IdleWarmup} from './idleWarmup';
 import {drawBridgeFloorDetails} from './bridgeFloorArt';
+import {drawAbyss,drawBridgeDeck,drawBridgeElevation} from './bridgeDepthArt';
 
 export class MapRenderer {
   private bgCanvas: HTMLCanvasElement | null = null;
-  private builtMap:MapConfig|null=null;
+  private requestedMap:MapConfig|null=null;
+  private mapKey='';
+  private placeholder:HTMLCanvasElement|null=null;
+  private readonly warmup=new IdleWarmup();
   private readonly bushArt=new BushArt();
   private snowflakes: { x: number; y: number; s: number; vx: number; vy: number; a: number }[] = [];
 
@@ -21,10 +26,24 @@ export class MapRenderer {
     }
   }
 
-  getBackground(map: MapConfig): HTMLCanvasElement {
-    if (this.bgCanvas && this.builtMap===map) return this.bgCanvas;
-    this.builtMap=map;
+  prepare(map:MapConfig,onReady?:(canvas:HTMLCanvasElement)=>void):void{
+    if(this.requestedMap===map)return;
+    this.requestedMap=map;
+    // Lobby and battle welcome deserialize equivalent static map objects.
+    const key=JSON.stringify(map);if(key===this.mapKey)return;
+    this.mapKey=key;this.bgCanvas=null;this.placeholder=null;
     for(const flake of this.snowflakes){flake.x=Math.random()*map.worldW;flake.y=Math.random()*map.worldH;}
+    this.warmup.replace([()=>{const canvas=this.buildBackground(map);this.bgCanvas=canvas;onReady?.(canvas);},...this.bushArt.prepare(map)]);
+  }
+  dispose():void{this.warmup.replace([]);}
+  getBackground(map:MapConfig):HTMLCanvasElement{
+    this.prepare(map);
+    if(this.bgCanvas)return this.bgCanvas;
+    if(!this.placeholder){const c=document.createElement('canvas');c.width=64;c.height=32;const ctx=c.getContext('2d')!;
+      ctx.fillStyle='#101d31';ctx.fillRect(0,0,64,32);ctx.fillStyle='#405463';ctx.fillRect(map.bridgeLeft/map.worldW*64,map.bridgeTop/map.worldH*32,(map.bridgeRight-map.bridgeLeft)/map.worldW*64,(map.bridgeBottom-map.bridgeTop)/map.worldH*32);this.placeholder=c;}
+    return this.placeholder;
+  }
+  private buildBackground(map: MapConfig): HTMLCanvasElement {
     // Render at 1/2 resolution then scale 2x with imageSmoothingEnabled=false for crisp pixel art!
     const scale = 2;
     const w = Math.floor(map.worldW / scale);
@@ -43,51 +62,13 @@ export class MapRenderer {
     const rect = (x:number,y:number,ww:number,hh:number,color:string) => {
       ctx.fillStyle=color;ctx.fillRect(Math.round(x),Math.round(y),Math.round(ww),Math.round(hh));
     };
-    // Deterministic rock, ice and snow preserve the same map across clients.
-    let seed=75281;
-    const rand=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
-    const pick=(colors:string[])=>colors[Math.floor(rand()*colors.length)];
-    rect(0,0,w,h,'#101d31');
-    for(let y=0;y<h;y+=5){
-      const depth=Math.max(0,1-Math.abs(y-midY)/(h*.58));
-      rect(0,y,w,5,`rgb(${Math.round(10+depth*10)},${Math.round(20+depth*18)},${Math.round(34+depth*27)})`);
-    }
-    // Cliff silhouettes and icicle terraces outside the playable wall.
-    for(let i=0;i<160;i++){
-      const x=rand()*w, y=i%2?bot+18+rand()*(h-bot):rand()*Math.max(2,top-16);
-      const width=10+rand()*45, height=7+rand()*26;
-      rect(x,y,width,height,pick(['#14283e','#1a3048','#203b54','#11253b']));
-      rect(x+2,y,width*.65,2,'#294a62');
-      if(i%5===0)rect(x+width*.25,y+2,3,height+5,'#42647a');
-    }
-    // Bridge body and shadow ledge.
-    rect(left-7,top-13,right-left+14,bot-top+33,'#0b1727');
-    rect(left-3,bot,right-left+6,20,'#26394d');
-    for(let x=left;x<right;x+=48){
-      rect(x,bot+5,24,14,'#1a2a3e');rect(x+2,bot+5,21,3,'#43576b');
-      rect(x+27,bot+4,18,18,'#122236');
-    }
-    // A muted, deliberately low-contrast lane makes silhouettes and hit VFX easy to read.
+    const bounds={left,right,top,bottom:bot,worldW:w,worldH:h};
+    drawAbyss(rect,bounds);
+    // Perspective flagstones and a raised side silhouette separate the actual
+    // walkable deck from the inaccessible face and ravine.
     ctx.save();ctx.beginPath();ctx.rect(left,top,right-left,bot-top);ctx.clip();
-    rect(left,top,right-left,bot-top,'#263a4d');
-    const stones=['#405463','#40515f','#455967','#3a5060','#435764','#3e525f','#495b67'];
-    const tileW=28,tileH=22;
-    for(let row=0,ty=top;ty<bot;ty+=tileH,row++){
-      const shift=row%2?tileW/2:0;
-      for(let tx=left-tileW;tx<right;tx+=tileW){
-        const x=tx+shift,nearEdge=Math.min(ty-top,bot-ty)<26;
-        rect(x+1,ty+1,tileW-2,tileH-2,pick(stones));
-        rect(x+2,ty+1,tileW-4,1,'#536a76');
-        rect(x+2,ty+tileH-2,tileW-4,1,'#314655');
-        const n=rand();
-        if(n<.09){rect(x+4,ty+5,6,1,'#2c4254');rect(x+9,ty+5,1,5,'#2c4254');rect(x+9,ty+9,5,1,'#2c4254');}
-        if(n>.89||nearEdge&&n>.60){
-          rect(x+3,ty+2,8+rand()*6,3,'#708b99');rect(x+4,ty+2,6,1,'#afc4ca');
-        }
-        if(n>.5&&n<.66)rect(x+5,ty+8,3,2,'#526976');
-      }
-    }
-    drawBridgeFloorDetails(rect,{left,right,top,bottom:bot,tileW,tileH});
+    drawBridgeDeck(ctx,rect,bounds);
+    drawBridgeFloorDetails(rect,{left,right,top,bottom:bot,tileW:62,tileH:35});
     // Broken frost fractures and carved road markers.
     for(let x=left+25;x<right;x+=95){
       rect(x,midY-3,12,2,'#657c86');rect(x+5,midY-7,2,11,'#657c86');
@@ -121,28 +102,8 @@ export class MapRenderer {
     }
     for(const r of map.relics){const x=r.x/scale,y=r.y/scale;diamond(x,y,18,'#24394a');diamond(x,y,15,'#6f8e94');diamond(x,y,12,'#345663');diamond(x,y,5,'#72b7b3');}
     ctx.restore();
-    // Parapets mark the exact server x/y bounds, with stepped masonry and icy snow caps.
-    for(const isTop of [true,false]){
-      const y=isTop?top:bot;
-      rect(left,isTop?y-19:y,right-left,18,'#1a2e43');
-      rect(left,isTop?y-17:y+2,right-left,12,'#526f83');
-      for(let x=left;x<right;x+=31){
-        const blockW=Math.min(28,right-x);if(blockW<=0)continue;
-        rect(x+1,isTop?y-19:y+1,blockW,8,'#658698');
-        rect(x+2,isTop?y-19:y+1,blockW-2,3,'#c0dbe0');
-        rect(x+4,isTop?y-14:y+6,blockW-7,4,'#86a5b5');
-        if(Math.floor(x/31)%7===0){
-          rect(x+5,isTop?y-25:y+12,17,9,'#334e66');rect(x+7,isTop?y-25:y+12,13,3,'#b5dce2');
-          rect(x+12,isTop?y-27:y+17,4,6,'#77c9e3');
-        }
-      }
-      rect(left,y-(isTop?1:0),right-left,1,'#bdd2d9');
-    }
-    for(const x of [left-7,right]){
-      rect(x,top,7,bot-top,'#263e54');rect(x+1,top,2,bot-top,'#a0bcc8');
-    }
+    drawBridgeElevation(rect,bounds);
 
-    this.bgCanvas = c;
     return c;
   }
 

@@ -246,7 +246,7 @@ export interface StructureEntity {
   kind: 'structure';
   id: string;
   team: Team;
-  structureType: 'turret' | 'nexus';
+  structureType: 'turret' | 'nexus' | 'inhibitor';
   protectedBy: string[];
   contributors:Set<string>;
   x: number;
@@ -269,6 +269,7 @@ export interface StructureEntity {
 export type CombatUnit = PlayerEntity | MinionEntity | StructureEntity;
 
 export interface ProjectileEntity {
+  visualLaunch?:import('./protocol.js').ProjectileLaunch;
   followEpoch?:number|null;
   ownerLife?:PlayerEntity['heroState'];
   id: string;

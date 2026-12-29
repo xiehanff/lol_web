@@ -1,3 +1,4 @@
+import {softDisc} from './skillVisualField';
 import type {GameRenderer,ActiveVfx} from './renderer';
 import type {SnapshotProjectile,SnapshotZone,SkillGeometry} from './protocol';
 
@@ -25,8 +26,8 @@ export function drawSwainV2Zone(owner:GameRenderer,g:CanvasRenderingContext2D,z:
   if(!['swain_w','swain_w_vision','swain_r'].includes(z.visual))return false;
   const r=z.radius,t=clamp(z.remaining/z.duration),clock=owner.animClock;
   g.save();g.translate(z.x,z.y);
-  disk(g,r,z.visual==='swain_r'?'rgba(103,19,45,.13)':'rgba(107,22,47,.12)');
-  ring(g,r,z.visual==='swain_w_vision'?'#ad718c':crimson,1.8);
+  softDisc(g,0,0,r,crimson,.20);
+  if(z.visual==='swain_w')ring(g,r,crimson,1.8);
   if(z.visual==='swain_r'){
     for(let i=0;i<12;i++){const a=clock*1.3+i*tau/12,k=.56+.26*Math.sin(clock*2+i);feather(g,Math.cos(a)*r*k,Math.sin(a)*r*k,a+Math.PI,6);}
     for(let i=0;i<4;i++){const a=clock*.85+i*tau/4;ring(g,r-8,light,2,a,a+.55);}
@@ -34,7 +35,7 @@ export function drawSwainV2Zone(owner:GameRenderer,g:CanvasRenderingContext2D,z:
     ring(g,r*(.2+.8*t),'#f395ae',2.5);eye(g,r,1-t);
     for(let i=0;i<8;i++){const a=i*tau/8;feather(g,Math.cos(a)*r*.82,Math.sin(a)*r*.82,a+Math.PI,5);}
   }else{g.globalAlpha=.5;eye(g,r,.3);g.globalAlpha=1;}
-  ring(g,Math.max(1,r-3),light,2,-Math.PI/2,t*tau-Math.PI/2);
+  if(z.visual==='swain_w')ring(g,Math.max(1,r-3),light,2,-Math.PI/2,t*tau-Math.PI/2);
   g.restore();return true;
 }
 /** Claw is aligned to the renderer's existing projectile transform. */
@@ -60,7 +61,7 @@ export function drawSwainV2Burst(g:CanvasRenderingContext2D,v:ActiveVfx,progress
       if(v.visual==='swain_e')for(let i=0;i<5;i++)feather(g,len*(i+.25)/5,0,Math.PI,Math.min(r*.6,6));
     }
   }else{
-    disk(g,r,'rgba(139,27,62,.15)');ring(g,r,crimson,2);ring(g,r*(.2+.75*p),light,3);
+    softDisc(g,0,0,r,crimson,.25);ring(g,r*(.2+.70*p),light,3);
     const n=v.visual==='swain_p'?6:12;
     for(let i=0;i<n;i++){const a=i*tau/n+p*.5,d=r*(v.visual==='swain_p'?.9-.7*p:.24+.62*p);feather(g,Math.cos(a)*d,Math.sin(a)*d,a+(v.visual==='swain_p'?Math.PI:0),Math.min(8,r*.11));}
   }

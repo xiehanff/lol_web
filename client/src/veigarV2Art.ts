@@ -1,3 +1,4 @@
+import {softDisc} from './skillVisualField';
 import type {SnapshotProjectile,SnapshotZone} from './protocol';
 import type {ActiveVfx} from './renderer';
 const LIGHT='#f0d4ff',CORE='#b580ff',DARK='#39245f',tau=Math.PI*2;
@@ -30,7 +31,7 @@ export function drawVeigarV2Meteor(ctx:CanvasRenderingContext2D,z:SnapshotZone,c
 export function drawVeigarV2Burst(ctx:CanvasRenderingContext2D,v:ActiveVfx,progress:number):boolean{
  if(v.visual!=='veigar_w')return false;const r=v.radius,t=clamp(progress);if(!(r>0))return true;
  ctx.save();ctx.translate(v.x,v.y);ctx.globalAlpha=1-t;
- circle(ctx,r);ctx.fillStyle='rgba(165,92,247,.24)';ctx.fill();ctx.strokeStyle=CORE;ctx.lineWidth=2;ctx.stroke();ctx.clip();
+ softDisc(ctx,0,0,r,CORE,.27);circle(ctx,r);ctx.clip();
  ctx.strokeStyle=CORE;ctx.lineWidth=8;circle(ctx,r*(.18+.76*t));ctx.stroke();
  ctx.strokeStyle=LIGHT;ctx.lineWidth=2;circle(ctx,r*(.18+.76*t));ctx.stroke();
  for(let i=0;i<14;i++){const a=i*tau/14+t*.4,d=r*(.18+.72*t)*(.7+.3*(i%3)/2);ctx.fillStyle=i%2?CORE:LIGHT;rune(ctx,Math.cos(a)*d,Math.sin(a)*d,Math.max(2,6*(1-t)));ctx.fill();}

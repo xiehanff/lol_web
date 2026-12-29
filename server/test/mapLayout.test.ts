@@ -4,7 +4,7 @@ import {getMapConfig, LANE_Y, RELIC_PICKUP_RADIUS} from '../src/constants.js';
 
 test('narrow bridge preserves longitudinal layout and has mirrored, reachable cover',()=>{
   const m=getMapConfig();
-  assert.equal(m.worldW,6000);
+  assert.equal(m.worldW,7200);
   assert.equal(m.bridgeBottom-m.bridgeTop,800);
   assert.equal(m.bushes.length,8);
   assert.equal(new Set(m.bushes.map(b=>b.id)).size,m.bushes.length);
@@ -19,5 +19,6 @@ test('narrow bridge preserves longitudinal layout and has mirrored, reachable co
     assert.ok(!m.bushes.some(b=>r.x>=b.x&&r.x<=b.x+b.w&&r.y>=b.y&&r.y<=b.y+b.h));
   }
   assert.equal(m.structures.filter(s=>s.kind==='turret').length,8);
+  assert.equal(m.structures.filter(s=>s.kind==='inhibitor').length,2);
   for(const s of m.structures)assert.ok(s.y-s.radius>=m.bridgeTop&&s.y+s.radius<=m.bridgeBottom);
 });

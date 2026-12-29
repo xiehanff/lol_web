@@ -1,3 +1,4 @@
+import {softDisc} from './skillVisualField';
 import type {SnapshotProjectile,SnapshotPlayer} from './protocol';
 import type {ActiveVfx,InterpPos} from './renderer';
 import {particle} from './skillFxParticle';
@@ -40,7 +41,7 @@ export function drawLeeV2Burst(ctx:CanvasRenderingContext2D,v:ActiveVfx,t0:numbe
       particle(ctx,fxTheme(v.visual),Math.cos(a)*d,Math.sin(a)*d,4,a);
     }
     ctx.restore();
-    ctx.strokeStyle=v.visual==='leesin_w'?light:chi;ctx.lineWidth=1.4;arc(ctx,r);ctx.stroke();
+    softDisc(ctx,0,0,r,v.visual==='leesin_w'?light:chi,.24);
   }else{ctx.restore();return false;}
   ctx.restore();return true;
 }

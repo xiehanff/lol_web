@@ -1,3 +1,4 @@
+import {softDisc} from './skillVisualField';
 import type {ActiveVfx} from './renderer';
 import type {SnapshotProjectile,SnapshotZone} from './protocol';
 const EDGE='#d6afff',VIOLET='#a674ff',DARK='#251333',tau=Math.PI*2;
@@ -37,11 +38,11 @@ export function drawSyndraV2Burst(ctx:CanvasRenderingContext2D,v:ActiveVfx,progr
   const t=clamp(progress),r=v.radius;if(!(r>0))return true;ctx.save();ctx.translate(v.x,v.y);ctx.globalAlpha=1-t;
   if(v.visual==='syndra_e'){
     const half=v.halfAngle??0;if(!(half>0)){ctx.restore();return true;}
-    ctx.rotate(v.angle??0);ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,r,-half,half);ctx.closePath();ctx.fillStyle='rgba(137,75,210,.20)';ctx.fill();ctx.strokeStyle=EDGE;ctx.lineWidth=1.5;ctx.stroke();ctx.clip();
+    ctx.rotate(v.angle??0);ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,r,-half,half);ctx.closePath();ctx.clip();softDisc(ctx,0,0,r,VIOLET,.25);
     for(let i=0;i<3;i++){const d=r*clamp(.2+t*1.1-i*.16);if(d>0){ctx.strokeStyle=[EDGE,VIOLET,'#62409a'][i];ctx.lineWidth=[2,8,13][i];ctx.beginPath();ctx.arc(0,0,d,-half,half);ctx.stroke();}}
     for(let i=0;i<12;i++){const a=(i/11*2-1)*half*.91,d=r*(.18+.74*t)*(.65+.3*(i%3)/2);ctx.fillStyle=EDGE;diamond(ctx,Math.cos(a)*d,Math.sin(a)*d,2);ctx.fill();}
   }else{
-    circle(ctx,r);ctx.fillStyle='rgba(137,75,210,.23)';ctx.fill();ctx.strokeStyle=EDGE;ctx.lineWidth=1.5;ctx.stroke();ctx.clip();
+    softDisc(ctx,0,0,r,VIOLET,.25);circle(ctx,r);ctx.clip();
     ctx.strokeStyle=VIOLET;ctx.lineWidth=7;circle(ctx,r*(.20+.72*t));ctx.stroke();ctx.strokeStyle=EDGE;ctx.lineWidth=2;circle(ctx,r*(.20+.72*t));ctx.stroke();
     for(let i=0;i<12;i++){const a=i*tau/12+t*.7,d=r*(.16+.73*t);ctx.fillStyle=i%2?EDGE:VIOLET;diamond(ctx,Math.cos(a)*d,Math.sin(a)*d,Math.max(1,3*(1-t)));ctx.fill();}
   }
