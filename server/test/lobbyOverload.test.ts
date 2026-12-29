@@ -22,7 +22,7 @@ test('rate limited peer is detached once even when socket close throws',()=>{
  try{
   for(let i=0;i<250;i++)lobby.message(ws,JSON.stringify({type:'ping',t:0}));
   assert.equal(raw.closes,1);assert.equal(raw.terminates,1);assert.equal(raw.code,1013);
-  assert.equal(lobby.playerCount,0);assert.equal([...room.members.values()][0].connected,false);
+  assert.equal(lobby.playerCount,0);assert.equal(lobby.rooms.has(room.id),false);
   assert.deepEqual(logs.filter(e=>e.event==='peer_rate_limited').map(e=>e.fields),[{roomId:room.id,playerId:undefined}]);
  }finally{lobby.stop();}
 });
@@ -31,8 +31,12 @@ test('input overflow immediately clears retired player queue and permits token r
  const raw=socket(),ws=raw as unknown as WebSocket;
  const msg=(data:object)=>lobby.message(ws,JSON.stringify(data));
  lobby.attach(ws);msg({type:'hello'});const token=raw.sent.find(p=>p.type==='lobby_welcome').resumeToken;
- msg({type:'room_create'});msg({type:'room_ready',ready:true});msg({type:'room_start'});
- const room=[...lobby.rooms.values()][0],game=room.game!,member=[...room.members.values()][0],player=game.players.get(member.playerId!)!;
+ const owner=socket(),ownerWs=owner as unknown as WebSocket;
+ const host=(data:object)=>lobby.message(ownerWs,JSON.stringify(data));
+ lobby.attach(ownerWs);host({type:'hello'});host({type:'room_create'});
+ const room=[...lobby.rooms.values()][0];msg({type:'room_join',roomId:room.id});
+ msg({type:'room_ready',ready:true});host({type:'room_ready',ready:true});host({type:'room_start'});
+ const game=room.game!,member=[...room.members.values()].find(m=>m.guestId!==room.hostId)!,player=game.players.get(member.playerId!)!;
  game.stop();
  try{
   for(let seq=1;seq<=65;seq++)msg({type:'stop',seq});

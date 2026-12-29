@@ -160,11 +160,11 @@ export const lucianKit:HeroKit={
   skillState(p,skill){
     if(skill==='W'){
       const activeTimer=p.alive?p.heroState.lucianWRemaining??0:0;
-      return {active:activeTimer>0,activeTimer};
+      return {active:activeTimer>0,activeTimer,activeDuration:W.speedDuration};
     }
     if(skill==='R'){
       const activeTimer=p.alive?p.heroState.lucianRRemaining??0:0;
-      return {active:activeTimer>0,activeTimer,aimAngle:activeTimer>0?p.heroState.lucianRAngle:undefined};
+      return {active:activeTimer>0,activeTimer,activeDuration:R.duration,aimAngle:activeTimer>0?p.heroState.lucianRAngle:undefined};
     }
     return {};
   },

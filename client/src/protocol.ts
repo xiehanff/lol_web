@@ -74,6 +74,7 @@ export interface SnapshotSkillState {
   maxCharges?: number;
   active?: boolean;
   activeTimer?: number;
+  activeDuration?: number;
   canLevelUp: boolean;
   waitingConsume?: boolean;
 }
@@ -86,6 +87,7 @@ export interface SnapshotSummonerState {
   maxCd:number;
   active?:boolean;
   activeTimer?:number;
+  activeDuration?:number;
   geometry?:SkillGeometry;
   markedCast?:{targetId:string;range:number};
 }
@@ -415,14 +417,14 @@ export interface RoomMember {
 }
 export interface RoomSummary {
   id:string;name:string;status:'waiting'|'playing'|'ended';hostId:string;
-  memberCount:number;connectedCount:number;playingCount:number;maxMembers:number;
+  memberCount:number;connectedCount:number;playingCount:number;maxMembers:number;canResume?:boolean;
 }
 export interface RoomState {
   id:string;name:string;status:RoomSummary['status'];hostId:string;
-  members:RoomMember[];revision:number;maxMembers:number;
+  members:RoomMember[];revision:number;maxMembers:number;training?:boolean;
 }
 export interface LobbyWelcomeMessage {
-  type:'lobby_welcome';guestId:string;resumeToken:string;resumed:boolean;username:string;
+  type:'lobby_welcome';version?:string;guestId:string;resumeToken:string;resumed:boolean;username:string;
   rooms:RoomSummary[];room:RoomState|null;champions:Record<ChampionId,ChampionMeta>;
   mapConfig:MapConfig;availableColors:ThemeColorDef[];devToolsEnabled?:boolean;
 }
@@ -432,9 +434,9 @@ export type LobbyServerMessage=LobbyWelcomeMessage
   |{type:'room_state';room:RoomState|null}
   |{type:'lobby_error';code:string;message:string;action?:string};
 export type LobbyClientMessage=
-  |{type:'hello';resumeToken?:string}
+  |{type:'hello';resumeToken?:string;recoverToken?:string}
   |{type:'guest_name';username:string}
-  |{type:'room_create';name?:string}
+  |{type:'room_create';name?:string;training?:boolean}
   |{type:'room_join';roomId:string}
   |{type:'room_leave'}
   |{type:'room_config';team?:Team;championId?:ChampionId;summoners?:[SummonerId,SummonerId];preferredColorId?:string}

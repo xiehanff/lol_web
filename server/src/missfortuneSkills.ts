@@ -134,9 +134,9 @@ export const missfortuneKit:HeroKit={
   onOrder(p){stopChannel(p);},
   passive(){return {cd:0,maxCd:0,active:true};},
   skillState(p,skill){
-    if(skill==='W')return {active:timer(p,'mfW')>0,activeTimer:timer(p,'mfW')};
+    if(skill==='W')return {active:timer(p,'mfW')>0,activeTimer:timer(p,'mfW'),activeDuration:w.duration};
     if(skill==='R'&&channeling(p))return {
-      active:true,activeTimer:timer(p,'mfChannel'),
+      active:true,activeTimer:timer(p,'mfChannel'),activeDuration:r.duration,
       charges:r.waves[timer(p,'mfRank')]-timer(p,'mfWaves'),
       maxCharges:r.waves[timer(p,'mfRank')],
       aimAngle:timer(p,'mfAngle'),

@@ -95,15 +95,15 @@ export const xinzhaoKit:HeroKit={
     if(skill==='W')return {active:(p.heroState.wThrustAt??0)>0};
     if(skill==='Q'){
       const charges=p.heroState.qCharges??0;
-      return {active:charges>0,activeTimer:p.heroState.qRemaining??0,charges,maxCharges:Q.attackCount};
+      return {active:charges>0,activeTimer:p.heroState.qRemaining??0,activeDuration:Q.duration,charges,maxCharges:Q.attackCount};
     }
     if(skill==='E'){
       const activeTimer=p.heroState.eAsRemaining??0;
-      return {active:activeTimer>0,activeTimer};
+      return {active:activeTimer>0,activeTimer,activeDuration:E.asDuration};
     }
     if(skill==='R'){
       const activeTimer=p.heroState.rRemaining??0;
-      return {active:activeTimer>0,activeTimer};
+      return {active:activeTimer>0,activeTimer,activeDuration:R.duration};
     }
     return {};
   },

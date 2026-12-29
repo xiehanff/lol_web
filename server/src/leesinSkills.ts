@@ -197,16 +197,16 @@ export const leesinKit:HeroKit={
   },
   skillState(p,skill){
     if(skill==='Q'&&p.heroTarget&&remaining(p,'leeQRemaining')>0){
-      return {active:true,activeTimer:remaining(p,'leeQRemaining'),cd:0,manaCost:Q.recastMana,
+      return {active:true,activeTimer:remaining(p,'leeQRemaining'),activeDuration:Q.recastWindow,cd:0,manaCost:Q.recastMana,
         geometry:{kind:'target',range:Q.recastRange},markedCast:{targetId:p.heroTarget,range:Q.recastRange}};
     }
     if(skill==='W'){
       const recast=remaining(p,'leeWRemaining'),lifesteal=remaining(p,'leeWLifestealRemaining');
-      if(recast>0)return {active:true,activeTimer:recast,cd:0,manaCost:W.recastMana,geometry:undefined};
-      if(lifesteal>0)return {active:true,activeTimer:lifesteal};
+      if(recast>0)return {active:true,activeTimer:recast,activeDuration:W.recastWindow,cd:0,manaCost:W.recastMana,geometry:undefined};
+      if(lifesteal>0)return {active:true,activeTimer:lifesteal,activeDuration:W.lifestealDuration};
     }
     if(skill==='E'&&remaining(p,'leeERemaining')>0){
-      return {active:true,activeTimer:remaining(p,'leeERemaining'),cd:0,manaCost:E.recastMana,
+      return {active:true,activeTimer:remaining(p,'leeERemaining'),activeDuration:E.recastWindow,cd:0,manaCost:E.recastMana,
         geometry:{kind:'area',range:E.recastRange}};
     }
     return {};

@@ -101,3 +101,10 @@
  .room-start-footer p{font-size:11px;}
  .room-start-footer .pixel-btn{padding:7px 12px;font-size:13px;letter-spacing:0;}
 }
+
+.training-entry {
+  display:flex;align-items:center;justify-content:space-between;gap:12px;
+  margin-top:12px;padding:10px 12px;border:1px solid #775e38;background:#242b39;
+}
+.training-entry small{display:block;margin-top:4px;color:#b4c4d6;}
+.training-entry strong{color:#ffe0a8;}

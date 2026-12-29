@@ -151,9 +151,9 @@ export const akaliKit:HeroKit={
   passive(p){const armed=n(p,'akaliP')>0;return {cd:0,maxCd:0,active:armed,stacks:armed?2:n(p,'akaliRing')>0?1:0,maxStacks:2};},
   requiresMobility(p,skill){return skill==='E'||skill==='R';},
   skillState(p,skill){
-    if(skill==='W')return {active:n(p,'akaliW')>0,activeTimer:n(p,'akaliW')};
-    if(skill==='E'&&n(p,'akaliE')>0&&p.heroTarget)return {active:true,activeTimer:n(p,'akaliE'),cd:0,manaCost:E.recastMana,geometry:{kind:'target',range:E.recastRange},markedCast:{targetId:p.heroTarget,range:E.recastRange}};
-    if(skill==='R'&&n(p,'akaliR')>0)return {active:true,activeTimer:n(p,'akaliR'),cd:n(p,'akaliRDelay'),manaCost:0,charges:1,maxCharges:2,geometry:{kind:'dash',range:R.recastRange,corridorRadius:R.corridorRadius}};
+    if(skill==='W')return {active:n(p,'akaliW')>0,activeTimer:n(p,'akaliW'),activeDuration:p.heroState.akaliWDuration??W.duration[Math.max(0,p.ranks.W-1)]};
+    if(skill==='E'&&n(p,'akaliE')>0&&p.heroTarget)return {active:true,activeTimer:n(p,'akaliE'),activeDuration:E.recastWindow,cd:0,manaCost:E.recastMana,geometry:{kind:'target',range:E.recastRange},markedCast:{targetId:p.heroTarget,range:E.recastRange}};
+    if(skill==='R'&&n(p,'akaliR')>0)return {active:true,activeTimer:n(p,'akaliR'),activeDuration:R.recastWindow,cd:n(p,'akaliRDelay'),manaCost:0,charges:1,maxCharges:2,geometry:{kind:'dash',range:R.recastRange,corridorRadius:R.corridorRadius}};
     return {};
   },
   cast(room,p,skill,tx,ty,rIdx,targetId){
@@ -169,7 +169,7 @@ export const akaliKit:HeroKit={
     }
     if(skill==='W'){
       if(!beginCast(p,'W',W.mana,W.cd[rIdx]))return false;
-      const state=p.heroState;removeZone(room,p,'akali_smoke');state.akaliW=W.duration[rIdx];state.akaliWX=p.x;state.akaliWY=p.y;
+      const state=p.heroState;removeZone(room,p,'akali_smoke');state.akaliW=W.duration[rIdx];state.akaliWDuration=W.duration[rIdx];state.akaliWX=p.x;state.akaliWY=p.y;
       p.mp=Math.min(p.stats.maxMp,p.mp+W.energyRestore);
       addZone(room,p,{x:p.x,y:p.y,radius:W.radius,duration:W.duration[rIdx],visual:'akali_smoke',cancelWhenOwnerReset:true});
       updateSmoke(room,p);return true;

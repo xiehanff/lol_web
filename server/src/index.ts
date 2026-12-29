@@ -1,4 +1,5 @@
 import http from 'node:http';
+import {GAME_VERSION} from './gameVersion.js';
 import {getLanIps,lanGameUrls} from './lanAddresses.js';
 import { WebSocketServer } from 'ws';
 import { LobbyCoordinator } from './lobbyCoordinator.js';
@@ -38,6 +39,7 @@ const server = http.createServer((req, res) => {
       JSON.stringify({
         ok: true,
         game: '嚎哭深渊 · 像素大乱斗',
+        version:GAME_VERSION,
         port: PORT,
         lanIps,
         players: lobby.playerCount,rooms:lobby.roomCount,network:lobby.networkMetrics,
@@ -60,10 +62,10 @@ wss.on('connection',(ws,req)=>{
 });
 
 server.listen(PORT, HOST, () => {
-  logger.log('server_started',{port:PORT,mode:production?'prd':'dev',pid:process.pid});
+  logger.log('server_started',{port:PORT,version:GAME_VERSION,mode:production?'prd':'dev',pid:process.pid});
   const ips = getLanIps();
   console.log('===============================================');
-  console.log('  嚎哭深渊 · 像素大乱斗 服务器已启动');
+  console.log('  嚎哭深渊 · 像素大乱斗 v'+GAME_VERSION+' 服务器已启动');
   if(production){
     console.log(`  本机游戏: http://localhost:${PORT}`);
     const urls=lanGameUrls(PORT,HOST,ips);

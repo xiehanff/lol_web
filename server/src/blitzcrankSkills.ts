@@ -153,11 +153,11 @@ export const blitzcrankKit: HeroKit = {
   skillState(p, skill) {
     if (skill === 'W') {
       const activeTimer = state(p, 'overdrive');
-      return { active: activeTimer > 0, activeTimer };
+      return { active: activeTimer > 0, activeTimer, activeDuration:W.duration };
     }
     if (skill === 'E') {
       const activeTimer = state(p, 'powerFist');
-      return { active: activeTimer > 0, activeTimer };
+      return { active: activeTimer > 0, activeTimer, activeDuration:E.duration };
     }
     if (skill === 'R') return { active: p.ranks.R > 0 && p.cooldowns.R <= 0 };
     return {};

@@ -284,11 +284,11 @@ export const ahriKit: HeroKit = {
 
   skillState(p, skill) {
     if (skill === 'W' && Math.max(state(p, W_TIMER), state(p, W_SPEED)) > 0) {
-      return { active: true, activeTimer: Math.max(state(p, W_TIMER), state(p, W_SPEED)), charges: state(p, W_COUNT),
+      return { active: true, activeTimer: Math.max(state(p, W_TIMER), state(p, W_SPEED)), activeDuration:Math.max(W.orbDuration,W.moveSpeedDuration), charges: state(p, W_COUNT),
         maxCharges: W.orbCount };
     }
     if (skill === 'R' && state(p, R_TIMER) > 0) {
-      return { active: true, activeTimer: state(p, R_TIMER), charges: state(p, R_COUNT),
+      return { active: true, activeTimer: state(p, R_TIMER), activeDuration:R.windowDuration, charges: state(p, R_COUNT),
         maxCharges: R.charges, cd: state(p, R_DELAY), manaCost: 0, waitingConsume: true };
     }
     return {};

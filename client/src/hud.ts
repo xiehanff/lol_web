@@ -1,3 +1,5 @@
+import {remainingSkillFraction,skillDurationBorder} from './skillDurationIndicator.ts';
+import {upgradeShortcutLabel} from './skillShortcuts.ts';
 import {renderKillFeed} from './killFeed';
 import {annieCharge,statusChips,stackReadyLabel} from './statusIndicators';
 import { updateHudDom } from './hudDom';
@@ -208,16 +210,18 @@ export class HudManager {
                   const locked = st.rank <= 0;
                   const onCd = sk === 'E' && localPlayer.championId === 'vi' ? (st.charges ?? 0) <= 0 : st.cd > 0;
                   const noMana = !locked && !st.waitingConsume && localPlayer.mp < st.manaCost;
+                  const duration=remainingSkillFraction(st,localPlayer.alive);
                   const glow = st.active ? 'active-glow' : '';
                   const charging=sk==='Q'&&localPlayer.championId==='pantheon'&&st.active&&st.chargeRatio!==undefined;
                   return `
-                    <div class="skill-slot ${locked ? 'locked' : ''} ${noMana ? 'nomana' : ''} ${glow}" data-skill="${sk}" data-tip="${sk}">
+                    <div class="skill-slot ${locked ? 'locked' : ''} ${noMana ? 'nomana' : ''} ${glow} ${duration!==undefined?'timed-active':''}" data-skill="${sk}" data-tip="${sk}">
                       <button class="lvl-up-btn" data-lvl="${sk}" aria-label="升级 ${sk}" aria-disabled="${!st.canLevelUp}" type="button" ${st.canLevelUp ? '' : 'disabled'}>＋</button>
                       <div class="skill-key">${sk}</div>
                       ${skillIcon(localPlayer.championId, sk)}
                       <div class="skill-name-mini">${this.escapeHtml(String(sm.name.slice(0, 2)))}</div>
                       ${st.maxCharges ? `<div class="skill-charges">${st.charges ?? 0}/${st.maxCharges}</div>` : ''}
-                      ${charging?`<div class="skill-empower-tag">${Math.round((st.chargeRatio??0)*100)}%</div>`:onCd ? `<div class="skill-cd-overlay">${st.cd > 1 ? Math.ceil(st.cd) : st.cd.toFixed(1)}</div>` : st.active && st.activeTimer!==undefined ? `<div class="skill-empower-tag">${st.activeTimer.toFixed(1)}s</div>` : ''}
+                      ${charging?`<div class="skill-empower-tag">${Math.round((st.chargeRatio??0)*100)}%</div>`:onCd ? `<div class="skill-cd-overlay">${duration!==undefined?'CD ':''}${st.cd > 1 ? Math.ceil(st.cd) : st.cd.toFixed(1)}</div>` : ''}
+                      ${skillDurationBorder(duration)}
                       <div class="skill-pips">
                         ${Array.from({ length: sk === 'R' ? 3 : 5 })
                           .map((_, i) => `<span class="skill-pip ${i < st.rank ? 'filled' : ''}"></span>`)
@@ -257,15 +261,15 @@ export class HudManager {
 
     const helpHtml = this.helpVisible
       ? `<div class="help-popover">
-          <div><strong>右键</strong>：移动 / 锁定攻击</div>
+          <div><strong>左键 / 右键</strong>：移动 / 锁定攻击（触控板单指 / 双指点击）</div>
           <div><strong>A + 左键</strong>：攻击移动</div>
           <div><strong>S</strong>：停止当前动作</div>
           <div><strong>Q / W / E / R</strong>：快速施放技能</div>
           <div><strong>D / F</strong>：召唤师技能（按键快速施放）</div>
           <div><strong>Shift + Q/W/E/R/D/F</strong>：预瞄，左键确认，右键取消</div>
-          <div><strong>蔚 Q</strong>：按住蓄力松开 / 点按两次</div>
+          <div><strong>蔚 Q</strong>：按下蓄力 / 松开突进 / 轻按短冲</div>
           <div><strong>潘森 Q</strong>：轻按突刺 / 按住蓄力松手投矛</div>
-          <div><strong>Ctrl + Q/W/E/R</strong>：升级技能</div>
+          <div><strong>${upgradeShortcutLabel()}</strong>：升级技能</div>
           <div><strong>Space</strong>：居中视角 · <strong>Y</strong>：锁定/解锁</div>
           <div><strong>Tab</strong>：查看记分板</div>
         </div>`

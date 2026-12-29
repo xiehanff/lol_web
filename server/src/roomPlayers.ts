@@ -1,4 +1,5 @@
 import {tickSummoners} from './summonerSpells.js';
+import {interruptViQCharge} from './viCharge.js';
 import {
   CHAMPIONS, XP_REWARDS,
   COMBAT_TUNING,
@@ -153,12 +154,8 @@ export function updatePlayer(ctx: GameRoom, p: PlayerEntity, dt: number): void {
       if (p.viQCharging) {
         p.viQChargeElapsed += dt;
         if (p.viQChargeElapsed >= VI_Q.maxChargeTime) {
-          // Charge expired: refund 50% mana & 3s CD (1:1 LOL rule)
-          p.viQCharging = false;
-          p.viQChargeElapsed = 0;
-          const qMana = VI_Q.mana[Math.max(0, p.ranks.Q - 1)];
-          p.mp = Math.min(p.stats.maxMp, p.mp + qMana * VI_Q.interruptedManaRefund);
-          p.cooldowns.Q = VI_Q.interruptedCooldown;
+          // Charge timeout uses the existing interrupted refund/cooldown.
+          interruptViQCharge(ctx,p,false);
         }
       }
     }
@@ -320,7 +317,8 @@ export function updatePlayer(ctx: GameRoom, p: PlayerEntity, dt: number): void {
         p.anim = p.animTimer > 0 ? p.anim : 'idle';
       } else {
         const step = Math.min(p.stats.ms * dt, dist);
-        const clamped = walkToward(ctx,p.x,p.y,p.moveTarget.x,p.moveTarget.y,p.radius,step);
+        const structureTarget=p.attackTargetId?ctx.structures.get(p.attackTargetId):undefined;
+        const clamped = walkToward(ctx,p.x,p.y,p.moveTarget.x,p.moveTarget.y,p.radius,step,structureTarget?.id);
         const moved = Math.hypot(clamped.x - p.x, clamped.y - p.y);
         if(moved>0.1)p.facing=Math.atan2(clamped.y-p.y,clamped.x-p.x);
         p.x = clamped.x;

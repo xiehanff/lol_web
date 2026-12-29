@@ -11,23 +11,23 @@ export interface RoomMember {
 }
 export interface RoomSummary {
   id:string;name:string;status:RoomStatus;hostId:string;
-  memberCount:number;connectedCount:number;playingCount:number;maxMembers:number;
+  memberCount:number;connectedCount:number;playingCount:number;maxMembers:number;canResume?:boolean;
 }
 export interface RoomState {
   id:string;name:string;status:RoomStatus;hostId:string;members:RoomMember[];
-  revision:number;maxMembers:number;
+  revision:number;maxMembers:number;training?:boolean;
 }
 export type LobbyClientMessage=
-  |{type:'hello';resumeToken?:string}
+  |{type:'hello';resumeToken?:string;recoverToken?:string}
   |{type:'guest_name';username:string}
-  |{type:'room_create';name?:string}
+  |{type:'room_create';name?:string;training?:boolean}
   |{type:'room_join';roomId:string}
   |{type:'room_leave'}
   |{type:'room_config';team?:Team|'auto';championId?:ChampionId;summoners?:[SummonerId,SummonerId];preferredColorId?:string}
   |{type:'room_ready';ready:boolean}
   |{type:'room_start'}|{type:'room_enter'}|{type:'room_list_request'};
 export type LobbyServerMessage=
-  |{type:'lobby_welcome';guestId:string;resumeToken:string;resumed:boolean;username:string;rooms:RoomSummary[];room:RoomState|null;champions:ReturnType<typeof getChampionCatalog>;mapConfig:ReturnType<typeof getMapConfig>;availableColors:ThemeColorDef[];devToolsEnabled:boolean}
+  |{type:'lobby_welcome';version:string;guestId:string;resumeToken:string;resumed:boolean;username:string;rooms:RoomSummary[];room:RoomState|null;champions:ReturnType<typeof getChampionCatalog>;mapConfig:ReturnType<typeof getMapConfig>;availableColors:ThemeColorDef[];devToolsEnabled:boolean}
   |{type:'room_list';rooms:RoomSummary[]}
   |{type:'room_state';room:RoomState|null}
   |{type:'guest_updated';username:string}

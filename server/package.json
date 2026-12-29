@@ -1,12 +1,11 @@
 {
   "name": "lol-aram-server",
-  "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "tsx watch src/dev.ts",
     "start": "tsx src/index.ts",
-    "build": "tsc",
+    "build": "tsc && node ../scripts/game-version.mjs stamp-server",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test test/*.test.ts"
   },

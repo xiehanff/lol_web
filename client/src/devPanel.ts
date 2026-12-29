@@ -11,14 +11,15 @@ export class DevPanel {
   private placing=false;
   private latest:TrainingState|null=null;
   private lastLevel=-1;
-  constructor(host:HTMLElement,private send:Send){
-    if(!import.meta.env.DEV)return;
+  constructor(private host:HTMLElement,private send:Send){}
+  private ensureRoot(){
+    if(this.root)return;
     const root=document.createElement('aside');root.className='dev-panel';root.hidden=true;
-    root.setAttribute('aria-label','开发训练工具');
+    root.setAttribute('aria-label','训练工具');
     root.innerHTML=`
       <button id="dev-toggle" class="dev-toggle" type="button" aria-expanded="false">DEV · 训练工具</button>
       <div id="dev-body" class="dev-body" hidden>
-        <div class="dev-heading">训练模式 <small>仅本机开发</small></div>
+        <div class="dev-heading">训练模式 <small id="dev-mode">仅本机开发</small></div>
         <div class="dev-row"><span>等级 <b id="dev-current-level">3</b></span><input id="dev-level" type="number" min="3" max="18" value="3" aria-label="设定等级"><button id="dev-apply" type="button">设置</button></div>
         <div class="dev-row"><button id="dev-level-plus" type="button">等级 +1</button><button id="dev-max-skills" type="button">满级满技能</button></div>
         <label><input id="dev-no-cooldown" type="checkbox"> 无技能冷却</label>
@@ -30,7 +31,7 @@ export class DevPanel {
         <button id="dev-clear" type="button">清除我的假人</button>
         <small id="dev-placement-help">点击放置后，左键点地图；Esc 取消。</small>
       </div>`;
-    host.appendChild(root);this.root=root;this.body=root.querySelector('#dev-body');
+    this.host.appendChild(root);this.root=root;this.body=root.querySelector('#dev-body');
     const get=<T extends HTMLElement>(id:string)=>root.querySelector<T>('#'+id)!;
     const action=(id:string,fn:()=>void)=>get(id).addEventListener('click',fn);
     action('dev-toggle',()=>{if(!this.body)return;this.body.hidden=!this.body.hidden;get('dev-toggle').setAttribute('aria-expanded',String(!this.body.hidden));if(this.body.hidden)this.cancelPlacement();});
@@ -45,7 +46,15 @@ export class DevPanel {
     root.addEventListener('pointerdown',e=>e.stopPropagation());root.addEventListener('contextmenu',e=>e.preventDefault());
   }
   private command(msg:Record<string,unknown>){if(this.allowed&&this.inGame&&this.latest)this.send(msg);}
-  authorize(enabled:boolean){this.allowed=!!this.root&&enabled;this.updateVisibility();}
+  authorize(enabled:boolean,training=false){
+    if(enabled)this.ensureRoot();
+    this.allowed=enabled&&!!this.root;
+    if(this.root){
+      this.root.querySelector('#dev-toggle')!.textContent=training?'训练工具':'DEV · 训练工具';
+      this.root.querySelector('#dev-mode')!.textContent=training?'单人练习':'仅本机开发';
+    }
+    this.updateVisibility();
+  }
   enter(){this.inGame=true;this.updateVisibility();}
   reset(){this.allowed=false;this.inGame=false;this.latest=null;this.lastLevel=-1;this.cancelPlacement();this.root?.querySelector('#dev-toggle')?.setAttribute('aria-expanded','false');if(this.body)this.body.hidden=true;this.updateVisibility();}
   private updateVisibility(){if(this.root)this.root.hidden=!this.allowed||!this.inGame;}

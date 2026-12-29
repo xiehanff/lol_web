@@ -35,6 +35,7 @@
 
 - 任一手写源码、样式、测试、配置文件不得超过 **500 行**（包含注释和空行）。预计超出时先拆分后开发，不通过压缩行或转移为生成代码绕过；按职责拆分，保持模块的单一职责与稳定接口。依赖、锁文件、构建产物不计入。
 - 提交前运行 `node scripts/check-lines.mjs`；只要有文件超过 500 行就失败。
+- 复杂功能优先分层设计：状态/规则、计算与几何、输入协调、UI/渲染职责分离；模块之间通过明确数据契约组合，优先复用公共能力和可独立测试的纯逻辑。以高复用、高可维护性为目标，避免巨型组件、循环依赖、跨层泄漏和重复实现，不为抽象本身增加无必要层级。
 - 服务端权威处理战斗、移动、命中、技能、属性成长；客户端只负责输入、渲染、显示。公共逻辑优先封装复用，无需在英雄实现重复代码。
 - 英雄机制在独立技能模块内，普攻重置统一调用 `resetBasicAttack(player)`；配置数值以 `server/src/config/` 内 JSON 为唯一来源。
 - Phaser 管理渲染与交互，Rapier 管理物理碰撞；避免另写重复底层实现。
@@ -45,8 +46,21 @@
 - 诊断模块：`diagnosticLog.ts` 管理结构化异步日志和轮转；`serverDiagnostics.ts` 周期采样主机及房间；`socketDelivery.ts` / `battleInputs.ts` 采集连接与输入队列；`clientPerformance.ts` 收集浏览器性能；`clientPerfProtocol.ts` 白名单校验。禁止在逐帧热路径写磁盘、打印原始包、记录凭据或个人数据。修改性能逻辑须提供可重复测试及日志指标。
 - 服务端：`gameRoom.ts` 仅协调生命周期、房间循环和公共入口；`roomLifecycle.ts` 初始化、`roomMessages.ts` 消息与大厅、`roomPlayers.ts` 英雄行为与普攻、`roomWorld.ts` 小兵/塔/投射物/符文、`roomSnapshots.ts` 协议快照。
 - 战斗：`combatStats.ts` 数值计算和普攻重置、`combat.ts` 伤害/控制/死亡；`skillCasts.ts` 技能总入口，各英雄 `*Skills.ts`、`skillDashes.ts`、`skillEffects.ts` 各自负责技能、位移和效果。
-- 客户端：`renderer.ts` 渲染协调与视口状态；`renderFrame.ts` 场景帧、`renderActors.ts` 角色与血条、`renderAim.ts` 技能指示器和小地图、`renderEffects.ts` 特效、`hudLobby.ts` 大厅；CSS 按大厅、战斗 HUD 与浮层拆分。
+- 客户端：`renderer.ts` 渲染协调与视口状态；`renderFrame.ts` 场景帧、`renderActors.ts` 角色与血条、`renderAim.ts` 指示器协调、`skillIndicators.ts` 技能预瞄、`worldIndicators.ts` 塔与普攻提示、`indicatorPrimitives.ts` 可复用绘制、`renderMinimap.ts` 小地图、`skillDurationIndicator.ts` 技能持续时长边框、`renderEffects.ts` 特效、`hudLobby.ts` 大厅；CSS 按大厅、战斗 HUD 与浮层拆分。
 
 - 新英雄新增独立 JSON、独立 `*Skills.ts`（实现 `HeroKit`）、专项测试；优先复用 `heroRuntime.ts` 的弹道、控制、范围及召唤物，与服务器快照和前端技能几何同步。
 
-- 全部可组合战斗状态由 statusState.ts 生成快照，客户端复用 statusIndicators.ts；技能不要另造一套 UI 状态计时。护盾类型由服务端实际消耗。训练命令只在显式开发入口与本机授权 WebSocket 生效，正式模式必须拒绝。
+- 全部可组合战斗状态由 statusState.ts 生成快照，客户端复用 statusIndicators.ts；技能不要另造一套 UI 状态计时。护盾类型由服务端实际消耗。训练命令仅允许独立单人训练房间或原有显式 DEV 本机授权。正式公开多人对战必须在服务端拒绝；训练房间不公开、不允许其他游客加入，退出销毁。持续技能由服务端实际剩余及配置时长驱动边框，不使用客户端猜测计时。
+
+## 文档维护
+
+- README 面向玩家和首次使用者；docs/architecture.md 维护当前工程、联机与运维；docs/game-design.md 维护当前机制、配置与英雄技能；docs/roadmap.md 只记录待执行或待确认事项；CHANGELOG.md 记录已完成的变更。不要为每轮临时评审或验收新建长期文档，已处理事项归入更新日志，详细历史可查 Git。
+
+## 游戏版本与更新日志
+
+- 根目录 `package.json` 的 `version` 是唯一游戏版本号，采用 `MAJOR.0.PATCH`。首次基线为 1.0.0。中间位固定为 0，不额外设置第三种更新等级。
+- **大版本**：新增英雄（单个或同批）、全局玩法更新、大型游戏机制变更；例如 1.0.4 → 2.0.0，补丁归零。
+- **小版本补丁**：Bug 修复、已有英雄技能机制优化、数值平衡、英雄/技能/地图/UI 视觉变更，以及不改变全局玩法的性能与工程优化；例如 1.0.4 → 1.0.5。
+- 一批用户要求的实际游戏改动完成并通过验证后，同步提升一次版本、写入 CHANGELOG；同批包含大版本内容则优先大版本。不要每修改一个文件就提升版本，不为纯文档、仅评审、测试本身或尚未实施的计划单独发游戏补丁。不得先交付代码、后补版本记录。
+- 在根目录执行 `pnpm version:patch "修复描述" "其他已完成改动"` 或 `pnpm version:major "新增英雄和玩法描述"`，脚本同时维护根版本和最新 CHANGELOG 条目；`pnpm version:check` 用于核对，构建也会验证。不得维护独立的客户端/服务端产品版本号。
+- 大厅、服务端启动日志与 /health 的版本来自对应运行/构建版本。PRD 必须重新构建才能使用新版本，`pnpm start:prd` 拒绝过期或前后端版本不一致的构建。版本更新不是 Git 提交、推送、打 tag 或重启服务的授权。

@@ -30,7 +30,11 @@ export function executeWithFollow(room:GameRoomContext,p:PlayerEntity,fn:()=>boo
   s.active=true;s.pending=undefined;s.locked=undefined;
   const token=s.epoch,start=room.projectiles.length;
   const result=withFollowEpoch(p,token,fn);
-  if(!result){s.active=oldActive;s.pending=oldPending;s.locked=oldLocked;return false;}
+  if(!result){
+    if(s.epoch===token){s.active=oldActive;s.pending=oldPending;s.locked=oldLocked;}
+    return false;
+  }
+  if(s.epoch!==token)return true;
   for(const pr of room.projectiles.slice(start))if(pr.ownerId===p.id&&pr.sourceTag==='skill')pr.followEpoch??=token;
   // A self-buff or other cast that preserves the current movement order must
   // not turn the hero around merely because an earlier attack was recorded.

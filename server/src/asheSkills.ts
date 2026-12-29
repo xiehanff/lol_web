@@ -201,7 +201,7 @@ export const asheKit: HeroKit = {
       charges: remaining(p, FOCUS),
       maxCharges: Q.focusStacks,
       active: activeTimer > 0,
-      activeTimer,
+      activeTimer,activeDuration:Q.duration,
     };
   },
 

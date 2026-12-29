@@ -16,7 +16,7 @@ function hit(room:GameRoomContext,p:PlayerEntity,t:CombatUnit,damage:number){
 }
 function eclipse(room:GameRoomContext,p:PlayerEntity,rank:number):boolean{
   if(findZone(room,p,'leona_w')||!beginCast(p,'W',W.mana,W.cd[rank]))return false;
-  p.heroState.wResist=W.resist[rank];p.heroState.wBuff=W.duration;
+  p.heroState.wResist=W.resist[rank];p.heroState.wBuff=W.duration;p.heroState.wBuffDuration=W.duration;
   computeStats(p,room);
   const initialState=p.heroState;
   addZone(room,p,{
@@ -25,7 +25,7 @@ function eclipse(room:GameRoomContext,p:PlayerEntity,rank:number):boolean{
     onEnd:()=>{
       if(!p.alive||p.heroState!==initialState)return;
       const victims=enemiesInRadius(room,p,p.x,p.y,W.radius);
-      if(victims.length>0)p.heroState.wBuff=W.extendDuration;
+      if(victims.length>0){p.heroState.wBuff=W.extendDuration;p.heroState.wBuffDuration=W.extendDuration;}
       room.emitEffect({kind:'hero_area',visual:'leona_w',x:p.x,y:p.y,radius:W.radius,color:GOLD});
       for(const t of victims)hit(room,p,t,W.damage[rank]);
       computeStats(p,room);
@@ -124,6 +124,6 @@ export const leonaKit:HeroKit={
   },
   skillState(p,skill){
     const timer=skill==='Q'?state(p,'qEmpower'):skill==='W'?state(p,'wBuff'):0;
-    return timer>0&&p.alive?{active:true,activeTimer:timer}:{};
+    return timer>0&&p.alive?{active:true,activeTimer:timer,activeDuration:skill==='Q'?Q.duration:p.heroState.wBuffDuration??W.duration}:{};
   },
 };

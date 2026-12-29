@@ -15,6 +15,7 @@ import type {
 } from './protocol';
 import * as renderActors from './renderActors';
 import * as renderAim from './renderAim';
+import {drawMinimap} from './renderMinimap';
 import * as renderEffects from './renderEffects';
 import * as renderFrame from './renderFrame';
 
@@ -303,5 +304,5 @@ export class GameRenderer {
 
   drawFloatingTexts(ctx: CanvasRenderingContext2D, dt: number): void { return renderEffects.drawFloatingTexts(this, ctx, dt); }
 
-  drawMinimap(ctx: CanvasRenderingContext2D): void { return renderAim.drawMinimap(this, ctx); }
+  drawMinimap(ctx: CanvasRenderingContext2D): void { return drawMinimap(this, ctx); }
 }

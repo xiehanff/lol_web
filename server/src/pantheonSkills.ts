@@ -236,9 +236,9 @@ export const pantheonKit:HeroKit={
   afterDamage(room,p){if(!p.alive){clearSpearCharge(p);endE(room,p,false);endR(room,p,false);p.heroState.tripleRemaining=0;p.heroState.shieldHaste=0;}},
   passive(p){const stacks=state(p,'mortalWill');return{cd:0,maxCd:0,active:stacks>=P.maxStacks,stacks,maxStacks:P.maxStacks};},
   skillState(p,skill){
-    if(skill==='Q'&&isPantheonQCharging(p))return{active:true,activeTimer:fade(Q.maxHoldSeconds,state(p,'spearElapsed')),
+    if(skill==='Q'&&isPantheonQCharging(p))return{active:true,activeTimer:fade(Q.maxHoldSeconds,state(p,'spearElapsed')),activeDuration:Q.maxHoldSeconds,
       aimAngle:state(p,'spearAngle'),chargeRatio:spearRatio(p),geometry:{kind:'line',range:spearRange(p),corridorRadius:Q.corridorRadius}};
     const timer=skill==='W'?state(p,'tripleRemaining'):skill==='E'?state(p,'shieldRemaining'):skill==='R'?state(p,'starfallRemaining'):0;
-    return{active:p.alive&&timer>0,activeTimer:timer,...(skill==='E'&&timer>0?{aimAngle:state(p,'shieldAngle')}:{})};
+    return{active:p.alive&&timer>0,activeTimer:timer,activeDuration:skill==='W'?W.empowerDuration:skill==='E'?E.duration:skill==='R'?R.windup:undefined,...(skill==='E'&&timer>0?{aimAngle:state(p,'shieldAngle')}:{})};
   },
 };

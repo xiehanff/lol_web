@@ -65,6 +65,7 @@ export interface SnapshotSkillState {
   maxCharges?: number;
   active?: boolean;
   activeTimer?: number;
+  activeDuration?: number;
   canLevelUp: boolean;
   waitingConsume?: boolean;
 }

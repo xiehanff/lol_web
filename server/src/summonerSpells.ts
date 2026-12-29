@@ -12,7 +12,7 @@ export type SummonerId=keyof typeof config;
 export type SummonerSlot='D'|'F';
 export interface SummonerState{
   id:SummonerId;name:string;description:string;cd:number;maxCd:number;
-  active?:boolean;activeTimer?:number;geometry?:SkillGeometry;
+  active?:boolean;activeTimer?:number;activeDuration?:number;geometry?:SkillGeometry;
   markedCast?:{targetId:string;range:number};
 }
 const slots=['D','F'] as const;
@@ -178,7 +178,7 @@ export function summonerSnapshot(p:PlayerEntity):Record<SummonerSlot,SummonerSta
       id==='exhaust'?{kind:'target',range:config.exhaust.range}:
       id==='snowball'?(target?{kind:'target',range:config.snowball.recastRange}:{kind:'line',range:config.snowball.range,corridorRadius:config.snowball.corridorRadius}):undefined;
     return {id,name:spec.name,description:spec.description,cd:p.summonerCooldowns[slot],maxCd:spec.cooldown,
-      active:timer>0,activeTimer:timer,geometry,...(target?{markedCast:{targetId:target,range:config.snowball.recastRange}}:{})};
+      active:timer>0,activeTimer:timer,activeDuration:timer>0?(id==='ghost'?config.ghost.duration:id==='barrier'?config.barrier.duration:config.snowball.recastWindow):undefined,geometry,...(target?{markedCast:{targetId:target,range:config.snowball.recastRange}}:{})};
   };
   return {D:snapshot('D'),F:snapshot('F')};
 }

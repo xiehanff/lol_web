@@ -153,7 +153,7 @@ export const jinxKit:HeroKit={
       activeTimer:state(p,'jinxStackTimer'),
     };
     if(skill==='W'&&chargingZap(p))return{
-      active:true,activeTimer:state(p,'jinxZap'),aimAngle:state(p,'jinxZapAngle'),
+      active:true,activeTimer:state(p,'jinxZap'),activeDuration:w.castSeconds,aimAngle:state(p,'jinxZapAngle'),
     };
     return {};
   },

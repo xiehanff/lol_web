@@ -95,8 +95,11 @@ export function walkToward(room:GameRoomContext,x:number,y:number,tx:number,ty:n
   // A controller slides along a surface but cannot choose a route around a
   // head-on obstacle. Keep this small steering policy above the physics layer.
   // Attack destinations are not detour obstacles; the controller below still keeps their solid hull.
-  const hit=cast(room,x,y,dx,dy,distance,radius+5,true,approachStructureId);
-  const id=hit&&structureIds.get(hit.collider.handle);
+  // A legal destination can be closer than the steering clearance. Only
+  // detour when the actual solid hull blocks the path before the destination.
+  // Otherwise the character controller may approach or leave the surface.
+  const hit=cast(room,x,y,dx,dy,distance,radius,true,approachStructureId);
+  const id=hit&&hit.time_of_impact<distance-.1&&structureIds.get(hit.collider.handle);
   const obstacle=id&&room.structures.get(id);
   if(obstacle){
     const ox=x-obstacle.x,oy=y-obstacle.y,d=Math.hypot(ox,oy);

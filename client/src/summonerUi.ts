@@ -1,3 +1,4 @@
+import {remainingSkillFraction,skillDurationBorder} from './skillDurationIndicator.ts';
 import type { SnapshotSummonerState, SummonerId, SummonerSlot } from './protocol';
 
 export const SUMMONER_SLOTS = ['D','F'] as const;
@@ -69,12 +70,13 @@ export function summonerHudMarkup(spells:Record<SummonerSlot,SnapshotSummonerSta
       const st=spells[slot],choice=SUMMONER_CHOICES[st.id];if(!choice)return '';
       const ready=alive&&canCastSummoner(st),recast=st.id==='snowball'&&!!st.markedCast;
       const cd=st.cd>0&&!recast,active=st.active||recast;
-      return `<button class="skill-slot summoner-spell ${ready?'ready':''} ${active?'active-glow':''}" type="button" data-summoner="${slot}" data-tip="${slot}" aria-label="${slot} ${escape(st.name)}" aria-disabled="${!ready}" style="--spell-tint:${choice.tint}">
+      const duration=remainingSkillFraction(st,alive);
+      return `<button class="skill-slot summoner-spell ${ready?'ready':''}  ${active?'active-glow':''} ${duration!==undefined?'timed-active':''}" type="button" data-summoner="${slot}" data-tip="${slot}" aria-label="${slot} ${escape(st.name)}" aria-disabled="${!ready}" style="--spell-tint:${choice.tint}">
         <span class="skill-key">${slot}</span>${spellIcon(st.id)}
         <span class="skill-name-mini">${escape(st.name)}</span>
-        ${cd?`<span class="skill-cd-overlay">${st.cd>1?Math.ceil(st.cd):st.cd.toFixed(1)}</span>`:''}
-        ${recast?`<span class="summoner-recast">${st.activeTimer!==undefined?st.activeTimer.toFixed(1)+'s · 再按':'再次施放'}</span>`:
-          st.active&&st.activeTimer!==undefined?`<span class="summoner-buff-time">${st.activeTimer.toFixed(1)}s</span>`:''}
+         ${cd?`<span class="skill-cd-overlay">${duration!==undefined?'CD ':''}${st.cd>1?Math.ceil(st.cd):st.cd.toFixed(1)}</span>`:''}
+        ${recast?'<span class="summoner-recast">再次施放</span>':''}
+        ${skillDurationBorder(duration)}
       </button>`;
     }).join('')}
   </div>`;

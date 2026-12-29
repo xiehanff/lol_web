@@ -8,15 +8,15 @@ export function roomActions(room:RoomState|null,guestId:string|null){
   return {
     me,host,waiting,late:!!late,
     canConfig:!!me&&me.connected&&(waiting&&!me.ready||late),
-    canReady:!!me&&me.connected&&waiting,
-    canStart:host&&waiting&&allReady,
+    canReady:!!me&&me.connected&&waiting&&!room?.training,
+    canStart:host&&waiting&&(room?.training?!!me?.connected:allReady),
     canEnter:!!me&&me.connected&&late,
     allReady,
   };
 }
 
 export function joinableRoom(room:RoomSummary):boolean{
-  return room.status!=='ended'&&room.memberCount<room.maxMembers;
+  return room.status!=='ended'&&(room.status==='playing'&&!!room.canResume||room.memberCount<room.maxMembers);
 }
 
 export const roomStatusLabels={waiting:'等待开局',playing:'对战中',ended:'已结束'} as const;

@@ -21,14 +21,14 @@ function executeCastInternal(
   if (!['Q', 'W', 'E', 'R'].includes(skill)) return false;
   if ((targetX !== undefined && !Number.isFinite(targetX)) || (targetY !== undefined && !Number.isFinite(targetY))) return false;
   if (p.ranks[skill] <= 0) return false;
-  const kit=heroKitFor(p.championId);
-  if ((p.ccHardRemaining > 0 || p.silenceRemaining>0 || p.charm)&&!kit?.canCastWhileControlled?.(p,skill)) return false;
-  if(p.rootRemaining>0&&(kit?.requiresMobility?.(p,skill)||getSkillGeometry(p.championId,skill)?.kind==='dash'||(p.championId==='xinzhao'&&skill==='E')||(p.championId==='vi'&&skill==='R')||(p.championId==='malphite'&&skill==='R')))return false;
-
-  // If Vi is charging Q and presses Q again, release
+  // A held Q release must end the charge even if a control prevents the dash.
   if (p.championId === 'vi' && skill === 'Q' && p.viQCharging) {
     return releaseViQ(room, p, targetX ?? p.viQAimX, targetY ?? p.viQAimY);
   }
+
+  const kit=heroKitFor(p.championId);
+  if ((p.ccHardRemaining > 0 || p.silenceRemaining>0 || p.charm)&&!kit?.canCastWhileControlled?.(p,skill)) return false;
+  if(p.rootRemaining>0&&(kit?.requiresMobility?.(p,skill)||getSkillGeometry(p.championId,skill)?.kind==='dash'||(p.championId==='xinzhao'&&skill==='E')||(p.championId==='vi'&&skill==='R')||(p.championId==='malphite'&&skill==='R')))return false;
 
   // Block most casts while dashing
   if (p.dash) return false;

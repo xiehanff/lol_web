@@ -4,7 +4,7 @@ import {summonerSnapshot,hasSummonerMark} from './summonerSpells.js';
 import { WebSocket } from 'ws';
 import {buildStatuses} from './statusState.js';
 import {
-  MALPHITE_P,COMBAT_TUNING,
+  MALPHITE_P,MALPHITE_W,VAYNE_Q,COMBAT_TUNING,
   MINION_BALANCE,
   VI_E,
   VI_P,
@@ -56,16 +56,19 @@ export function buildSkillState(ctx: GameRoom, p: PlayerEntity, skill: 'Q' | 'W'
     if (p.championId === 'vayne') {
       if (skill === 'Q') {
         base.active = p.vayneQEmpowered;
-        base.activeTimer = Number(p.vayneQEmpowerTimer.toFixed(1));
+        base.activeTimer = p.vayneQEmpowerTimer;
+        base.activeDuration = VAYNE_Q.empowerDuration;
         base.waitingConsume = p.vayneQWaitingCd;
       } else if (skill === 'R') {
         base.active = p.vayneRRemaining > 0;
-        base.activeTimer = Number(p.vayneRRemaining.toFixed(1));
+        base.activeTimer = p.vayneRRemaining;
+        base.activeDuration = p.vayneRMaxDuration;
       }
     } else if (p.championId === 'malphite') {
       if (skill === 'W') {
         base.active = p.malphiteWActiveTimer > 0;
-        base.activeTimer = Number(p.malphiteWActiveTimer.toFixed(1));
+        base.activeTimer = p.malphiteWActiveTimer;
+        base.activeDuration = MALPHITE_W.duration;
       }
     } else if (p.championId === 'vi') {
       if (skill === 'Q') {
@@ -75,10 +78,16 @@ export function buildSkillState(ctx: GameRoom, p: PlayerEntity, skill: 'Q' | 'W'
         base.maxCharges = VI_E.maxCharges;
         base.cd = Number(p.viERechargeTimer.toFixed(2));
         base.active = p.viEEmpowered;
-        base.activeTimer = Number(p.viEEmpowerTimer.toFixed(1));
+        base.activeTimer = p.viEEmpowerTimer;
+        base.activeDuration = VI_E.empowerDuration;
       }
     }
     const result={...base,...heroKitFor(p.championId)?.skillState?.(p,skill)};
+    if(!p.alive||!result.active||!(result.activeTimer&&result.activeTimer>0)||!(result.activeDuration&&result.activeDuration>0)){
+      delete result.activeDuration;
+    }else{
+      result.activeTimer=Number(result.activeTimer.toFixed(3));
+    }
     return {...result,cd:Number((result.waitingConsume&&result.active?result.cd:cooldownSeconds(p,result.cd)).toFixed(2)),maxCd:Number(cooldownSeconds(p,result.maxCd).toFixed(2))};
   }
 
@@ -174,7 +183,7 @@ export function broadcastSnapshots(ctx: GameRoom): void {
       const visiblePlayers: SnapshotPlayer[] = [];
       for (const p of joinedPlayers) {
         // Respect Vayne R+Q invisibility & bush stealth strictly on the server!
-        const visible = p.id === viewer.id || ctx.isEnemyVisibleToTeam(p, viewerTeam,true);
+        const visible = ctx.matchState==='ended' || p.id === viewer.id || ctx.isEnemyVisibleToTeam(p, viewerTeam,true);
         if (!visible && p.alive) continue;
 
         const extraPassive=heroKitFor(p.championId)?.passive?.(p);

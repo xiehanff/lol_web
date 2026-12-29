@@ -161,3 +161,44 @@ test('Vi E while already walking after a recent AA preserves every movement tick
   until(room,()=>!p.viEEmpowered,'new deliberate target should still consume E');
   assert.ok(target.hp<oldHp);
 });
+test('Vi valid key release under root or silence ends charge without dash or attack reset',()=>{
+ for(const control of ['root','silence'] as const){
+  const room=new GameRoom(),p=join(room,'vi','blue',3000),target=join(room,'vayne','red',3250);
+  const before=p.mp;startQ(room,p,target);assert.ok(p.viQCharging);
+  p.aaCooldown=1;
+  assert.ok(applyCC(room,p,control,.8,0,target.id));
+  releaseQ(room,p,target);
+  assert.equal(p.viQCharging,false,control);assert.equal(p.dash,null);near(p.aaCooldown,1);
+  near(p.cooldowns.Q,VI_Q.interruptedCooldown);
+  near(p.mp,before-VI_Q.mana[p.ranks.Q-1]*(1-VI_Q.interruptedManaRefund));
+  const mp=p.mp;releaseQ(room,p,target);near(p.mp,mp);
+ }
+});
+test('fast Vi keyboard tap queued start and release in the same tick launches exactly once',()=>{
+ const room=new GameRoom(),p=join(room,'vi','blue',3000),target=join(room,'vayne','red',3400);
+ const mp=p.mp;
+ room.inputs.enqueue(p.id,p.ws,{type:'cast_start',skill:'Q',targetX:target.x,targetY:target.y,seq:1});
+ room.inputs.enqueue(p.id,p.ws,{type:'cast_release',skill:'Q',targetX:target.x,targetY:target.y,seq:2});
+ room.step(DT,false);
+ assert.equal(p.viQCharging,false);assert.equal(p.dash?.kind,'vi_q');assert.equal(room.inputs.ack(p.id),2);
+ assert.ok(p.mp<mp);const cd=p.cooldowns.Q;
+ room.handleMessage(p.id,JSON.stringify({type:'cast_release',skill:'Q',targetX:target.x,targetY:target.y}));
+ assert.equal(p.cooldowns.Q,cd);
+});
+
+test('Vi interrupted Q cannot resurrect an earlier chase after control expires',()=>{
+ for(const mode of ['root','silence','stun','timeout'] as const){
+  const room=new GameRoom(),p=join(room,'vi','blue',3000),target=join(room,'vayne','red',3055);
+  firstAttack(room,p,target);
+  send(room,p,{type:'stop'});startQ(room,p,target);
+  assert.ok(p.viQCharging,mode);
+  if(mode==='timeout')until(room,()=>!p.viQCharging,'charge timed out',Math.ceil(VI_Q.maxChargeTime/DT)+2);
+  else{
+   assert.ok(applyCC(room,p,mode,.2,0,target.id));
+   if(mode!=='stun')releaseQ(room,p,target);
+  }
+  assert.equal(p.viQCharging,false,mode);
+  for(let i=0;i<30;i++)room.step(DT);
+  assert.equal(p.attackTargetId,null,mode);assert.equal(p.aaWindup,0,mode);
+ }
+});

@@ -164,6 +164,6 @@ export const morganaKit:HeroKit={
   modifyStats(p,stats){if((p.heroState.morganaR??0)>0&&p.heroMarks.size>0)stats.ms*=1+R.moveSpeedPct;},
   skillState(p,skill){
     const remaining=p.heroState.morganaR??0;
-    return skill==='R'&&p.alive&&remaining>0&&p.heroMarks.size>0?{active:true,activeTimer:remaining}:{};
+    return skill==='R'&&p.alive&&remaining>0&&p.heroMarks.size>0?{active:true,activeTimer:remaining,activeDuration:R.duration}:{};
   },
 };

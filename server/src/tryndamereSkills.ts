@@ -94,6 +94,6 @@ export const tryndamereKit:HeroKit={
   passive(p){return{cd:state(p,'rageDelay'),maxCd:P.decayDelay,active:p.mp>=hero.baseStats.mp,stacks:Math.floor(p.mp),maxStacks:hero.baseStats.mp};},
   skillState(p,skill){
     const timer=skill==='R'?state(p,'undyingRemaining'):0;
-    return{active:p.alive&&timer>0,activeTimer:timer};
+    return{active:p.alive&&timer>0,activeTimer:timer,activeDuration:R.duration};
   },
 };

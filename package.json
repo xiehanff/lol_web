@@ -1,10 +1,14 @@
 {
   "name": "lol-web",
+  "version": "1.0.1",
   "private": true,
   "scripts": {
     "build": "pnpm --dir server run build && pnpm --dir client run build",
     "prd": "pnpm run build && pnpm run start:prd",
     "start:prd": "node scripts/start-prd.mjs",
-    "logs:analyze": "node scripts/analyze-perf.mjs"
+    "logs:analyze": "node scripts/analyze-perf.mjs",
+    "version:check": "node scripts/game-version.mjs check",
+    "version:patch": "node scripts/game-version.mjs patch",
+    "version:major": "node scripts/game-version.mjs major"
   }
 }

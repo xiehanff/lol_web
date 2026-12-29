@@ -123,7 +123,7 @@ export const masteryiKit:HeroKit={
   onTakedown(_room,p){
     if(!p.alive||p.ranks.R<=0)return;
     for(const skill of ['Q','W','E'] as const)p.cooldowns[skill]*=1-R.takedownRefundPct;
-    if(activeR(p))p.heroState.yiR=Math.min(R.maxRemaining,n(p,'yiR')+R.takedownExtend);
+    if(activeR(p)){p.heroState.yiR=Math.min(R.maxRemaining,n(p,'yiR')+R.takedownExtend);p.heroState.yiRDisplayDuration=Math.max(p.heroState.yiRDisplayDuration??R.duration,p.heroState.yiR);}
   },
   onAttackHit(room,p,target){
     if(!p.alive||target.team===p.team)return;
@@ -144,10 +144,10 @@ export const masteryiKit:HeroKit={
   },
   passive(p){const count=n(p,'yiP');return {cd:0,maxCd:0,active:count>=P.attackCount-1,stacks:count,maxStacks:P.attackCount};},
   skillState(p,skill){
-    if(skill==='Q')return {active:activeQ(p),activeTimer:n(p,'yiQ')};
-    if(skill==='W')return {active:activeW(p),activeTimer:n(p,'yiW'),...(activeW(p)?{cd:0,manaCost:0}:{})};
-    if(skill==='E')return {active:n(p,'yiE')>0,activeTimer:n(p,'yiE')};
-    if(skill==='R')return {active:activeR(p),activeTimer:n(p,'yiR')};
+    if(skill==='Q')return {active:activeQ(p),activeTimer:n(p,'yiQ'),activeDuration:Q.duration};
+    if(skill==='W')return {active:activeW(p),activeTimer:n(p,'yiW'),activeDuration:W.duration,...(activeW(p)?{cd:0,manaCost:0}:{})};
+    if(skill==='E')return {active:n(p,'yiE')>0,activeTimer:n(p,'yiE'),activeDuration:E.duration};
+    if(skill==='R')return {active:activeR(p),activeTimer:n(p,'yiR'),activeDuration:p.heroState.yiRDisplayDuration??R.duration};
     return {};
   },
   cast(room,p,skill,tx,ty,rIdx,targetId){
@@ -172,7 +172,7 @@ export const masteryiKit:HeroKit={
     }
     if(skill==='R'){
       if(!beginCast(p,'R',R.mana,R.cd[rIdx]))return false;
-      if(activeW(p))stopW(p);p.heroState.yiR=R.duration;clearSlow(p);return true;
+      if(activeW(p))stopW(p);p.heroState.yiR=R.duration;p.heroState.yiRDisplayDuration=R.duration;clearSlow(p);return true;
     }
     return false;
   },

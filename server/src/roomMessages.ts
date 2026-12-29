@@ -136,7 +136,7 @@ export function applyBattleMessage(ctx:GameRoom,playerId:string,msg:ClientMessag
     }
 
     // Skill points remain spendable while waiting to respawn.
-    if (!p.alive || (p.charm&&msg.type!=='cast'&&msg.type!=='cast_summoner')) return;
+    if (!p.alive || (p.charm&&msg.type!=='cast'&&msg.type!=='cast_summoner'&&!(p.championId==='vi'&&msg.type==='cast_release'))) return;
     if(msg.type==='cast_summoner'){castSummoner(ctx,p,msg.slot,msg.targetX,msg.targetY,msg.targetId);return;}
     const kit=heroKitFor(p.championId);
     if((msg.type==='move'||msg.type==='attack'||msg.type==='attack_move'||msg.type==='stop')&&kit?.canReceiveOrders?.(p)===false)return;

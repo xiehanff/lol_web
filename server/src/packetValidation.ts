@@ -20,9 +20,9 @@ export function parsePacket(raw:string):Packet|null{
 }
 export function isLobbyPacket(m:Packet):m is Packet&LobbyClientMessage{
   switch(m.type){
-    case 'hello':return optionalStr(m.resumeToken,128);
+    case 'hello':return optionalStr(m.resumeToken,128)&&optionalStr(m.recoverToken,128);
     case 'guest_name':return str(m.username,128);
-    case 'room_create':return optionalStr(m.name,128);
+    case 'room_create':return optionalStr(m.name,128)&&(m.training===undefined||typeof m.training==='boolean');
     case 'room_join':return str(m.roomId,128);
     case 'room_config':return (m.team===undefined||team(m.team))&&(m.championId===undefined||isChampionId(m.championId))&&
       (m.summoners===undefined||summoners(m.summoners))&&optionalStr(m.preferredColorId);

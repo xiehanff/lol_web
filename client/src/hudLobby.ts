@@ -11,6 +11,7 @@ export class LobbyManager implements LobbyViewModel{
   readonly element:HTMLDivElement;
   connStatus:'connected'|'connecting'|'disconnected'='disconnected';
   pingMs=0;
+  serverVersion?:string;
   reconnectNotice=false;
   guestId:string|null=null;
   username='';
@@ -47,6 +48,7 @@ export class LobbyManager implements LobbyViewModel{
   setStatus(status:LobbyViewModel['connStatus']):void{
     this.connStatus=status;
     if(status==='disconnected'){
+      this.serverVersion=undefined;
       this.reconnectNotice=!!this.guestId;
       this.pending=null;this.expected=null;this.pingMs=0;
     }
@@ -61,7 +63,7 @@ export class LobbyManager implements LobbyViewModel{
   }
 
   welcome(msg:LobbyWelcomeMessage):void{
-    this.guestId=msg.guestId;
+    this.guestId=msg.guestId;this.serverVersion=msg.version;
     this.username=msg.username;this.nameDraft=msg.username;
     this.catalog=msg.champions;this.colors=msg.availableColors;
     this.rooms=msg.rooms;this.room=msg.room;
@@ -167,6 +169,7 @@ export class LobbyManager implements LobbyViewModel{
     if(action==='rename'){this.rename();return;}
     if(action==='refresh'){this.command({type:'room_list_request'});return;}
     if(action==='create'){this.create();return;}
+    if(action==='training'){if(!this.room)this.command({type:'room_create',training:true},true);return;}
     if(action==='join'){
       const room=this.rooms.find(r=>r.id===button.dataset.roomId);
       if(!this.room&&room&&joinableRoom(room))this.command({type:'room_join',roomId:room.id},true);

@@ -241,7 +241,7 @@ export const swainKit: HeroKit = {
     if(skill==='E'){
       const time=p.heroState.ePullRemaining??0;
       if(time>0&&p.heroMarks.size>0)return{
-        cd:0,manaCost:0,active:true,activeTimer:time,waitingConsume:true,geometry:{kind:'area',range:EP.pullRange}
+        cd:0,manaCost:0,active:true,activeTimer:time,activeDuration:EP.pullWindow,waitingConsume:true,geometry:{kind:'area',range:EP.pullRange}
       };
       if((p.heroState.eFlying??0)>0)return{active:true};
     }
@@ -249,7 +249,7 @@ export const swainKit: HeroKit = {
       const time=p.heroState.rRemaining??0;
       if(time>0){
         const unlocked=RP.duration-time>=RP.recastDelay-1e-9;
-        return {active:true,activeTimer:time,cd:unlocked?0:p.cooldowns.R,
+        return {active:true,activeTimer:time,activeDuration:RP.duration,cd:unlocked?0:p.cooldowns.R,
           waitingConsume:unlocked,manaCost:unlocked?0:RP.mana};
       }
     }

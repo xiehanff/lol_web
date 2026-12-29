@@ -208,6 +208,6 @@ export const garenKit: HeroKit = {
   skillState(p, skill) {
     const activeTimer = !p.alive ? 0 : skill === 'Q' ? state(p, 'qEmpower') :
       skill === 'W' ? state(p, 'courage') : skill === 'E' ? state(p, 'spinRemaining') : 0;
-    return { active: activeTimer > 0, activeTimer };
+    return { active: activeTimer > 0, activeTimer, activeDuration:skill==='Q'?Q.empowerDuration:skill==='W'?W.duration:skill==='E'?E.duration:undefined };
   },
 };

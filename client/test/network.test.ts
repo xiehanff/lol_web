@@ -149,3 +149,29 @@ test('outbound congestion recovers immediately even if close handshake never fin
   assert.deepEqual(statuses,['connecting','connected','disconnected','connecting','connected']);
  }finally{net.disconnect();Object.assign(globalThis,saved);}
 });
+
+test('new tab offers offline battle backup, while same-tab reconnect uses private resume token',()=>{
+ const original={window:globalThis.window,WebSocket:globalThis.WebSocket};
+ const local=new Map<string,string>(),session=new Map<string,string>();
+ const storage=(map:Map<string,string>)=>({getItem:(k:string)=>map.get(k)??null,setItem:(k:string,v:string)=>map.set(k,v),removeItem:(k:string)=>map.delete(k)});
+ class Socket{
+  static OPEN=1;static instance:Socket;readyState=1;bufferedAmount=0;sent:any[]=[];
+  onopen:any;onmessage:any;onclose:any;onerror:any;
+  constructor(){Socket.instance=this;}send(s:string){this.sent.push(JSON.parse(s));}close(){this.readyState=3;}
+  receive(packet:object){this.onmessage({data:JSON.stringify(packet)});}
+ }
+ Object.assign(globalThis,{window:{setInterval:()=>1,sessionStorage:storage(session),localStorage:storage(local)},WebSocket:Socket});
+ const handler={onStatus:()=>{},onMessage:()=>{},onPing:()=>{}};
+ const a=new NetworkClient(handler),b=new NetworkClient(handler),c=new NetworkClient(handler);
+ try{
+  a.connect('ws://test');let ws=Socket.instance;ws.onopen();assert.deepEqual(ws.sent[0],{type:'hello'});
+  ws.receive({type:'lobby_welcome',resumeToken:'battle'});ws.receive({type:'joined'});
+  a.disconnect();session.clear();
+  b.connect('ws://test');ws=Socket.instance;ws.onopen();assert.deepEqual(ws.sent[0],{type:'hello',recoverToken:'battle'});
+  ws.receive({type:'lobby_welcome',resumeToken:'new-visitor'});
+  b.disconnect();session.clear();
+  c.connect('ws://test');ws=Socket.instance;ws.onopen();assert.deepEqual(ws.sent[0],{type:'hello',recoverToken:'battle'});
+  ws.receive({type:'lobby_welcome',resumeToken:'battle'});
+  c.connect('ws://test');ws=Socket.instance;ws.onopen();assert.deepEqual(ws.sent[0],{type:'hello',resumeToken:'battle'});
+ }finally{a.disconnect();b.disconnect();c.disconnect();Object.assign(globalThis,original);}
+});

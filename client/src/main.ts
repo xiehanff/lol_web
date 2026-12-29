@@ -53,7 +53,9 @@ function bootBattle(scene:Phaser.Scene){
         case 'room_list':
           lobby.setRoomList(msg.rooms);return;
         case 'room_state':{
+          const previous=lobby.room;
           lobby.setRoom(msg.room);
+          if(input.inGame&&previous&&lobby.room?.id===previous.id&&previous.hostId!==lobby.guestId&&lobby.room.hostId===lobby.guestId)hud.showNotice('你已成为房主');
           // A rematch returns to a waiting room (not directly to combat).
           // Only a subsequent server welcome/joined may enable gameplay again.
           const member=msg.room?.members.find(m=>m.guestId===lobby.guestId);
@@ -68,7 +70,7 @@ function bootBattle(scene:Phaser.Scene){
           if(input.inGame)hud.showNotice(msg.message);else lobby.showError(msg.message);
           return;
         case 'welcome':
-          training.authorize(msg.devToolsEnabled===true);
+          training.authorize(msg.devToolsEnabled===true,lobby.room?.training===true);
           renderer.localPlayerId=msg.playerId;renderer.map=msg.mapConfig;
           hud.setCatalog(msg.champions);return;
         case 'lobby_update':
@@ -86,7 +88,7 @@ function bootBattle(scene:Phaser.Scene){
         case 'snapshot':{
           // A late room-list packet can never unlock battle inputs/rendering.
           if(!input.inGame)return;
-          renderer.onSnapshot(msg);input.syncSnapshot();
+          renderer.onSnapshot(msg);input.syncSnapshot(msg.inputAck);
           const me=renderer.getLocalPlayer();
           hud.updateGameHud(msg,me);training.update(msg,me);return;
         }
@@ -110,7 +112,9 @@ function bootBattle(scene:Phaser.Scene){
     onRematch:()=>net.send({type:'rematch'}),
     onLeaveRoom:()=>{
       if(!input.inGame||!net.connected||leavePending)return;
-      if(!window.confirm('退出房间将结束本局的参战记录，确定返回游客大厅？'))return;
+      const host=lobby.room?.hostId===lobby.guestId;
+      const ended=lobby.room?.status==='ended';
+      if(!window.confirm(lobby.room?.training?'退出训练将结束本次练习，确定返回大厅？':ended?'本局已结束，确定返回大厅？':host?'房主退出后，仍有参战玩家则转移房主，无人参战则解散房间。确定退出？':'返回大厅后，本局英雄和成长将保留，英雄仍可能受到攻击。确定退出？'))return;
       leavePending=true;net.send({type:'room_leave'});
     },
   });

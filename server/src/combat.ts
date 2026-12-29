@@ -3,10 +3,10 @@ import {
   MALPHITE_P,
   VAYNE_W,
   VI_P,
-  VI_Q,
   VI_W
 } from './champions.js';
 import {noteSkillHit} from './skillFollow.js';
+import {interruptViQCharge} from './viCharge.js';
 import {clearLifeCombatState,resetLifeHeroState,interruptOrdinaryDash} from './playerCombatLifecycle.js';
 import {TRAINING_DUMMY_RESPAWN} from './training.js';
 import { amplifiedSkillDamage } from './growthStats.js';
@@ -334,20 +334,7 @@ export function interruptForHardControl(room:GameRoomContext,target:PlayerEntity
     target.aaWindupTargetId = null;
     target.aaEmpoweredSnapshot=false;
     target.pendingCast = null;
-    if (target.viQCharging && target.ranks.Q > 0) {
-      target.viQCharging = false;
-      target.viQChargeElapsed = 0;
-      const qMana = VI_Q.mana[target.ranks.Q - 1];
-      target.mp = Math.min(target.stats.maxMp, target.mp + qMana * VI_Q.interruptedManaRefund);
-      target.cooldowns.Q = VI_Q.interruptedCooldown;
-      room.emitEffect({
-        kind: 'text',
-        x: target.x,
-        y: target.y - 48,
-        text: '蓄力打断!',
-        color: '#f87171',
-      });
-    }
+    interruptViQCharge(room,target);
     interruptOrdinaryDash(target);
 }
 

@@ -67,3 +67,33 @@ test('guest room markup exposes real list and safe text; host and late entry but
   assert.doesNotMatch(lateHtml,/data-action="ready"/);
   assert.doesNotMatch(lateHtml,/data-action="start"/);
 });
+
+test('reserved player may rejoin a full room without drafting again',()=>{
+ const reserved={...summary('playing',10),canResume:true};
+ assert.equal(joinableRoom(reserved),true);
+ assert.equal(joinableRoom({...reserved,canResume:false}),false);
+ const guest=model();guest.rooms=[reserved];
+ const html=lobbyMarkup(guest);assert.match(html,/继续对战/);assert.doesNotMatch(html,/data-action="join"[^>]*disabled/);
+});
+
+test('ended room never advertises an old reservation as resumable',()=>{
+ const ended={...summary('ended',10),canResume:true};
+ assert.equal(joinableRoom(ended),false);
+ const guest=model();guest.rooms=[ended];
+ const html=lobbyMarkup(guest);assert.match(html,/已结束/);assert.doesNotMatch(html,/继续对战/);
+});
+
+test('lobby displays an escaped running game version',()=>{
+ const guest={...model(),serverVersion:'1.0.4'};
+ assert.match(lobbyMarkup(guest),/v1\.0\.4/);
+ assert.doesNotMatch(lobbyMarkup({...guest,serverVersion:'<img src=x>'}),/<img src=x>/);
+});
+
+test('training is directly accessible from the foyer and needs no ready step',()=>{
+ assert.match(lobbyMarkup(model()),/data-action="training"/);
+ const training={...room('waiting',[member('host')]),training:true,maxMembers:1};
+ assert.equal(roomActions(training,'host').canStart,true);
+ assert.equal(roomActions(training,'host').canReady,false);
+ const html=lobbyMarkup(model(training));
+ assert.match(html,/开始训练/);assert.doesNotMatch(html,/data-action="ready"/);
+});

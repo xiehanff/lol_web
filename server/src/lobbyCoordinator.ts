@@ -1,4 +1,5 @@
 import {randomBytes,randomUUID} from 'node:crypto';
+import {GAME_VERSION} from './gameVersion.js';
 import {WebSocket} from 'ws';
 import {GameRoom} from './gameRoom.js';
 import {CHAMPIONS,getChampionCatalog} from './champions.js';
@@ -13,12 +14,12 @@ import {parseClientPerf} from './clientPerfProtocol.js';
 import type {LobbyClientMessage,LobbyServerMessage,RoomMember,RoomState,RoomStatus,RoomSummary} from './lobbyProtocol.js';
 
 const MAX_ROOMS=64,MAX_GUESTS=512,MAX_MEMBERS=10;
-export const MEMBER_GRACE_MS=90_000,HOST_GRACE_MS=15_000;
+export const MEMBER_GRACE_MS=90_000;
 const GUEST_GRACE_MS=15*60_000,HELLO_GRACE_MS=10_000,PING_MS=10_000,PONG_TIMEOUT_MS=25_000;
 const detachedSocket={readyState:WebSocket.CLOSED,send(){}} as unknown as WebSocket;
 interface Session {guestId:string;resumeToken:string;username:string;ws:WebSocket|null;devAllowed:boolean;roomId?:string;disconnectedAt?:number;}
 interface Peer {ws:WebSocket;devAllowed:boolean;session?:Session;openedAt:number;lastPong:number;nextPing:number;credits:number;creditAt:number;lastPerfAt?:number;}
-interface RoomRecord {id:string;name:string;hostId:string;members:Map<string,RoomMember>;retired:Set<string>;game?:GameRoom;revision:number;lastStatus:RoomStatus;}
+interface RoomRecord {id:string;name:string;hostId:string;training?:boolean;members:Map<string,RoomMember>;game?:GameRoom;revision:number;lastStatus:RoomStatus;}
 const status=(r:RoomRecord):RoomStatus=>r.game?.matchState??'waiting';
 const cleanName=(name:string,max:number)=>name.replace(/[\u0000-\u001f\u007f]/g,'').trim().slice(0,max);
 const token=()=>randomBytes(24).toString('base64url');
@@ -54,17 +55,9 @@ export class LobbyCoordinator {
     const r=this.roomOf(s),m=r?.members.get(s.guestId);
     if(r&&m){
       m.connected=false;
-      if(m.playerId)r.game?.rematchVotes.delete(m.playerId);
-      const p=m.playerId?r.game?.players.get(m.playerId):undefined;
-      if(p&&p.ws===ws){
-        this.log?.('peer_disconnected',{roomId:r.id,playerId:p.id,code:code??null,socket:takeSocketMetrics(ws),input:r.game?.inputs.takeMetrics(p.id)},'warn');
-        r.game?.inputs.clear(p.id);
-        p.ws=detachedSocket;cancelFollow(p);
-        p.moveTarget=null;p.attackTargetId=null;p.attackMoveTarget=null;p.pendingCast=null;p.resumeAttackOnlyInRange=false;
-        p.aaWindup=0;p.aaWindupTargetId=null;p.aaEmpoweredSnapshot=false;
-        if(p.dash)p.dash.resumeAttackTargetId=undefined;
-      }
-      this.publishRoom(r);
+      this.suspendPlayer(r,m,ws,code);
+      if(r.hostId===s.guestId)this.hostDeparted(r,'host_offline');
+      else this.publishRoom(r);
     }
   }
   message(ws:WebSocket,raw:string):void{
@@ -81,7 +74,7 @@ export class LobbyCoordinator {
     try{
       if(!peer.session){
         if(!isLobbyPacket(msg)||msg.type!=='hello'){this.error(ws,'invalid_message','请先建立游客会话');return;}
-        this.hello(peer,msg.resumeToken);return;
+        this.hello(peer,msg.resumeToken,msg.recoverToken);return;
       }
       const s=peer.session;if(s.ws!==ws)return; // Replaced socket cannot mutate its resumed session.
       if(isLobbyPacket(msg)){if(msg.type==='hello'){this.error(ws,'wrong_state','会话已建立');return;}this.lobbyAction(s,msg);return;}
@@ -119,10 +112,14 @@ export class LobbyCoordinator {
     this.detach(ws,1013);
     try{ws.close(1013,reason);}catch{try{ws.terminate();}catch{/* detached */}}
   }
-  private hello(peer:Peer,resumeToken?:string):void{
+  private hello(peer:Peer,resumeToken?:string,recoverToken?:string):void{
     let s=resumeToken?this.sessions.get(resumeToken):undefined;
+    // A fresh browser tab may recover an offline guest, but never displace
+    // an existing online tab using only the shared browser backup token.
+    const backup=!s&&recoverToken?this.sessions.get(recoverToken):undefined;
+    if(backup&&!backup.ws)s=backup;
     const resumed=!!s;
-    if(s?.disconnectedAt!==undefined&&this.now()-s.disconnectedAt>=MEMBER_GRACE_MS&&s.roomId)this.leave(s,false);
+    if(s?.disconnectedAt!==undefined&&this.now()-s.disconnectedAt>=MEMBER_GRACE_MS&&s.roomId&&this.roomOf(s)?.game?.matchState!=='playing')this.leave(s,false);
     if(!s){
       if(this.sessions.size>=MAX_GUESTS){this.error(peer.ws,'room_full','服务器人数已满');this.rejectPeer(peer.ws,'server busy');return;}
       s={guestId:randomUUID(),resumeToken:token(),username:'召唤师'+String(++this.guestNumber).padStart(3,'0'),ws:null,devAllowed:peer.devAllowed};
@@ -132,20 +129,9 @@ export class LobbyCoordinator {
     peer.session=s;s.ws=peer.ws;s.devAllowed=peer.devAllowed;s.disconnectedAt=undefined;
     if(previous&&previous!==peer.ws)try{previous.close(4001,'session resumed');}catch{/* mock */}
     const r=this.roomOf(s),m=r?.members.get(s.guestId);
-    if(r&&m){
-      m.connected=true;
-      const p=m.playerId?r.game?.players.get(m.playerId):undefined;
-      if(p){
-        r.game?.inputs.clear(p.id);
-        p.ws=peer.ws;
-        this.log?.('peer_resumed',{roomId:r.id,playerId:p.id,replaced:!!previous&&previous!==peer.ws});
-        if(!s.devAllowed)p.devTraining=undefined;
-        else if(this.devToolsEnabled&&!p.devTraining)p.devTraining={noCooldown:false,infiniteResource:false};
-      }
-      r.revision++;
-    }
-    this.send(s,{type:'lobby_welcome',guestId:s.guestId,resumeToken:s.resumeToken,resumed,username:s.username,
-      rooms:this.roomList(),room:r?this.state(r):null,champions:getChampionCatalog(),mapConfig:getMapConfig(),
+    if(r&&m){this.resumeMember(s,r,m);r.revision++;}
+    this.send(s,{type:'lobby_welcome',version:GAME_VERSION,guestId:s.guestId,resumeToken:s.resumeToken,resumed,username:s.username,
+      rooms:this.roomList(s.guestId),room:r?this.state(r):null,champions:getChampionCatalog(),mapConfig:getMapConfig(),
       availableColors:THEME_COLORS,devToolsEnabled:this.devToolsEnabled&&s.devAllowed});
     if(r&&m){
       this.publishRoom(r);
@@ -161,21 +147,26 @@ export class LobbyCoordinator {
       if(r&&m){m.username=name;const p=m.playerId?r.game?.players.get(m.playerId):undefined;if(p)p.username=name;this.publishRoom(r);}
       return;
     }
-    if(msg.type==='room_list_request'){this.send(s,{type:'room_list',rooms:this.roomList()});return;}
+    if(msg.type==='room_list_request'){this.send(s,{type:'room_list',rooms:this.roomList(s.guestId)});return;}
     if(msg.type==='room_create'){
       if(s.roomId){this.fail(s,'already_in_room','请先退出当前房间',msg.type);return;}
       if(this.rooms.size>=MAX_ROOMS){this.fail(s,'room_full','房间数量已满',msg.type);return;}
-      const r:RoomRecord={id:randomUUID(),name:cleanName(msg.name??'',24)||s.username+'的房间',hostId:s.guestId,
-        members:new Map(),retired:new Set(),revision:0,lastStatus:'waiting'};
+      const r:RoomRecord={id:randomUUID(),name:msg.training?'单人训练':cleanName(msg.name??'',24)||s.username+'的房间',hostId:s.guestId,training:msg.training===true,
+        members:new Map(),revision:0,lastStatus:'waiting'};
       this.rooms.set(r.id,r);this.join(s,r);return;
     }
     if(msg.type==='room_join'){
       if(s.roomId){this.fail(s,'already_in_room','请先退出当前房间',msg.type);return;}
       const r=this.rooms.get(msg.roomId);
-      if(!r){this.fail(s,'room_not_found','房间不存在',msg.type);return;}
+      if(!r||r.training){this.fail(s,'room_not_found','房间不存在',msg.type);return;}
+      const reserved=r.members.get(s.guestId);
+      if(r.game?.matchState==='playing'&&reserved?.playerId&&r.game.players.has(reserved.playerId)){
+        s.roomId=r.id;this.resumeMember(s,r,reserved);this.publishRoom(r);
+        const p=r.game.players.get(reserved.playerId)!;
+        sendBattleWelcome(r.game,p);sendBattleJoined(r.game,p);return;
+      }
       if(status(r)==='ended'){this.fail(s,'wrong_state','本局已结束，请等待重新备战',msg.type);return;}
       if(r.members.size>=MAX_MEMBERS){this.fail(s,'room_full','房间已满',msg.type);return;}
-      if(r.retired.has(s.guestId)){this.fail(s,'wrong_state','本局已主动退出，请等待下一局',msg.type);return;}
       this.join(s,r);return;
     }
     if(msg.type==='room_leave'){this.leave(s,true);return;}
@@ -195,16 +186,18 @@ export class LobbyCoordinator {
       this.publishRoom(r);return;
     }
     if(msg.type==='room_ready'){
+      if(r.training){this.fail(s,'wrong_state','单人训练无需准备',msg.type);return;}
       if(status(r)!=='waiting'){this.fail(s,'wrong_state','仅备战阶段可准备',msg.type);return;}
       if(m.ready!==msg.ready){m.ready=msg.ready;this.publishRoom(r);}else this.send(s,{type:'room_state',room:this.state(r)});return;
     }
     if(msg.type==='room_start'){
       if(r.hostId!==s.guestId){this.fail(s,'not_host','仅房主可以开局',msg.type);return;}
       if(status(r)!=='waiting'){this.fail(s,'wrong_state','房间已开局',msg.type);return;}
-      if(![...r.members.values()].every(x=>x.ready&&x.connected)){this.fail(s,'not_ready','需要全员在线并准备',msg.type);return;}
+      if(r.training?(r.members.size!==1||!m.connected):![...r.members.values()].every(x=>x.ready&&x.connected)){this.fail(s,'not_ready','需要全员在线并准备',msg.type);return;}
       this.startBattle(r);return;
     }
     if(msg.type==='room_enter'){
+      if(r.training){this.fail(s,'wrong_state','训练房间只能由本人开局',msg.type);return;}
       if(m.playerId){this.fail(s,'already_entered','已进入战斗',msg.type);return;}
       if(status(r)!=='playing'||!r.game){this.fail(s,'wrong_state','仅进行中可加入战斗',msg.type);return;}
       this.addBattlePlayer(r,m);this.publishRoom(r);
@@ -212,20 +205,20 @@ export class LobbyCoordinator {
     }
   }
   private startBattle(r:RoomRecord):void{
-    const game=new GameRoom(this.devToolsEnabled,this.log,r.id);r.game=game;r.lastStatus='playing';
-    for(const m of r.members.values())this.createBattlePlayer(game,m);
+    const game=new GameRoom(r.training||this.devToolsEnabled,this.log,r.id);r.game=game;r.lastStatus='playing';
+    for(const m of r.members.values())this.createBattlePlayer(game,m,!!r.training);
     game.resetWorld();
     this.publishRoom(r);
     for(const p of game.players.values()){sendBattleWelcome(game,p);sendBattleJoined(game,p);}
-    this.log?.('room_started',{roomId:r.id,players:r.members.size});
+    this.log?.('room_started',{roomId:r.id,players:r.members.size,training:!!r.training});
     game.start();
   }
-  private createBattlePlayer(game:GameRoom,m:RoomMember){
+  private createBattlePlayer(game:GameRoom,m:RoomMember,training=false){
     const s=this.byGuest.get(m.guestId)!;
     const color=game.allocateColor(m.preferredColorId),id='p_'+game.nextEntityId++;
     const p=createPlayerEntity(id,s.ws??detachedSocket,color);
     p.joined=true;p.username=m.username;p.championId=m.championId;p.championName=CHAMPIONS[m.championId].name;p.team=m.team;p.summoners=[...m.summoners];
-    if(this.devToolsEnabled&&s.devAllowed)p.devTraining={noCooldown:false,infiniteResource:false};
+    if(training||this.devToolsEnabled&&s.devAllowed)p.devTraining={noCooldown:false,infiniteResource:false};
     game.players.set(id,p);m.playerId=id;m.preferredColorId=color.id;return p;
   }
   private addBattlePlayer(r:RoomRecord,m:RoomMember):void{
@@ -234,12 +227,19 @@ export class LobbyCoordinator {
   private voteRematch(r:RoomRecord,m:RoomMember):void{
     const game=r.game;if(!game||game.matchState!=='ended'||!m.playerId)return;
     game.rematchVotes.add(m.playerId);
-    const eligible=[...r.members.values()].filter(x=>x.connected&&x.playerId);
+    const eligible=this.onlineCombatMembers(r);
     const votes=eligible.filter(x=>game.rematchVotes.has(x.playerId!)).length;
     if(votes<Math.max(1,Math.ceil(eligible.length/2)))return;
     this.log?.('room_rematch',{roomId:r.id,tick:game.tick});
-    game.stop();r.game=undefined;r.lastStatus='waiting';r.retired.clear();
-    for(const member of r.members.values()){member.playerId=undefined;member.ready=false;}
+    game.stop();r.game=undefined;r.lastStatus='waiting';
+    for(const member of r.members.values()){
+      const s=this.byGuest.get(member.guestId);
+      if(s?.roomId!==r.id||!member.connected&&s.disconnectedAt!==undefined&&this.now()-s.disconnectedAt>=MEMBER_GRACE_MS){
+        if(s?.roomId===r.id)s.roomId=undefined;
+        r.members.delete(member.guestId);continue;
+      }
+      member.playerId=undefined;member.ready=false;
+    }
     this.publishRoom(r);
   }
   private join(s:Session,r:RoomRecord):void{
@@ -248,19 +248,83 @@ export class LobbyCoordinator {
       summoners:normalizeSummoners(undefined),preferredColorId:THEME_COLORS.find(c=>!used.has(c.id))?.id,ready:false,connected:true};
     r.members.set(s.guestId,m);s.roomId=r.id;this.publishRoom(r);
   }
+  private suspendPlayer(r:RoomRecord,m:RoomMember,ws:WebSocket|null,code?:number,voluntary=false):void{
+    if(!m.playerId||!r.game)return;
+    r.game.rematchVotes.delete(m.playerId);
+    const p=r.game.players.get(m.playerId);if(!p)return;
+    if(ws&&p.ws===ws)this.log?.(voluntary?'player_left_match':'peer_disconnected',{roomId:r.id,playerId:p.id,code:code??null,socket:takeSocketMetrics(ws),input:r.game.inputs.takeMetrics(p.id)},'warn');
+    r.game.inputs.clear(p.id);p.ws=detachedSocket;cancelFollow(p);
+    p.moveTarget=null;p.attackTargetId=null;p.attackMoveTarget=null;p.pendingCast=null;p.resumeAttackOnlyInRange=false;
+    p.aaWindup=0;p.aaWindupTargetId=null;p.aaEmpoweredSnapshot=false;
+    if(p.dash)p.dash.resumeAttackTargetId=undefined;
+  }
+  private resumeMember(s:Session,r:RoomRecord,m:RoomMember):void{
+    m.connected=true;m.username=s.username;
+    const p=m.playerId?r.game?.players.get(m.playerId):undefined;
+    if(p&&s.ws){
+      const replaced=p.ws!==detachedSocket&&p.ws!==s.ws;
+      if(replaced){takeSocketMetrics(p.ws);r.game?.inputs.takeMetrics(p.id);}
+      r.game?.inputs.clear(p.id);p.ws=s.ws;p.username=s.username;
+      this.log?.('peer_resumed',{roomId:r.id,playerId:p.id,replaced});
+      if(!r.training&&!s.devAllowed)p.devTraining=undefined;
+      else if((r.training||this.devToolsEnabled)&&!p.devTraining)p.devTraining={noCooldown:false,infiniteResource:false};
+    }
+  }
+  private onlineCombatMembers(r:RoomRecord):RoomMember[]{
+    if(!r.game)return [];
+    return [...r.members.values()].filter(m=>{
+      const s=this.byGuest.get(m.guestId),p=m.playerId?r.game?.players.get(m.playerId):undefined;
+      return m.connected&&s?.roomId===r.id&&s.ws?.readyState===WebSocket.OPEN&&p?.joined&&p.ws===s.ws;
+    });
+  }
+  private hostDeparted(r:RoomRecord,reason:'host_offline'|'host_left'):void{
+    const successor=this.onlineCombatMembers(r).find(m=>m.guestId!==r.hostId);
+    if(!successor){this.closeRoom(r,reason);return;}
+    // Only migrate lobby ownership. Keep the existing simulation, entities,
+    // socket bindings, queued inputs and all match progress unchanged.
+    const previous=r.members.get(r.hostId)?.playerId;
+    r.hostId=successor.guestId;
+    this.log?.('room_host_transferred',{roomId:r.id,previousPlayerId:previous,playerId:successor.playerId,reason});
+    this.publishRoom(r);
+  }
+  private closeRoom(r:RoomRecord,reason:'host_offline'|'host_left'|'empty'):void{
+    this.log?.('room_closed',{roomId:r.id,tick:r.game?.tick??0,reason});
+    r.game?.stop();r.game?.inputs.reset();this.rooms.delete(r.id);
+    // Keep guest WebSockets connected to the lobby, but invalidate every
+    // binding to the discarded match before allowing a new room join.
+    for(const m of r.members.values()){
+      const s=this.byGuest.get(m.guestId);if(s?.roomId!==r.id)continue;
+      s.roomId=undefined;m.connected=false;
+      this.send(s,{type:'room_state',room:null});
+      if(s.guestId!==r.hostId&&reason!=='empty'){
+        this.fail(s,reason,reason==='host_offline'?'房主已离线，房间已解散。':'房主已退出，房间已解散。');
+      }
+    }
+    r.game=undefined;this.publishList();
+  }
   private leave(s:Session,notify:boolean):void{
-    const r=this.roomOf(s);s.roomId=undefined;
+    const r=this.roomOf(s);
+    const wasHost=r?.hostId===s.guestId;
+    s.roomId=undefined;
+    if(notify)this.send(s,{type:'room_state',room:null});
     if(r){
       const m=r.members.get(s.guestId);
-      if(m?.playerId&&r.game){r.retired.add(s.guestId);r.game.handleDisconnect(m.playerId);}
-      r.members.delete(s.guestId);
-      if(!r.members.size){this.log?.('room_closed',{roomId:r.id,tick:r.game?.tick??0});r.game?.stop();this.rooms.delete(r.id);}
-      else{if(r.hostId===s.guestId)r.hostId=this.nextHost(r);this.publishRoom(r);}
+      if(m?.playerId&&r.game?.matchState==='playing'){
+        // The hero remains in the actual battle (including damage, cooldowns,
+        // respawn and growth); leaving is not a reset or escape from combat.
+        m.connected=false;this.suspendPlayer(r,m,s.ws,undefined,true);
+      }else{
+        // Finished matches keep every participant's final statistics until
+        // rematch or room closure, even after their seat is released.
+        if(m?.playerId&&r.game)this.suspendPlayer(r,m,s.ws,undefined,true);
+        r.members.delete(s.guestId);
+      }
+      if(wasHost)this.hostDeparted(r,'host_left');
+      else if(!r.members.size)this.closeRoom(r,'empty');
+      else this.publishRoom(r);
     }
-    if(notify){this.send(s,{type:'room_state',room:null});this.send(s,{type:'room_list',rooms:this.roomList()});}
-    this.publishList();
+    if(!r&&notify)this.send(s,{type:'room_list',rooms:this.roomList(s.guestId)});
   }
-  private nextHost(r:RoomRecord):string{return [...r.members.values()].find(x=>x.connected)?.guestId??r.members.keys().next().value??'';}
   private pickTeam(r:RoomRecord,exclude?:RoomMember):'blue'|'red'{
     let blue=0,red=0;for(const m of r.members.values())if(m!==exclude){if(m.team==='blue')blue++;else red++;}
     return blue<=red?'blue':'red';
@@ -276,33 +340,37 @@ export class LobbyCoordinator {
     for(const s of [...this.sessions.values()]){
       if(s.ws||s.disconnectedAt===undefined)continue;
       const elapsed=now-s.disconnectedAt;
-      if(s.roomId&&elapsed>=MEMBER_GRACE_MS)this.leave(s,false);
-      if(!s.roomId&&elapsed>=GUEST_GRACE_MS){this.sessions.delete(s.resumeToken);this.byGuest.delete(s.guestId);}
+      if(s.roomId&&elapsed>=MEMBER_GRACE_MS&&this.roomOf(s)?.game?.matchState!=='playing')this.leave(s,false);
+      const reserved=[...this.rooms.values()].some(r=>r.game?.matchState==='playing'&&r.members.get(s.guestId)?.playerId);
+      if(!s.roomId&&!reserved&&elapsed>=GUEST_GRACE_MS){this.sessions.delete(s.resumeToken);this.byGuest.delete(s.guestId);}
     }
     for(const r of this.rooms.values()){
-      const host=this.byGuest.get(r.hostId);
-      if(host?.disconnectedAt!==undefined&&now-host.disconnectedAt>=HOST_GRACE_MS){
-        const next=[...r.members.values()].find(x=>x.connected)?.guestId;
-        if(next&&next!==r.hostId){r.hostId=next;this.publishRoom(r);}
+      if(!r.members.get(r.hostId)?.connected||this.byGuest.get(r.hostId)?.roomId!==r.id){
+        this.hostDeparted(r,'host_offline');continue;
       }
       const current=status(r);
-      if(current!==r.lastStatus){r.lastStatus=current;this.publishRoom(r);}
+      if(current!==r.lastStatus){
+        if(current==='ended')for(const m of r.members.values()){
+          if(this.byGuest.get(m.guestId)?.roomId!==r.id)r.members.delete(m.guestId);
+        }
+        r.lastStatus=current;this.publishRoom(r);
+      }
     }
   }
-  roomList():RoomSummary[]{
-    return [...this.rooms.values()].map(r=>({id:r.id,name:r.name,status:status(r),hostId:r.hostId,
+  roomList(guestId?:string):RoomSummary[]{
+    return [...this.rooms.values()].filter(r=>!r.training).map(r=>({id:r.id,name:r.name,status:status(r),hostId:r.hostId,
       memberCount:r.members.size,connectedCount:[...r.members.values()].filter(m=>m.connected).length,
-      playingCount:[...r.members.values()].filter(m=>m.playerId).length,maxMembers:MAX_MEMBERS}));
+      playingCount:this.onlineCombatMembers(r).length,maxMembers:MAX_MEMBERS,canResume:!!(guestId&&r.game?.matchState==='playing'&&r.members.get(guestId)?.playerId)}));
   }
   private roomOf(s:Session):RoomRecord|undefined{return s.roomId?this.rooms.get(s.roomId):undefined;}
-  private state(r:RoomRecord):RoomState{return {id:r.id,name:r.name,status:status(r),hostId:r.hostId,revision:r.revision,maxMembers:MAX_MEMBERS,
+  private state(r:RoomRecord):RoomState{return {id:r.id,name:r.name,status:status(r),hostId:r.hostId,revision:r.revision,maxMembers:r.training?1:MAX_MEMBERS,training:r.training||undefined,
     members:[...r.members.values()].map(m=>({...m,summoners:[...m.summoners]}))};}
   private publishRoom(r:RoomRecord):void{
     r.revision++;const room=this.state(r);
-    for(const m of r.members.values()){const s=this.byGuest.get(m.guestId);if(s)this.send(s,{type:'room_state',room});}
+    for(const m of r.members.values()){const s=this.byGuest.get(m.guestId);if(s?.roomId===r.id)this.send(s,{type:'room_state',room});}
     this.publishList();
   }
-  private publishList():void{const rooms=this.roomList();for(const s of this.sessions.values())this.send(s,{type:'room_list',rooms});}
+  private publishList():void{for(const s of this.sessions.values())if(s.ws)this.send(s,{type:'room_list',rooms:this.roomList(s.guestId)});}
   private send(s:Session,msg:LobbyServerMessage):void{if(s.ws)sendPacket(s.ws,msg);}
   private fail(s:Session,code:string,message:string,action?:string):void{if(s.ws)this.error(s.ws,code,message,action);}
   private error(ws:WebSocket,code:string,message:string,action?:string):void{sendPacket(ws,{type:'lobby_error',code,message,action});}

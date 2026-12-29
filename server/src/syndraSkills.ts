@@ -174,7 +174,7 @@ export const syndraKit:HeroKit={
   onLeaveCombat(room,p){dropCarry(room,p,false);},
   skillState(p,skill){if(skill==='W'){const hold=p.heroState.syndraHold??0;
     const payload=carries.get(p.heroState)?.payload;
-    return hold>0&&payload?{heldKind:payload.kind,heldMinionKind:payload.kind==='minion'?payload.unit.minionType:undefined,cd:0,active:true,activeTimer:hold,manaCost:0,geometry:{kind:'ground',range:W.range,radius:W.radius}}:
+    return hold>0&&payload?{heldKind:payload.kind,heldMinionKind:payload.kind==='minion'?payload.unit.minionType:undefined,cd:0,active:true,activeTimer:hold,activeDuration:W.holdDuration,manaCost:0,geometry:{kind:'ground',range:W.range,radius:W.radius}}:
       {geometry:{kind:'ground',range:W.pickRange,radius:W.pickTolerance}};}return {};},
   cast(room,p,skill,tx,ty,r,id){
     switch(skill){case 'Q':return castQ(room,p,tx,ty,r);case 'W':return castW(room,p,tx,ty,r,id);case 'E':return castE(room,p,tx,ty,r);case 'R':return castR(room,p,r,id);}

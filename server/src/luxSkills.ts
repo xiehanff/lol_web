@@ -196,6 +196,6 @@ export const luxKit: HeroKit = {
     if ((p.heroState.luxEFlying ?? 0) > 0) return { active: true };
     const timer = p.heroState.luxE ?? 0;
     if (timer <= 0) return {};
-    return { active: true, activeTimer: timer, waitingConsume: true, cd: 0 };
+    return { active: true, activeTimer: timer, activeDuration:E.params.duration, waitingConsume: true, cd: 0 };
   },
 };

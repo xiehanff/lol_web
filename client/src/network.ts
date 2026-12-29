@@ -27,6 +27,7 @@ export class NetworkClient {
   private inputSeq=0;
   private lastAimAt=-Infinity;
   private resumeTokens=new Map<string,string>();
+  private skipBackup=new Set<string>();
   public currentUrl = '';
   public connected = false;
   private handlers:NetworkHandlers;
@@ -39,17 +40,26 @@ export class NetworkClient {
     return `${proto}//${host}:3001`;
   }
   // sessionStorage isolates normal independent tabs; a reload in this tab
-  // can recover its own guest identity, not one from another server.
+  // can recover its own guest identity. A new tab can offer an offline-only backup.
   private tokenKey():string{return 'lolweb:guest:'+this.currentUrl;}
   private resumeToken():string|undefined{
     try{return this.resumeTokens.get(this.currentUrl)??window.sessionStorage?.getItem(this.tokenKey())??undefined;}catch{return this.resumeTokens.get(this.currentUrl);}
   }
+  private backupToken():string|undefined{
+    if(this.skipBackup.has(this.currentUrl))return;
+    try{return window.localStorage?.getItem(this.tokenKey())??undefined;}catch{return undefined;}
+  }
   private saveResumeToken(token:string):void{
-    if(!token)return;this.resumeTokens.set(this.currentUrl,token);
+    if(!token)return;this.resumeTokens.set(this.currentUrl,token);this.skipBackup.delete(this.currentUrl);
     try{window.sessionStorage?.setItem(this.tokenKey(),token);}catch{/* storage may be disabled */}
   }
+  private rememberBattle():void{
+    // Merely opening another visitor tab must not replace the last battle's backup.
+    const token=this.resumeToken();if(!token)return;
+    try{window.localStorage?.setItem(this.tokenKey(),token);}catch{/* storage may be disabled */}
+  }
   private clearResumeToken():void{
-    this.resumeTokens.delete(this.currentUrl);
+    this.resumeTokens.delete(this.currentUrl);this.skipBackup.add(this.currentUrl);
     try{window.sessionStorage?.removeItem(this.tokenKey());}catch{/* storage may be disabled */}
   }
   connect(url: string): void {
@@ -91,7 +101,8 @@ export class NetworkClient {
       if(this.ws!==ws)return;
       lastLobbyProgress=Date.now();
       const resumeToken=this.resumeToken();
-      this.send({type:'hello',...(resumeToken?{resumeToken}:{})});
+      const recoverToken=resumeToken?undefined:this.backupToken();
+      this.send({type:'hello',...(resumeToken?{resumeToken}:recoverToken?{recoverToken}:{})});
       this.send({type:'ping',t:Date.now()});
     };
     ws.onmessage = (ev) => {
@@ -113,7 +124,7 @@ export class NetworkClient {
         // Battle initialization is separate from the guest handshake.
         lastBattleProgress=Date.now();
         if(msg.type==='welcome'){lastTick=undefined;this.inputSeq=0;this.performance.stop();}
-        if(msg.type==='joined'){inBattle=true;this.performance.start(performance.now(),typeof document!=='undefined'&&document.hidden);}
+        if(msg.type==='joined'){inBattle=true;this.rememberBattle();this.performance.start(performance.now(),typeof document!=='undefined'&&document.hidden);}
         this.handlers.onMessage(msg);established();return;
       }
       if(msg.type==='room_state'){
@@ -161,7 +172,7 @@ export class NetworkClient {
     this.performance.stop();this.clearPing();const ws=this.ws;this.ws=null;this.recover=undefined;this.connected=false;this.inputSeq=0;this.lastAimAt=-Infinity;
     if(ws){ws.onopen=null;ws.onmessage=null;ws.onclose=null;ws.onerror=null;try{ws.close(code,reason);}catch{try{ws.close();}catch{/* already closed */}}}
   }
-  send(data:Record<string,unknown>):void{
+  send(data:Record<string,unknown>):number|undefined{
     const ws=this.ws;
     if(!ws||ws.readyState!==WebSocket.OPEN)return;
     // A browser with a stalled outbound TCP queue cannot remain responsive.
@@ -179,6 +190,7 @@ export class NetworkClient {
     try{
       ws.send(JSON.stringify(seq!==undefined?{...data,seq}:data));
       if(seq!==undefined){this.performance.observeInput(seq,performance.now());this.handlers.onBattleInput?.(data,seq);}
+      return seq;
     }catch{this.recover?.();}
   }
   disconnect():void{

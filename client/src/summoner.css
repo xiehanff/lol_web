@@ -31,12 +31,11 @@
 .summoner-spell .summoner-icon {width:28px;height:28px;filter:drop-shadow(0 0 3px var(--spell-tint));}
 .summoner-spell .skill-name-mini {font-size:10px;}
 .summoner-spell .skill-cd-overlay {font-size:15px;pointer-events:none;}
-.summoner-recast,.summoner-buff-time {
+.summoner-recast {
   position:absolute;bottom:-5px;left:50%;transform:translateX(-50%);
   border:1px solid #b9e7eb;white-space:nowrap;font-size:9px;font-weight:800;
   padding:1px 3px;background:#11283b;color:#d7f8ff;z-index:3;
 }
-.summoner-buff-time {border-color:#e3c179;background:#3a2e25;color:#ffe6a8;bottom:0;}
 @media(max-width:800px){
   .summoner-choice-grid{grid-template-columns:1fr;gap:5px;}
   .summoner-choice{padding:2px;}

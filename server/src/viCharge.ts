@@ -2,6 +2,7 @@ import {
   VI_Q
 } from './champions.js';
 import { getSkillManaCost } from './skillRules.js';
+import {cancelFollow} from './skillFollow.js';
 import { resetBasicAttack } from './combatStats.js';
 import type { GameRoomContext,PlayerEntity } from './types.js';
 
@@ -36,6 +37,17 @@ export function startViQCharge(
   return true;
 }
 
+/** A valid release blocked by control ends charging without granting a dash
+ * or an attack reset. Use the existing interruption refund and cooldown. */
+export function interruptViQCharge(room:GameRoomContext,p:PlayerEntity,showEffect=true):void{
+  if(!p.viQCharging||p.ranks.Q<=0)return;
+  p.viQCharging=false;p.viQChargeElapsed=0;
+  cancelFollow(p);
+  p.mp=Math.min(p.stats.maxMp,p.mp+VI_Q.mana[p.ranks.Q-1]*VI_Q.interruptedManaRefund);
+  p.cooldowns.Q=VI_Q.interruptedCooldown;
+  if(showEffect)room.emitEffect({kind:'text',x:p.x,y:p.y-48,text:'蓄力打断!',color:'#f87171'});
+}
+
 export function releaseViQ(
   room: GameRoomContext,
   p: PlayerEntity,
@@ -43,8 +55,10 @@ export function releaseViQ(
   aimY: number
 ): boolean {
   if (!p.alive || room.matchState==='ended' || p.championId !== 'vi' || p.ranks.Q<=0 || !p.viQCharging ||
-      p.rootRemaining>0 || p.silenceRemaining>0 || p.ccHardRemaining>0 || p.charm || p.knockback || p.dash ||
       !Number.isFinite(aimX) || !Number.isFinite(aimY)) return false;
+  if(p.rootRemaining>0||p.silenceRemaining>0||p.ccHardRemaining>0||p.charm||p.knockback||p.dash){
+    interruptViQCharge(room,p);return false;
+  }
   const rIdx = p.ranks.Q - 1;
   const ratio = Math.max(0,Math.min(1, p.viQChargeElapsed / VI_Q.maxPowerTime));
   p.viQCharging = false;

@@ -24,6 +24,7 @@ body {
   width: 100%;
   height: 100%;
   overflow: hidden;
+  overscroll-behavior: none;
   background: var(--bg);
   color: var(--text);
   font-family: "PingFang SC", "Microsoft YaHei", "JetBrains Mono", monospace;
@@ -39,12 +40,14 @@ input {
   height: 100vh;
   cursor: crosshair;
   image-rendering: pixelated;
+  touch-action: none;
 }
 
 #hud-root {
   position: fixed;
   inset: 0;
   pointer-events: none;
+  touch-action: pan-y;
 }
 
 .pointer-auto {

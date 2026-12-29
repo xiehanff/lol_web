@@ -4,7 +4,9 @@ import type { ActionKey,SkillKey,SummonerSlot } from './protocol';
 import { canCastSummoner,isSummonerSlot,needsSummonerAim } from './summonerUi';
 import { summonerCastPayload } from './summonerInput';
 import type { GameRenderer } from './renderer';
-import { PantheonQInput } from './pantheonQInput';
+import { ChargeHoldInput } from './chargeHoldInput';
+import {skillForKey,upgradeShortcut} from './skillShortcuts';
+import {blockGamePageZoom} from './browserGestures';
 
 export interface InputCallbacks {
   onTrainingPlacement?:(x:number,y:number)=>boolean;
@@ -21,9 +23,9 @@ export class InputController {
   public inGame = false;
   public keysDown = new Set<string>();
   private draggingMinimap = false;
-  private viQHoldActive = false;
-  private viQPressedAt = 0;
-  private pantheonQ = new PantheonQInput();
+  private viQ=new ChargeHoldInput();
+  private pantheonQ = new ChargeHoldInput();
+  private upgradeKeys=new Set<SkillKey>();
 
   constructor(
     scene: Phaser.Scene,
@@ -42,14 +44,33 @@ export class InputController {
     this.inGame=false;
     this.keysDown.clear();
     this.draggingMinimap=false;
-    this.viQHoldActive=false;
-    this.viQPressedAt=0;
-    this.pantheonQ.reset();
+    this.viQ.reset();
+    this.pantheonQ.reset();this.upgradeKeys.clear();
   }
 
-  syncSnapshot():void {
+  syncSnapshot(ack?:number):void {
     const me=this.renderer.getLocalPlayer();
-    this.pantheonQ.observe(!!me?.skills.Q.active,!!me?.alive&&me.championId==='pantheon');
+    this.pantheonQ.observe(!!me?.skills.Q.active,!!me?.alive&&me.championId==='pantheon',ack);
+    this.viQ.observe(!!me?.viQCharge?.active,!!me?.alive&&me.championId==='vi',ack);
+  }
+
+  private startViQKeyboard():void{
+    const me=this.renderer.getLocalPlayer();
+    if(!this.inGame||!this.net.connected||!me?.alive||me.championId!=='vi')return;
+    if(this.viQ.holding){this.viQ.takeKeyboard();return;}
+    this.viQ.start();
+    // A charge started by the mouse can also be released by the keyboard.
+    if(me.viQCharge?.active){this.viQ.observe(true,true);return;}
+    if(me.skills.Q.rank<=0||me.skills.Q.cd>0||me.mp<me.skills.Q.manaCost){this.viQ.reset();return;}
+    this.renderer.aimedSkill=null;this.renderer.attackMoveMode=false;
+    const w=this.renderer.screenToWorld(this.renderer.mouseScreenX,this.renderer.mouseScreenY);
+    this.viQ.sent(this.net.send({type:'cast_start',skill:'Q',targetX:w.x,targetY:w.y}));
+  }
+
+  private releaseViQ(source?:'keyboard'|'pointer'):void{
+    if(!this.viQ.release(source)||!this.inGame||!this.net.connected)return;
+    const w=this.renderer.screenToWorld(this.renderer.mouseScreenX,this.renderer.mouseScreenY);
+    this.net.send({type:'cast_release',skill:'Q',targetX:w.x,targetY:w.y});
   }
 
   private startPantheonQ():void {
@@ -57,7 +78,7 @@ export class InputController {
     if(!this.inGame||!this.net.connected||!me?.alive||me.championId!=='pantheon'||me.skills.Q.active||me.skills.Q.rank<=0||me.skills.Q.cd>0||me.mp<me.skills.Q.manaCost||!this.pantheonQ.start())return;
     this.renderer.attackMoveMode=false;
     const w=this.renderer.screenToWorld(this.renderer.mouseScreenX,this.renderer.mouseScreenY);
-    this.net.send({type:'cast_start',skill:'Q',targetX:w.x,targetY:w.y});
+    this.pantheonQ.sent(this.net.send({type:'cast_start',skill:'Q',targetX:w.x,targetY:w.y}));
   }
 
   private releasePantheonQ():void {
@@ -73,9 +94,19 @@ export class InputController {
     return (tag==='input'&&!['checkbox','radio','button','range'].includes((el as HTMLInputElement).type))||tag==='textarea'||(el as HTMLElement).isContentEditable;
   }
 
+  private issuePointerOrder(point:{x:number;y:number},attackMove=false):void{
+    this.renderer.attackMoveMode=false;
+    const enemy=this.renderer.findEnemyAt(point.x,point.y);
+    if(enemy)this.net.send({type:'attack',targetId:enemy.id});
+    else this.net.send({type:attackMove?'attack_move':'move',x:point.x,y:point.y});
+    this.renderer.addRipple(point.x,point.y,enemy||attackMove?'attack':'move');
+  }
+
   private bind(): void {
     const input=this.scene.input;
     input.mouse?.disableContextMenu();
+    const unblockZoom=blockGamePageZoom(window);
+    this.scene.events.once('shutdown',unblockZoom);
     input.on('gameover',()=>{this.renderer.mouseInCanvas=true;});
     input.on('gameout',()=>{this.renderer.mouseInCanvas=false;this.draggingMinimap=false;});
     input.on('pointermove',(e:Phaser.Input.Pointer)=>{
@@ -90,14 +121,14 @@ export class InputController {
       }
 
       const me = this.renderer.getLocalPlayer();
-      if (me&&(me.viQCharge?.active||me.championId==='pantheon'&&this.pantheonQ.holding)) {
+      if (me&&(me.championId==='vi'&&(this.viQ.holding||me.viQCharge?.active)||me.championId==='pantheon'&&this.pantheonQ.holding)) {
         const w = this.renderer.screenToWorld(e.x, e.y);
         this.net.send({ type: 'cast_aim', targetX: w.x, targetY: w.y });
       }
     });
 
     input.on('pointerdown',(e:Phaser.Input.Pointer)=>{
-      if (!this.inGame) return;
+      if (!this.inGame||!this.net.connected||(e.button!==0&&e.button!==2)) return;
       this.renderer.mouseInCanvas=true;
       this.renderer.mouseScreenX=e.x;this.renderer.mouseScreenY=e.y;
       const w = this.renderer.screenToWorld(e.x, e.y);
@@ -115,50 +146,76 @@ export class InputController {
           const skill=this.renderer.aimedSkill;this.renderer.aimedSkill=null;
           this.triggerSkill(skill);return;
         }
-        // Release Vi Q if charging (tap-twice support)
-        const me = this.renderer.getLocalPlayer();
-        if (me && me.viQCharge && me.viQCharge.active) {
-          this.viQHoldActive = false;
-          this.net.send({ type: 'cast_release', skill: 'Q', targetX: w.x, targetY: w.y });
+        // Mouse-started Vi Q can be released by clicking. A held keyboard Q
+        // stays charging until keyup, allowing trackpad movement while holding.
+        if (this.viQ.source==='pointer') {
+          this.releaseViQ('pointer');
           return;
         }
-        // Attack-move mode
-        if (this.renderer.attackMoveMode) {
-          this.renderer.attackMoveMode = false;
-          const enemy = this.renderer.findEnemyAt(w.x, w.y);
-          if (enemy) {
-            this.net.send({ type: 'attack', targetId: enemy.id });
-          } else {
-            this.net.send({ type: 'attack_move', x: w.x, y: w.y });
-          }
-          this.renderer.addRipple(w.x, w.y, 'attack');
-          return;
-        }
+        // Primary (single-finger tap) falls back to the same move/attack
+        // command as secondary click, unless an explicit action consumed it.
+        this.issuePointerOrder(w,this.renderer.attackMoveMode);return;
       }
 
-      if (e.button === 2) {
-        this.cb.onCancelTrainingPlacement?.();
-        if(this.renderer.aimedSkill){this.renderer.aimedSkill=null;return;}
-        const r=this.renderer.minimapRect;
-        if(e.x>=r.x&&e.x<=r.x+r.w&&e.y>=r.y&&e.y<=r.y+r.h)return;
-        this.renderer.attackMoveMode = false;
-        const enemy = this.renderer.findEnemyAt(w.x, w.y);
-        if (enemy) {
-          this.net.send({ type: 'attack', targetId: enemy.id });
-          this.renderer.addRipple(w.x, w.y, 'attack');
-        } else {
-          this.net.send({ type: 'move', x: w.x, y: w.y });
-          this.renderer.addRipple(w.x, w.y, 'move');
-        }
-      }
+      // Secondary (two-finger click) retains the original right-click behavior.
+      this.cb.onCancelTrainingPlacement?.();
+      if(this.renderer.aimedSkill){this.renderer.aimedSkill=null;return;}
+      const r=this.renderer.minimapRect;
+      if(e.x>=r.x&&e.x<=r.x+r.w&&e.y>=r.y&&e.y<=r.y+r.h)return;
+      this.issuePointerOrder(w);
     });
 
     input.on('pointerup',()=>{this.draggingMinimap=false;});
     input.on('pointerupoutside',()=>{this.draggingMinimap=false;});
 
+    // Capture before Phaser and browser default handling. Some OS/browser
+    // system-reserved shortcuts may never be dispatched to a webpage.
+    const shortcutDown=(e:KeyboardEvent)=>{
+      if(!this.inGame||!this.net.connected||this.isTyping()||e.isComposing)return;
+      const skill=upgradeShortcut(e);
+      if(skill){
+        e.preventDefault();e.stopImmediatePropagation();
+        if(!e.repeat){this.upgradeKeys.add(skill);this.net.send({type:'level_up',skill});}
+        return;
+      }
+      // Native keydown/keyup avoids losing release when Phaser focus changes.
+      if(skillForKey(e)==='Q'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.shiftKey&&this.renderer.getLocalPlayer()?.championId==='vi'){
+        e.preventDefault();e.stopImmediatePropagation();
+        if(!e.repeat)this.startViQKeyboard();
+      }
+    };
+    const shortcutUp=(e:KeyboardEvent)=>{
+      const skill=skillForKey(e);if(!skill)return;
+      if(skill==='Q'&&this.viQ.source==='keyboard'){
+        this.upgradeKeys.delete(skill);this.releaseViQ('keyboard');
+        e.preventDefault();e.stopImmediatePropagation();return;
+      }
+      if(!this.upgradeKeys.delete(skill))return;
+      e.preventDefault();e.stopImmediatePropagation();
+    };
+    window.addEventListener('keydown',shortcutDown,true);
+    window.addEventListener('keyup',shortcutUp,true);
+    const onBlur=()=>{
+      this.releasePantheonQ();this.releaseViQ();this.keysDown.clear();this.upgradeKeys.clear();
+      this.draggingMinimap=false;this.renderer.attackMoveMode=false;this.renderer.aimedSkill=null;
+      this.cb.onToggleScoreboard(false);
+    };
+    const onVisibility=()=>{if(document.hidden)onBlur();};
+    this.scene.game.events.on(Phaser.Core.Events.BLUR,onBlur);
+    window.addEventListener('blur',onBlur);
+    document.addEventListener('visibilitychange',onVisibility);
+    this.scene.events.once('shutdown',()=>{
+      window.removeEventListener('keydown',shortcutDown,true);
+      window.removeEventListener('keyup',shortcutUp,true);
+      window.removeEventListener('blur',onBlur);
+      this.scene.game.events.off(Phaser.Core.Events.BLUR,onBlur);
+      document.removeEventListener('visibilitychange',onVisibility);
+    });
+
     input.keyboard!.on('keydown',(e:KeyboardEvent)=>{
-      if (!this.inGame || this.isTyping()) return;
+      if (!this.inGame || !this.net.connected || this.isTyping() || e.isComposing) return;
       const key = e.key.toLowerCase();
+      if(e.ctrlKey||e.metaKey||e.altKey)return;
 
       if (key === 'tab') {
         e.preventDefault();
@@ -206,14 +263,10 @@ export class InputController {
         else{this.renderer.aimedSkill=null;this.triggerSummoner(slot);}
         return;
       }
-      const skillMap: Record<string, SkillKey> = { q: 'Q', w: 'W', e: 'E', r: 'R' };
-      const skill = skillMap[key];
+      const skill = skillForKey(e);
       if (skill) {
-        if (e.ctrlKey || e.metaKey) {
-          e.preventDefault();
-          this.net.send({ type: 'level_up', skill });
-          return;
-        }
+        // Unsupported modifier combinations must never accidentally cast a skill.
+        if(e.ctrlKey||e.metaKey||e.altKey)return;
         if(e.shiftKey){
           const me=this.renderer.getLocalPlayer();
           if(me?.alive&&me.skills[skill].geometry&&me.skills[skill].rank>0) {
@@ -224,6 +277,7 @@ export class InputController {
         }
         this.renderer.aimedSkill=null;
         if(skill==='Q'&&this.renderer.getLocalPlayer()?.championId==='pantheon')this.startPantheonQ();
+        else if(skill==='Q'&&this.renderer.getLocalPlayer()?.championId==='vi')return; // native handler owns keyboard Q
         else this.triggerSkill(skill);
       }
     });
@@ -238,16 +292,8 @@ export class InputController {
         return;
       }
 
-      if(key==='q'&&this.pantheonQ.holding)this.releasePantheonQ();
-      if (key === 'q' && this.inGame && this.viQHoldActive) {
-        if (performance.now() - this.viQPressedAt > 140) {
-          const w = this.renderer.screenToWorld(this.renderer.mouseScreenX, this.renderer.mouseScreenY);
-          this.net.send({ type: 'cast_release', skill: 'Q', targetX: w.x, targetY: w.y });
-        }
-        this.viQHoldActive = false;
-      }
+      if(skillForKey(e)==='Q'){if(this.pantheonQ.holding)this.releasePantheonQ();this.releaseViQ('keyboard');}
     });
-    this.scene.game.events.on(Phaser.Core.Events.BLUR,()=>{this.releasePantheonQ();this.keysDown.clear();this.viQHoldActive=false;this.draggingMinimap=false;this.renderer.attackMoveMode=false;this.renderer.aimedSkill=null;this.cb.onToggleScoreboard(false);});
   }
 
   clickSkill(skill:ActionKey):void {
@@ -283,13 +329,11 @@ export class InputController {
     const w = this.renderer.screenToWorld(this.renderer.mouseScreenX, this.renderer.mouseScreenY);
 
     if (skill === 'Q' && me.championId === 'vi') {
-      if (me.viQCharge && me.viQCharge.active) {
-        this.viQHoldActive = false;
-        this.net.send({ type: 'cast_release', skill: 'Q', targetX: w.x, targetY: w.y });
-      } else {
-        this.viQHoldActive = true;
-        this.viQPressedAt=performance.now();
-        this.net.send({ type: 'cast_start', skill: 'Q', targetX: w.x, targetY: w.y });
+      if(this.viQ.source==='keyboard')return; // held key owns the release
+      if(this.viQ.source==='pointer')this.releaseViQ('pointer');
+      else if(me.viQCharge?.active)this.net.send({type:'cast_release',skill:'Q',targetX:w.x,targetY:w.y});
+      else if(me.skills.Q.rank>0&&me.skills.Q.cd<=0&&me.mp>=me.skills.Q.manaCost&&this.viQ.start('pointer')){
+        this.viQ.sent(this.net.send({type:'cast_start',skill:'Q',targetX:w.x,targetY:w.y}));
       }
       return;
     }
