@@ -15,3 +15,6 @@ output/playwright/
 
 # Root has no dependencies; client/server lockfiles remain tracked.
 /pnpm-lock.yaml
+
+# Locally generated deterministic FX replay (development only)
+/client/test/.fx-replay.json
