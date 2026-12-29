@@ -1,0 +1,205 @@
+{
+  "name": "布隆",
+  "title": "弗雷尔卓德之心",
+  "role": "坦克 / 保护与反开团",
+  "baseStats": {
+    "radius": 28,
+    "ms": 320,
+    "hp": 670,
+    "hpPerLv": 112,
+    "mp": 345,
+    "mpPerLv": 42,
+    "hpRegen": 7.5,
+    "hpRegenPerLv": 0.6,
+    "mpRegen": 8.5,
+    "mpRegenPerLv": 0.6,
+    "armor": 42,
+    "armorPerLv": 4.8,
+    "mr": 34,
+    "mrPerLv": 2.8
+  },
+  "basicAttack": {
+    "range": 65,
+    "ad": 55,
+    "adPerLv": 3.0,
+    "as": 0.625,
+    "asPerLvPct": 0.014,
+    "windupMax": 0.18,
+    "windupFactor": 0.22,
+    "animationSeconds": 0.45,
+    "projectile": null,
+    "windupTolerance": 8
+  },
+  "skills": {
+    "P": {
+      "params": {
+        "stackCount": 4,
+        "duration": 4,
+        "immuneDuration": 8,
+        "baseDamage": 18,
+        "damagePerLevel": 4,
+        "stunDuration": 1.15
+      },
+      "display": {
+        "name": "震荡猛击",
+        "shortDesc": "布隆标记敌方英雄，友军普攻协力叠加震荡",
+        "details": "布隆普攻或Q命中敌方英雄施加持续{duration}s标记，其他友方英雄真实普攻命中可追加层数并刷新持续时间（附加伤害、溅射不重复叠层，布隆离场清除未完成的标记）。{stackCount}层时造成额外魔法伤害和眩晕；该目标随后{immuneDuration}s内免疫本队布隆被动叠层。",
+        "stats": "{stackCount}层 | 眩晕 {stunDuration}s | 伤害 {baseDamage}+每级{damagePerLevel} | 免疫 {immuneDuration}s",
+        "castType": "passive"
+      }
+    },
+    "Q": {
+      "geometryKind": "line",
+      "params": {
+        "mana": 50,
+        "cd": [
+          9,
+          8.5,
+          8,
+          7.5,
+          7
+        ],
+        "range": 365,
+        "corridorRadius": 17,
+        "missileSpeed": 630,
+        "damage": [
+          45,
+          65,
+          85,
+          105,
+          125
+        ],
+        "ownMaxHpRatio": 0.025,
+        "slowPct": 0.5,
+        "slowDuration": 1.3,
+        "castSeconds": 0.14
+      },
+      "display": {
+        "name": "寒冬之咬",
+        "shortDesc": "直线冰弹减速首个敌人，并为英雄附加被动",
+        "details": "投出可躲避的冰弹，命中首个敌方英雄或小兵，造成魔法伤害并减速；英雄命中可叠加震荡猛击。",
+        "stats": "射程 {range} | CD {cd}s | 伤害 {damage}+{pct:ownMaxHpRatio}自身最大生命值 | 减速 {pct:slowPct}",
+        "castType": "direction"
+      }
+    },
+    "W": {
+      "geometryKind": "target",
+      "params": {
+        "mana": 45,
+        "cd": [
+          12,
+          11.5,
+          11,
+          10.5,
+          10
+        ],
+        "range": 285,
+        "dashSpeed": 1050,
+        "resist": [
+          15,
+          19,
+          23,
+          27,
+          31
+        ],
+        "duration": 3
+      },
+      "display": {
+        "name": "挺身而出",
+        "shortDesc": "跳向友军，自己和抵达的友方英雄短暂增加双抗",
+        "details": "指向友方英雄或小兵可跳跃；无目标时对自己施放。成功施法即提高自身双抗，抵达友方英雄时也给予双抗（同类增益不叠加）。",
+        "stats": "射程 {range} | CD {cd}s | 双抗 +{resist} | 持续 {duration}s",
+        "castType": "target"
+      }
+    },
+    "E": {
+      "geometryKind": "cone",
+      "params": {
+        "mana": 55,
+        "cd": [
+          16,
+          15,
+          14,
+          13,
+          12
+        ],
+        "range": 76,
+        "coneHalfAngleDeg": 65,
+        "shieldOffset": 44,
+        "shieldHalfWidth": 56,
+        "duration": 3,
+        "damageReduction": [
+          0.28,
+          0.31,
+          0.34,
+          0.37,
+          0.4
+        ],
+        "moveSpeedPct": 0.08,
+        "castSeconds": 0.08
+      },
+      "display": {
+        "name": "坚不可摧",
+        "shortDesc": "固定方向举盾，保护身后队友并减轻正面伤害",
+        "details": "朝鼠标方向举盾{duration}s，拦截从正面穿越盾牌的敌方命中型弹体（塔弹、地面波、指定落地点的投掷物除外），首个正面非真实伤害免除，之后按比例减伤；控制和爆炸等附带效果仍可触发。真实伤害、侧后方伤害及防御塔攻击不减免。期间获得少量移速。",
+        "stats": "持续 {duration}s | CD {cd}s | 正面减伤 {pct:damageReduction} | 移速 +{pct:moveSpeedPct}",
+        "castType": "direction"
+      }
+    },
+    "R": {
+      "geometryKind": "line",
+      "params": {
+        "mana": 100,
+        "cd": [
+          100,
+          90,
+          80
+        ],
+        "range": 510,
+        "corridorRadius": 55,
+        "speed": 560,
+        "damage": [
+          125,
+          185,
+          245
+        ],
+        "knockup": [
+          1.25,
+          1.5,
+          1.75
+        ],
+        "secondaryKnockup": 0.55,
+        "slowPct": 0.38,
+        "slowDuration": 0.4,
+        "slowRefreshInterval": 0.25,
+        "fissureDuration": 2.4,
+        "fissureSpacing": 70,
+        "castSeconds": 0.28
+      },
+      "display": {
+        "name": "冰川裂隙",
+        "shortDesc": "远程冰川裂隙击飞穿越敌人，留下减速冰面",
+        "details": "朝指定方向猛击地面，冰川沿路推进并造成魔法伤害；首个敌方英雄长时间击飞，其余非建筑敌人短暂击飞，裂隙所过处留{fissureDuration}s减速冰面。地面波不会被盾牌截断。",
+        "stats": "射程 {range} | CD {cd}s | 伤害 {damage} | 首个英雄击飞 {knockup}s | 减速 {pct:slowPct}",
+        "castType": "direction"
+      }
+    }
+  },
+  "growth": {
+    "perLevel": {
+      "critChancePct": 0.0015,
+      "abilityHaste": 0.82,
+      "skillAmpPct": 0.0045
+    },
+    "perKill": {
+      "maxHp": 34,
+      "bonusAd": 1.4,
+      "armor": 2,
+      "mr": 2.1,
+      "attackSpeedPct": 0.005,
+      "critChancePct": 0.002,
+      "abilityHaste": 1.05,
+      "skillAmpPct": 0.006
+    }
+  }
+}
