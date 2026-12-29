@@ -4,6 +4,7 @@ import type { ChampionId, Team, ThemeColorDef, MinionKind } from './protocol';
 import { drawHeroArt, type HeroPose } from './heroArt';
 import {heroArtVersion,type ArtDirection,type ArtVersion} from './heroArtVersion';
 import {drawViV2Sprite,viV2Ready} from './viV2Sprite';
+import {drawHeroV2Sprite,heroV2Ready} from './heroV2Sprites';
 
 const MINION_MELEE: string[] = [
   '................',
@@ -115,12 +116,12 @@ export function getChampionSprite(
   flipX: boolean,
   scale = 2,empowered=false,bladeGlow=0,direction:ArtDirection=flipX?'left':'right',artVersion:ArtVersion=heroArtVersion(championId)
 ): HTMLCanvasElement {
-  const v2=championId==='vi'&&artVersion==='v2'&&viV2Ready();
+  const v2=artVersion==='v2'&&(championId==='vi'?viV2Ready():heroV2Ready(championId));
   const key = `c:${v2?'v2:'+direction:'v1'}:${championId}:${themeColor.hex}:${frame}:${flipX ? 1 : 0}:${scale}:${empowered?1:0}:${bladeGlow}`;
   const hit = cache.get(key);
   if (hit) return hit;
 
-  const canvas = (v2?drawViV2Sprite(themeColor,frame,direction,scale,empowered):null)??drawHeroArt(championId, themeColor, frame, flipX, scale,empowered,bladeGlow);
+  const canvas = (v2?(championId==='vi'?drawViV2Sprite(themeColor,frame,direction,scale,empowered):drawHeroV2Sprite(championId,themeColor,frame,direction,scale,empowered,bladeGlow)):null)??drawHeroArt(championId, themeColor, frame, flipX, scale,empowered,bladeGlow);
   cache.set(key, canvas);
   return canvas;
 }

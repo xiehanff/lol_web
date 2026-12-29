@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 import Phaser from 'phaser';
 import {loadViV2Art} from './viV2Sprite';
+import {loadHeroV2Art} from './heroV2Sprites';
 import {ArtLabSession} from './artLab/session';
 import type {ChampionId} from './protocol';
 import { SoundEngine } from './audio';
@@ -146,7 +147,7 @@ function bootBattle(scene:Phaser.Scene){
   return {renderer,input,net};
 }
 
-void loadViV2Art().then(ok=>{
+void Promise.all([loadViV2Art(),loadHeroV2Art()]).then(([ok])=>{
   if(!ok)console.warn('Vi V2 atlas unavailable; using V1 sprite fallback.');
   new Phaser.Game({
   type:Phaser.CANVAS,

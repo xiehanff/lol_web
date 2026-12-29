@@ -4,6 +4,7 @@ import type {ChampionId,ChampionMeta,LobbyWelcomeMessage,ThemeColorDef} from '..
 import {getChampionSprite} from '../sprites';
 import {heroArtVersion,type ArtDirection,type ArtVersion} from '../heroArtVersion';
 import {loadViV2Art,viV2Ready} from '../viV2Sprite';
+import {loadHeroV2Art,heroV2Ready} from '../heroV2Sprites';
 import {skillIcon} from '../skillIcons';
 import {escapeHtml} from '../roomLobbyView';
 import {advanceClipFrame,clipsFor} from './poses';
@@ -79,7 +80,7 @@ function animate(now:number){
 }
 function renderHero(){
   const def=catalog[hero],art=heroArtVersion(hero);$('hero-name').textContent=def.name+' · '+def.title+' · '+art.toUpperCase();
-  $('art-version').textContent=art==='v2'?(viV2Ready()?'V2 · 四方向 · 64px 原生帧':'V2 素材加载失败（V1 回退）'):'V1 · 原版';
+  $('art-version').textContent=art==='v2'?((hero==='vi'?viV2Ready():heroV2Ready(hero))?'V2 · 四方向 · 64px 原生帧':'V2 素材加载失败（V1 回退）'):'V1 · 原版';
   $('compare-option').hidden=art!=='v2';
   for(const option of Array.from(select('facing').options))if(option.value==='up'||option.value==='down')option.disabled=art!=='v2';
   if(select('facing').selectedOptions[0]?.disabled)select('facing').value='right';$('role').textContent=def.role;
@@ -103,7 +104,8 @@ function changeMode(next:'pose'|'battle'){
 }
 function initialize(msg:LobbyWelcomeMessage){
   catalog=msg.champions;colors=msg.availableColors;version=msg.version??'dev';color=colors.find(c=>c.id==='azure')??colors[0];
-  hero=catalog.vi?'vi':Object.keys(catalog)[0] as ChampionId;select('facing').value=hero==='vi'?'down':'right';
+  const requested=new URLSearchParams(location.search).get('hero') as ChampionId|null;
+  hero=requested&&catalog[requested]?requested:catalog.vi?'vi':Object.keys(catalog)[0] as ChampionId;select('facing').value=heroArtVersion(hero)==='v2'?'down':'right';
   $('connection').textContent='已连接 · v'+version+' · '+Object.keys(catalog).length+' 位英雄';
   select('color').innerHTML=colors.map(c=>`<option value="${escapeHtml(c.id)}">${escapeHtml(c.name)}</option>`).join('');
   select('color').value=color.id;
@@ -133,7 +135,7 @@ if(!import.meta.env.DEV||import.meta.env.VITE_ART_LAB!=='1'){
   const timer=setTimeout(()=>{if(!loaded){$('connection').textContent='服务器连接超时，稍后刷新。';ws.close();}},5000);
   ws.onopen=()=>ws.send(JSON.stringify({type:'hello'}));
   ws.onmessage=event=>{
-    try{const msg=JSON.parse(event.data);if(msg.type!=='lobby_welcome')return;loaded=true;clearTimeout(timer);void loadViV2Art().then(()=>initialize(msg));ws.close();}catch(e){$('connection').textContent='加载失败：'+String(e);ws.close();}
+    try{const msg=JSON.parse(event.data);if(msg.type!=='lobby_welcome')return;loaded=true;clearTimeout(timer);void Promise.all([loadViV2Art(),loadHeroV2Art()]).then(()=>initialize(msg));ws.close();}catch(e){$('connection').textContent='加载失败：'+String(e);ws.close();}
   };
   ws.onerror=()=>{$('connection').textContent='独立服务器不可用，请确认 pnpm art:lab 已运行并刷新。';};
 }

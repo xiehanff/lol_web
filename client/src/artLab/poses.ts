@@ -1,5 +1,6 @@
 import type {HeroPose} from '../heroArt';
 import type {ChampionId} from '../protocol';
+import {heroArtVersion} from '../heroArtVersion';
 export interface PoseClip{label:string;description:string;frames:readonly HeroPose[];fps:number}
 const base:PoseClip[]=[
   {label:'待机',description:'呼吸循环',frames:['idle','breathe'],fps:2},
@@ -26,7 +27,7 @@ export function clipsFor(champion:ChampionId):PoseClip[]{
   if(champion==='xinzhao')extra.push({label:'W 双段',description:'横扫 / 戳刺',frames:['castW','castWThrust'],fps:3});
   if(champion==='garen')extra.push({label:'E 转圈',description:'四帧旋转',frames:['spin1','spin2','spin3','spin4'],fps:14});
   if(champion==='swain')extra.push({label:'R 恶魔形态',description:'恶魔步态',frames:['demonIdle','demonWalk1','demonWalk2','demonWalk3','demonWalk4'],fps:8});
-  const poses=champion==='vi'?base.map(clip=>clip.label==='W 施法'?{...clip,label:'W 三环普攻',description:'被动 · 实战触发'}:clip.label==='移动'?{...clip,description:'四张实绘 · 迈步 / 过步'}:clip):base;
+  const poses=heroArtVersion(champion)==='v2'?base.map(clip=>champion==='vi'&&clip.label==='W 施法'?{...clip,label:'W 三环普攻',description:'被动 · 实战触发'}:clip.label==='移动'?{...clip,description:'四张实绘 · 迈步 / 过步'}:clip):base;
   return [...poses,...extra];
 }
 export function advanceClipFrame(frame:number,elapsedMs:number,clip:PoseClip,speed:number){

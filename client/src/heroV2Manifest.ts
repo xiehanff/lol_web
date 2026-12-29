@@ -1,0 +1,25 @@
+import type {ChampionId} from './protocol';
+import type {HeroPose} from './heroArt';
+export interface HeroV2Manifest {
+  id:ChampionId;
+  columns:number;
+  revision:string;
+  poses:Partial<Record<HeroPose,number>>;
+  empoweredPoses?:Partial<Record<HeroPose,number>>;
+  bladeGlowPoses?:Partial<Record<HeroPose,number>>;
+}
+/** Validate atlas coordinates independently of the browser. */
+export function validHeroV2Manifest(m:HeroV2Manifest):boolean{
+  if(!m||!m.id||!m.revision||!Number.isInteger(m.columns)||m.columns<12||m.columns>40)return false;
+  const required:HeroPose[]=['idle','walk1','walk2','walk3','walk4','attack','windup','recover','castQ','castW','castE','castR'];
+  if(required.some(p=>m.poses[p]===undefined))return false;
+  const walk=['walk1','walk2','walk3','walk4'] as const;
+  if(new Set(walk.map(p=>m.poses[p])).size!==4)return false;
+  return [m.poses,m.empoweredPoses??{},m.bladeGlowPoses??{}].every(x=>Object.values(x).every(i=>Number.isInteger(i)&&i>=0&&i<m.columns));
+}
+export function heroV2Column(m:HeroV2Manifest,pose:HeroPose,empowered=false,bladeGlow=0):number{
+  const special=bladeGlow?m.bladeGlowPoses?.[pose]:undefined;
+  const active=empowered?m.empoweredPoses?.[pose]:undefined;
+  const alias:Partial<Record<HeroPose,HeroPose>>={breathe:'idle',charge:'windup',dashQ:'castQ',dashR:'castR',stagger:'windup',death:'idle',castWThrust:'castW',roll1:'dashQ',roll2:'dashQ',spin1:'castE',spin2:'castE',spin3:'castE',spin4:'castE'};
+  return special??active??m.poses[pose]??m.poses[alias[pose]??'idle']??m.poses.idle??0;
+}
