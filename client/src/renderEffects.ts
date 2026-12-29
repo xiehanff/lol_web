@@ -1,3 +1,4 @@
+import {drawVayneV2Burst} from './vayneV2Art';
 import {drawSkillBurst} from './skillBurstArt';
 import type {
   VfxEvent
@@ -126,11 +127,7 @@ export function drawVfx(owner: GameRenderer, ctx: CanvasRenderingContext2D, dt: 
 
       ctx.save();
       ctx.globalAlpha = alpha;
-      if (v.kind === 'vayne_tumble') {
-        ctx.strokeStyle = v.color;
-        ctx.lineWidth=3;ctx.setLineDash([10,16]);ctx.beginPath();ctx.moveTo(v.x,v.y);ctx.lineTo(v.x2??v.x,v.y2??v.y);ctx.stroke();
-        ctx.setLineDash([]);
-      } else if(!drawSkillBurst(ctx,v,p)){
+      if(!drawVayneV2Burst(ctx,v,p)&&!drawSkillBurst(ctx,v,p)){
         // Non-skill utility events retain their simple, low-cost ring.
         ctx.strokeStyle=v.color;ctx.lineWidth=3;
         ctx.beginPath();ctx.arc(v.x,v.y,v.radius*(.25+p*.75),0,Math.PI*2);ctx.stroke();

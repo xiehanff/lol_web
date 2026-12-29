@@ -1,3 +1,10 @@
+import {drawAkaliV2Shuriken,drawAkaliV2Smoke} from './akaliV2Effects';
+import {drawJinxRocketV2,drawJinxV2Aura} from './jinxV2Effects';
+import {drawLeonaV2Zone,drawLeonaV2Aura} from './leonaV2Effects';
+import {drawMaokaiV2Projectile,drawMaokaiV2Zone} from './maokaiV2Effects';
+import {drawYiV2Aura} from './yiV2Effects';
+import {drawPantheonV2Zone} from './pantheonV2Effects';
+import {drawTryndRageAura} from './tryndV2Effects';
 import {drawPantheonThrownSpear,drawJinxTrap} from './signatureSkillArt';
 import type {GameRenderer} from './renderer';
 import type {SnapshotProjectile,SnapshotZone} from './protocol';
@@ -40,7 +47,7 @@ function sapling(ctx:CanvasRenderingContext2D,r:number){
 export function drawRosterProjectile(ctx:CanvasRenderingContext2D,p:SnapshotProjectile):boolean{
   const v=p.visual??'',r=Math.max(.5,p.radius);
   if(!owns(v))return false;
-  if(drawBraumProjectile(ctx,p)||drawSyndraThrow(ctx,p)||drawMorganaProjectile(ctx,p)||drawJinxWProjectile(ctx,p)||drawPantheonThrownSpear(ctx,p))return true;
+  if(drawAkaliV2Shuriken(ctx,p)||drawMaokaiV2Projectile(ctx,p)||drawBraumProjectile(ctx,p)||drawSyndraThrow(ctx,p)||drawMorganaProjectile(ctx,p)||drawJinxWProjectile(ctx,p)||drawJinxRocketV2(ctx,p)||drawPantheonThrownSpear(ctx,p))return true;
   ctx.save();
   if(v.startsWith('missfortune_')){
     arrow(ctx,r,v.endsWith('_bounce')?'#ffe7ba':'#ffbb81','#fff4ca','rgba(255,171,96,.42)');
@@ -89,7 +96,7 @@ function zonePalette(v:string):[string,string]{
 /** Precise persistent/telegraphed radius from authoritative zone snapshots. */
 export function drawRosterZone(owner:GameRenderer,ctx:CanvasRenderingContext2D,z:SnapshotZone):boolean{
   if(!owns(z.visual))return false;
-  if(drawAkaliRing(ctx,z,owner.animClock,{playerId:owner.localPlayerId,team:owner.localTeam})||drawBraumZone(owner,ctx,z)||drawMorganaZone(owner,ctx,z)||drawJinxTrap(owner,ctx,z))return true;
+  if(drawPantheonV2Zone(ctx,z,owner.animClock)||drawLeonaV2Zone(ctx,z,owner.animClock)||drawMaokaiV2Zone(ctx,z,owner.animClock)||drawAkaliRing(ctx,z,owner.animClock,{playerId:owner.localPlayerId,team:owner.localTeam})||drawAkaliV2Smoke(ctx,z,owner.animClock)||drawBraumZone(owner,ctx,z)||drawMorganaZone(owner,ctx,z)||drawJinxTrap(owner,ctx,z))return true;
   const {x,y,radius:r,visual:v}=z,t=z.duration>0?Math.max(0,Math.min(1,z.remaining/z.duration)):0;
   if(r<=0)return true;
   const [fill,edge]=zonePalette(v),clock=owner.animClock;
@@ -135,19 +142,15 @@ export function drawRosterAuras(owner:GameRenderer,ctx:CanvasRenderingContext2D)
     ctx.save();
     const r=Math.max(1,p.radius);
     drawJinxWGuide(ctx,p,v,owner.animClock);
+    drawJinxV2Aura(ctx,p,v,owner.animClock);
     drawAkaliAura(ctx,p,v,owner.animClock);
-    if(p.championId==='tryndamere'&&skill.R.active){
-      circle(ctx,v.x,v.y,r+7,undefined,'#ffad65',3);
-      const a=owner.animClock*4;circle(ctx,v.x+Math.cos(a)*(r+7),v.y+Math.sin(a)*(r+7),3,'#ffdb82');
-    }else if(p.championId==='pantheon'&&skill.E.active){
+    if(p.championId==='tryndamere')drawTryndRageAura(ctx,p,v.x,v.y,owner.animClock);else if(p.championId==='pantheon'&&skill.E.active){
       const a=skill.E.aimAngle??p.facing,half=skill.E.geometry?.halfAngle??Math.PI/3;
       ctx.strokeStyle='#f5ce8d';ctx.lineWidth=5;ctx.beginPath();ctx.arc(v.x,v.y,r+9,a-half,a+half);ctx.stroke();
     }else if(p.championId==='masteryi'){
-      if(skill.W.active){circle(ctx,v.x,v.y,r+5,'rgba(149,219,163,.12)','#b7edbc',2);}
-      if(skill.R.active){ctx.setLineDash([6,5]);circle(ctx,v.x,v.y,r+10,undefined,'#9feccb',2);ctx.setLineDash([]);}
-    }else if(p.championId==='leona'&&skill.W.active){
-      circle(ctx,v.x,v.y,r+5,undefined,'#ffe3a1',3);
+      drawYiV2Aura(ctx,p,{...v,z:0},owner.animClock);
     }
+    drawLeonaV2Aura(ctx,p,v,owner.animClock);
     if(p.championId==='missfortune'&&skill.R.active){
       // Two short muzzle trails only; full cone is drawn by authoritative range indicator.
       ctx.translate(v.x,v.y);ctx.rotate(skill.R.aimAngle??p.facing);ctx.strokeStyle='rgba(255,195,136,.8)';ctx.lineWidth=2;

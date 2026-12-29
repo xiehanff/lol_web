@@ -31,12 +31,14 @@ export function drawMorganaZone(owner:GameRenderer,ctx:CanvasRenderingContext2D,
   if(z.visual==='morgana_w'){
     ctx.fillStyle='rgba(42,16,62,.5)';ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
     ring(ctx,x,y,r,'#c17ce3',2);
+    ring(ctx,x,y,r*.92,'rgba(197,129,237,.44)',1.4);
     ctx.save();ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.clip();
     for(let i=0;i<13;i++){
       const a=i*2.39996+clock*.18,d=r*(.17+.76*((i*7)%13)/13),px=x+Math.cos(a)*d,py=y+Math.sin(a)*d;
       ctx.fillStyle=i%2?'rgba(104,44,146,.28)':'rgba(153,73,179,.25)';
       ctx.beginPath();ctx.ellipse(px,py,r*.25,r*.14,a,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle='rgba(208,124,241,.6)';ctx.fillRect(px-1,py-Math.sin(clock*2+i)*5,3,3);
+      ctx.fillStyle='rgba(208,124,241,.65)';ctx.fillRect(px-1,py-Math.sin(clock*2+i)*5,3,3);
+      ctx.strokeStyle='rgba(159,86,211,.35)';ctx.lineWidth=1.3;ctx.beginPath();ctx.moveTo(px,py);ctx.lineTo(x+Math.cos(a+.15)*d*.85,y+Math.sin(a+.15)*d*.85);ctx.stroke();
     }
     ctx.restore();
   }else{
@@ -55,6 +57,7 @@ export function drawMorganaZone(owner:GameRenderer,ctx:CanvasRenderingContext2D,
         for(let d=10+(clock*22)%12;d<dist;d+=12){
           ctx.beginPath();ctx.ellipse(d,0,6,3,(Math.floor(d/12)%2?-.25:.25),0,Math.PI*2);ctx.stroke();
         }
+        ctx.fillStyle='#f4c4ff';const pulse=dist*((clock*1.8)%1);ctx.fillRect(pulse-3,-2,6,4);
       }
       ctx.restore();
       ring(ctx,v.x,v.y,Math.max(6,target.radius+5),'#c981eb',2);

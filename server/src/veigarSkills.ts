@@ -2,10 +2,11 @@ import config from './config/veigar.json' with {type:'json'};
 import type {HeroKit} from './heroKit.js';
 import type {GameRoomContext,PlayerEntity,CombatUnit} from './types.js';
 import {applyDamage,applyCC} from './combat.js';
-import {beginCast,groundPoint,enemiesInRadius,enemyTarget,launchLine,launchHoming,addZone} from './heroRuntime.js';
+import {beginCast,direction,groundPoint,enemiesInRadius,enemyTarget,launchLine,launchHoming,addZone} from './heroRuntime.js';
 
 const {P:{params:P},Q:{params:Q},W:{params:W},E:{params:E},R:{params:R}}=config.skills;
 type Point={x:number;y:number};
+function artCast(room:GameRoomContext,p:PlayerEntity,skill:number,tx:number,ty:number){p.heroState.veigarArtCode=skill;p.heroState.veigarArtUntil=room.time+.26;p.heroState.veigarArtFacing=direction(p,tx,ty).angle;}
 function stackCount(p:PlayerEntity){return p.heroMatchState.veigarStacks??0;}
 function gain(p:PlayerEntity,n:number){
   p.heroMatchState.veigarStacks=stackCount(p)+n;
@@ -50,11 +51,13 @@ export const veigarKit:HeroKit={
   cast(room,p,skill,tx,ty,r,id){
     if(skill==='Q'){
       if(!beginCast(p,'Q',Q.mana[r],Q.cd[r]))return false;
+      artCast(room,p,1,tx,ty);
       launchLine(room,p,{tx,ty,range:Q.range,radius:Q.corridorRadius,speed:Q.speed,maxHits:Q.maxHits,visual:'veigar_q',onHit(t){hit(room,p,t,Q.damage[r],true);}});
       return true;
     }
     if(skill==='W'){
       if(!beginCast(p,'W',W.mana[r],W.cd[r]))return false;
+      artCast(room,p,2,tx,ty);
       const pos=groundPoint(room,p,tx,ty,W.range);
       addZone(room,p,{...pos,radius:W.radius,duration:W.delay,visual:'veigar_w_warning',onEnd(){
         room.emitEffect({kind:'hero_area',visual:'veigar_w',...pos,radius:W.radius,color:'#7a45d7'});
@@ -63,6 +66,7 @@ export const veigarKit:HeroKit={
     }
     if(skill==='E'){
       if(!beginCast(p,'E',E.mana[r],E.cd[r]))return false;
+      artCast(room,p,3,tx,ty);
       const pos=groundPoint(room,p,tx,ty,E.range);
       addZone(room,p,{...pos,radius:E.radius,duration:E.delay,visual:'veigar_e_warning',onEnd(){castCage(room,p,pos,r);}});
       return true;
@@ -71,6 +75,7 @@ export const veigarKit:HeroKit={
       if(p.cooldowns.R>0||p.mp<R.mana||!id||room.getUnit(id)?.kind!=='player')return false;
       const target=enemyTarget(room,p,id,R.range,'R');
       if(!target||target.kind!=='player'||!beginCast(p,'R',R.mana,R.cd[r]))return false;
+      artCast(room,p,4,target.x,target.y);
       const missing=Math.max(0,1-target.hp/target.stats.maxHp);
       const multiplier=1+R.maxBonusPct*Math.min(1,missing/R.missingHpForMax);
       launchHoming(room,p,target,{speed:R.speed,radius:R.missileRadius,visual:'veigar_r',damage:R.damage[r]*multiplier,dmgType:'magic',onHit(t){if(t.kind==='player')gain(p,P.championHit);}});

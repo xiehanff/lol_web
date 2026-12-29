@@ -1,0 +1,7 @@
+{
+ "hero":"blitzcrank","status":"ready",
+ "testCounts":{"client":97,"server":403,"total":500},
+ "verifiedSkillStates":["P mana barrier low-health authoritative unit tests","Q real blitz_hook projectile","W active overdrive/event","E real knockup and authoritative attack pose cue","R real silence discharge/event"],
+ "warnings":["P browser trigger untested (non-attacking dummies); multiple real server tests passed","symmetric front/back walk mirrored separately painted poses","atlas root correction 2px combat left strike, 1px walk up third, 4px walk left third","some transition/death poses use existing transforms"],
+ "notes":"Actual browser four distinct frames each direction, real Q/W/E/R casts and cue, target HP 8917, 0 JS errors. No balance changes. User acceptance pending."
+}

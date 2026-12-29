@@ -1,0 +1,8 @@
+{
+  "hero":"jinx",
+  "status":"ready",
+  "testCounts":{"client":98,"server":402},
+  "verifiedSkillStates":["Q rocket toggle, projectile and impact","W active charge and projectile","E arming traps and triggered impact","R hit and explosion"],
+  "warnings":["Passive P not triggered separately in browser; existing server tests and authority snapshot contract cover it","Some front/profile contact poses have similar strides; four separately authored distinct frames in each weapon mode, requires Hax final visual acceptance"],
+  "notes":"64 native frames. Browser verified 8 direction/weapon combinations with 4 unique frame images each, actual Q/W/E/R and zero page errors. No numerical or server gameplay change. Pending owner acceptance."
+}

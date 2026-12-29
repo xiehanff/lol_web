@@ -1,0 +1,8 @@
+{
+  "hero":"xinzhao",
+  "status":"ready",
+  "testCounts":{"server":402,"client":98},
+  "verifiedSkillStates":["P heal","Q empowered attack","W sweep","W telegraph","W thrust","E impact","R barrier"],
+  "warnings":[],
+  "notes":"48 generated frames, 96x96 logical cell, 1152x384 atlas, 51px common authored median height. No final clipping or root-offset warnings. Browser four distinct movement frames each direction, real skill events observed, dummy hp 7248/10000, zero page errors. TypeScript and line checks passed. Candidate, not user-accepted."
+}

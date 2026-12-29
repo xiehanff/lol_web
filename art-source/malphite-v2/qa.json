@@ -1,0 +1,7 @@
+{
+  "hero":"malphite","status":"ready",
+  "testCounts":{"client":98,"server":402,"total":500},
+  "verifiedSkillStates":["P granite shield active","Q authoritative projectile","W active and malphite_w_cone","E malphite_e","R malphite_r_impact"],
+  "warnings":["combat/left/strike atlas x anchor clipped from -1 to 0 (1px; no sprite clipping)","symmetric front/back walk frames mirrored/reordered to correct alternating limb phase","death and some transitions use existing pose transforms rather than separate artwork"],
+  "notes":"4 unique rendered walk frames in each directional selector, real P/Q/W/E/R, no browser errors; dummy hp 8214. Candidate awaiting Hax acceptance; no gameplay changes."
+}

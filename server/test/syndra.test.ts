@@ -190,3 +190,11 @@ test('Late Syndra R preserves the maximum prepared volley count, with 115 damage
  const expected=115*count*(1+p.stats.skillAmpPct)*100/(100+target.stats.mr);
  assert.ok(Math.abs(hp-target.hp-expected)<1e-6);
 });
+test('Syndra V2 art cast cue is authority-only and does not enter blocking cast animation',()=>{
+ const room=new GameRoom(),p=player(room,'syndra','blue',2800);player(room,'vayne','red',3000);
+ assert.equal(executeCast(room,p,'W',2930,550),false);assert.equal(p.heroState.syndraArtCode,undefined);
+ p.moveTarget={x:2700,y:550};p.anim='walk';
+ assert.ok(executeCast(room,p,'Q',3000,550));assert.equal(p.anim,'walk');assert.equal(p.animTimer,0);
+ assert.equal(p.heroState.syndraArtCode,1);assert.ok(p.heroState.syndraArtUntil>room.time);
+ assert.equal(p.heroState.syndraArtFacing,0);const before=p.x;step(room,.2);assert.ok(p.x<before);
+});

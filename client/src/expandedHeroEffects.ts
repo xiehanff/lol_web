@@ -1,3 +1,7 @@
+import {drawSwainV2Zone,drawSwainV2Projectile} from './swainV2Effects';
+import {drawAhriV2Projectile,drawAhriV2Aura} from './ahriV2Effects';
+import {drawGarenV2Aura} from './garenV2Effects';
+import {drawLeeV2Wave,drawLeeV2Passive} from './leeV2Effects';
 import type {GameRenderer} from './renderer';
 import type {SnapshotProjectile,SnapshotZone} from './protocol';
 
@@ -9,6 +13,7 @@ function circle(ctx:CanvasRenderingContext2D,x:number,y:number,r:number,fill:str
   if(stroke){ctx.strokeStyle=stroke;ctx.lineWidth=2;ctx.stroke();}
 }
 export function drawExpandedZone(owner:GameRenderer,ctx:CanvasRenderingContext2D,z:SnapshotZone):boolean{
+  if(drawSwainV2Zone(owner,ctx,z))return true;
   if(!z.visual.startsWith('swain_'))return false;
   const t=Math.max(0,Math.min(1,z.remaining/z.duration)),r=z.radius;
   ctx.save();
@@ -33,25 +38,11 @@ export function drawExpandedAuras(owner:GameRenderer,ctx:CanvasRenderingContext2
     if(!p.alive)continue;
     const v=owner.interp.get(p.id)??p;ctx.save();
     if(p.championId==='garen'){
-      if(p.skills.E.active){
-        const radius=p.skills.E.geometry?.range??0;
-        if(radius>0){
-          circle(ctx,v.x,v.y,radius,'rgba(240,200,104,.075)','#debf7b');
-          for(let i=0;i<3;i++){const a=owner.animClock*11+i*Math.PI*2/3;arc(ctx,v.x,v.y,radius-5,a,a+.9,'#ffe5a3',5);}
-        }
-      }
-      if(p.skills.W.active)arc(ctx,v.x,v.y-15,p.radius+13,0,Math.PI*2,'#91cfff',3);
-      if(p.skills.Q.active)arc(ctx,v.x,v.y,p.radius+8,0,Math.PI*2,'#f6d779',2);
-    }else if(p.championId==='ahri'&&p.skills.W.active){
-      const n=p.skills.W.charges??0;for(let i=0;i<n;i++){
-        const a=owner.animClock*4+i*2*Math.PI/Math.max(1,n);
-        circle(ctx,v.x+Math.cos(a)*37,v.y-17+Math.sin(a)*30,5,'#a0edfa','#bdecff');
-      }
-    }else if(p.championId==='lucian'&&p.skills.R.active){
-      const a=p.skills.R.aimAngle??p.facing;
-      ctx.save();ctx.translate(v.x,v.y);ctx.rotate(a);ctx.strokeStyle='rgba(255,223,144,.72)';
-      ctx.setLineDash([7,5]);ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(17,-10);ctx.lineTo(61,-10);ctx.moveTo(17,10);ctx.lineTo(61,10);ctx.stroke();ctx.setLineDash([]);ctx.restore();
+      drawGarenV2Aura(ctx,p,v.x,v.y,owner.animClock);
+    }else if(p.championId==='ahri'){
+      drawAhriV2Aura(ctx,p,{...v,z:0},owner.animClock);
     }
+    drawLeeV2Passive(ctx,p,{...v,z:0},owner.animClock);
     if(p.ccType==='charm'){
       ctx.fillStyle='#ffc0db';ctx.beginPath();ctx.arc(v.x-3,v.y-78,4,0,Math.PI*2);ctx.arc(v.x+3,v.y-78,4,0,Math.PI*2);ctx.fill();
       ctx.beginPath();ctx.moveTo(v.x-7,v.y-77);ctx.lineTo(v.x+7,v.y-77);ctx.lineTo(v.x,v.y-68);ctx.closePath();ctx.fill();
@@ -60,6 +51,7 @@ export function drawExpandedAuras(owner:GameRenderer,ctx:CanvasRenderingContext2
   }
 }
 export function drawExpandedProjectile(ctx:CanvasRenderingContext2D,p:SnapshotProjectile):boolean{
+  if(drawSwainV2Projectile(ctx,p)||drawAhriV2Projectile(ctx,p)||drawLeeV2Wave(ctx,p))return true;
   const r=Math.max(3,p.radius),v=p.visual??'';
   if(v.startsWith('lucian_')){
     if(v==='lucian_r'){

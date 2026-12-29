@@ -60,6 +60,7 @@ test('Ahri passive rewards real minion last hits once, champion kill and recent 
     const extra=stacks===0?P.minionBaseHeal+p.stats.maxHp*P.minionHealMaxHpRatio:0;
     near(p.hp,oldHp+Math.max(0,p.stats.maxHp-oldMax)+extra);
   }
+  assert.equal(room.effects.filter(e=>e.visual==='ahri_p').length,1,'minion passive heal visual only upon threshold');
   const fresh=player(room,'vayne','red');
   const oldHp=p.hp,oldMax=p.stats.maxHp;
   applyDamage(room,p,fresh,10000,'true','skill');
@@ -74,12 +75,14 @@ test('Ahri passive rewards real minion last hits once, champion kill and recent 
   const assistHeal=p.hp-hpBeforeAssist-Math.max(0,p.stats.maxHp-maxBeforeAssist);
   assert.ok(assistHeal>=P.takedownBaseHeal+maxBeforeAssist*P.takedownHealMaxHpRatio-.001);
   assert.ok(assistHeal<=P.takedownBaseHeal+p.stats.maxHp*P.takedownHealMaxHpRatio+.001);
+  assert.equal(room.effects.filter(e=>e.visual==='ahri_p').length,3,'kill and assist healing both cue essence');
   const stale=player(room,'vayne','red');
   applyDamage(room,p,stale,10,'true','skill');
   room.time+=P.takedownWindow+.1;
   const staleHp=p.hp,staleMax=p.stats.maxHp;
   applyDamage(room,ally,stale,10000,'true','skill');
   near(p.hp,staleHp+Math.max(0,p.stats.maxHp-staleMax));
+  assert.equal(room.effects.filter(e=>e.visual==='ahri_p').length,3,'expired assist cannot emit visual heal');
 });
 
 test('Ahri Q pierces targets once outbound (magic) and once returning (true)',()=>{

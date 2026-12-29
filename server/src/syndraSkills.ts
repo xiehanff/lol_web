@@ -38,8 +38,12 @@ function delayed(room:GameRoomContext,p:PlayerEntity,pos:{x:number;y:number},rad
   addZone(room,p,{...pos,radius,duration:delay,visual,cancelWhenOwnerReset:true,onEnd:fn});
 }
 
+function artCast(room:GameRoomContext,p:PlayerEntity,skill:number,tx:number,ty:number){
+  p.heroState.syndraArtCode=skill;p.heroState.syndraArtUntil=room.time+.26;p.heroState.syndraArtFacing=direction(p,tx,ty).angle;
+}
 function castQ(room:GameRoomContext,p:PlayerEntity,tx:number,ty:number,r:number){
   if(!beginCast(p,'Q',Q.mana[r],Q.cd[r]))return false;
+  artCast(room,p,1,tx,ty);
   const pos=groundPoint(room,p,tx,ty,Q.range);
   delayed(room,p,pos,Q.radius,Q.delay,'syndra_q_warning',()=>{
     for(const t of enemiesInRadius(room,p,pos.x,pos.y,Q.radius))damage(room,p,t,Q.damage[r]);
@@ -97,6 +101,7 @@ function castW(room:GameRoomContext,p:PlayerEntity,tx:number,ty:number,r:number,
   if(carry){
     if(carry.flightZone||(p.heroState.syndraHold??0)<=0)return false;
     p.heroState.syndraHold=0;
+    artCast(room,p,2,tx,ty);
     const payload=carry.payload;
     const pos=groundPoint(room,p,tx,ty,W.range);
     const payloadRadius=payload.kind==='minion'?payload.unit.radius:Q.sphereRadius;
@@ -123,12 +128,14 @@ function castW(room:GameRoomContext,p:PlayerEntity,tx:number,ty:number,r:number,
   const payload=takePayload(room,p,tx,ty,id);
   if(!payload)return false;
   beginCast(p,'W',W.mana[r],W.cd[r]);
+  artCast(room,p,2,tx,ty);
   carries.set(p.heroState,{payload});p.heroState.syndraHold=W.holdDuration;
   return true;
 }
 
 function castE(room:GameRoomContext,p:PlayerEntity,tx:number,ty:number,r:number){
   if(!beginCast(p,'E',E.mana,E.cd[r]))return false;
+  artCast(room,p,3,tx,ty);
   const aim=direction(p,tx,ty),half=E.coneHalfAngleDeg*Math.PI/180,hit=new Set<string>(),stunned=new Set<string>();
   const state=p.heroState;
   function hitOnce(t:CombatUnit){if(!hit.has(t.id)){hit.add(t.id);damage(room,p,t,E.damage[r]);}}
@@ -153,6 +160,7 @@ function castR(room:GameRoomContext,p:PlayerEntity,r:number,id?:string){
   if(p.cooldowns.R>0||p.mp<R.mana||!id||room.getUnit(id)?.kind!=='player')return false;
   const target=enemyTarget(room,p,id,R.range,'R');
   if(!target||!beginCast(p,'R',R.mana,R.cd[r]))return false;
+  artCast(room,p,4,target.x,target.y);
   const available=spheres(p).filter(s=>Math.hypot(s.x-p.x,s.y-p.y)<=R.sphereCollectRange).slice(0,R.maxExtraSpheres);
   for(const s of available)remove(room,p,s);
   const count=R.baseSpheres+available.length+(stacks(p)>=P.bonusVolleyStacks?P.extraVolley:0);

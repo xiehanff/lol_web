@@ -80,7 +80,9 @@ function tickQ(room:GameRoomContext,p:PlayerEntity,dt:number):void {
 function attackEffects(room:GameRoomContext,p:PlayerEntity,target:CombatUnit,trueDamage:number):void {
   if(!p.alive||target.kind==='structure')return;
   p.cooldowns.Q=Math.max(0,p.cooldowns.Q-Q.attackRefund);
-  if(target.alive&&trueDamage>0)applyAttackBonusDamage(room,p,target,trueDamage,'true');
+  if(target.alive&&trueDamage>0&&applyAttackBonusDamage(room,p,target,trueDamage,'true')>0){
+    room.emitEffect({kind:'hero_area',visual:'masteryi_e',x:target.x,y:target.y,radius:target.radius,color:'#a8ff89'});
+  }
 }
 
 export const masteryiKit:HeroKit={
@@ -140,6 +142,7 @@ export const masteryiKit:HeroKit={
     if(double&&p.alive&&target.alive&&applyDamage(room,p,target,second,'physical','aa')>0){
       if(!p.alive)return;
       p.heroState.yiP=0;
+      room.emitEffect({kind:'hero_area',visual:'masteryi_p',x:target.x,y:target.y,radius:target.radius,color:'#e4ffb1'});
       attackEffects(room,p,target,trueDamage);
     }
   },

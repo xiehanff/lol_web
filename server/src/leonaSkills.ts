@@ -109,6 +109,7 @@ export const leonaKit:HeroKit={
     return {onHit:t=>{
       if(t.kind==='structure'||!t.alive)return;
       hit(room,p,t,Q.damage[rank]);
+      room.emitEffect({kind:'hero_area',visual:'leona_q',x:t.x,y:t.y,radius:t.radius,color:GOLD},t.kind==='player'?{subjectId:t.id}:undefined);
       if(t.alive)applyCC(room,t,'stun',Q.stunDuration,0,p.id);
     }};
   },

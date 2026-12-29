@@ -126,6 +126,7 @@ export interface SnapshotPlayer {
   dashKind?: 'vayne_q' | 'malphite_r' | 'vi_q' | 'vi_r' | 'knockback' | 'hero_dash';
   dashProgress?: number;
   dashAngle?:number;
+  leeArtAction?:'dashQ'|'dashW'|'castE2';
   hp: number;
   maxHp: number;
   shield: number;
@@ -188,6 +189,9 @@ export interface SnapshotPlayer {
   viEEmpowered: boolean;
   /** Authority attack-animation cue, survives E consumption on hit. */
   viEAttack?: boolean;
+  blitzEAttack?: boolean;
+  syndraArtCast?: {skill:'Q'|'W'|'E'|'R';facing:number};
+  veigarArtCast?: {skill:'Q'|'W'|'E'|'R';facing:number};
   viWAsBuff: number;
   armorShredded: number;
   slowed: number;
@@ -212,6 +216,7 @@ export interface SnapshotMinion {
   ccType?:CCType;
   ccRemaining?:number;
   summon?:'tibbers';
+  summonAuraRadius?:number;
   summonRemaining?:number;
   heroMark?:string;
   heroMarks?:string[];

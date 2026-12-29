@@ -3,7 +3,7 @@ import {drawExpandedHeroArt} from './expandedHeroArt';
 import {drawNewHeroArt} from './newHeroArt';
 import type { ChampionId, ThemeColorDef } from './protocol';
 
-export type HeroPose = 'death' | 'idle' | 'breathe' | 'walk1' | 'walk2' | 'walk3' | 'walk4' | 'attack' | 'windup' | 'recover' | 'castQ' | 'castW' | 'castWThrust' | 'castE' | 'castR' | 'charge' | 'dashQ' | 'dashR' | 'roll1' | 'roll2' | 'stagger' | 'spin1' | 'spin2' | 'spin3' | 'spin4' | 'demonIdle' | 'demonWalk1' | 'demonWalk2' | 'demonWalk3' | 'demonWalk4' | 'demonAttack' | 'demonWindup' | 'demonRecover' | 'demonCastQ' | 'demonCastW' | 'demonCastE' | 'demonCastR' | 'demonStagger';
+export type HeroPose = 'death' | 'idle' | 'breathe' | 'walk1' | 'walk2' | 'walk3' | 'walk4' | 'attack' | 'windup' | 'recover' | 'castQ' | 'castW' | 'castWThrust' | 'castE' | 'castR' | 'charge' | 'dashQ' | 'dashW' | 'castE2' | 'recoverR' | 'dashR' | 'roll1' | 'roll2' | 'stagger' | 'spin1' | 'spin2' | 'spin3' | 'spin4' | 'demonIdle' | 'demonWalk1' | 'demonWalk2' | 'demonWalk3' | 'demonWalk4' | 'demonAttack' | 'demonWindup' | 'demonRecover' | 'demonCastQ' | 'demonCastW' | 'demonCastE' | 'demonCastR' | 'demonStagger';
 type Pt = [number, number];
 
 // All silhouettes are drawn on a 36×36 integer pixel grid, then enlarged without filtering.

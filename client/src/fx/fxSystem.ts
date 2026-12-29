@@ -65,7 +65,7 @@ export class FxSystem{
     this.clock+=Math.min(.1,Math.max(0,dt));
     const live=new Set<string>();
     for(const pr of projectiles){
-      if(pr.visual!=='morgana_q'&&pr.visual!=='braum_r')continue;
+      if(!['morgana_q','braum_q','braum_r','annie_q','jinx_w','jinx_r','jinx_rocket_aa','lux_q','lux_e_flight','lux_w','lux_w_return','syndra_e_sphere','syndra_r','veigar_q','veigar_r','maokai_r','pantheon_q_throw'].includes(pr.visual??'')&&!pr.visual?.startsWith('syndra_w_'))continue;
       live.add(pr.id);const p={...pr,...(interp.get(pr.id)??{})};
       if(!isVisibleFx(p,bounds)||!this.cadence.allow(pr.id,this.clock,pr.visual==='morgana_q'?.095:.12))continue;
       for(const e of projectileTrail(p))this.emit(e,bounds);

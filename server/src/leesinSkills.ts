@@ -80,6 +80,7 @@ function secondQ(room:GameRoomContext,p:PlayerEntity,rank:number):boolean {
   if(!beginRecast(p,'Q',Q.recastMana))return false;
   activatePassive(p);
   clearQ(p);
+  p.heroState.leeArtDash=1;
   const damage=Q.recastDamage[rank]+p.stats.bonusAd*Q.recastBonusAdRatio;
   dashToTarget(room,p,target,Q.dashSpeed,arrived=>{
     if(!p.alive||!arrived.alive)return;
@@ -100,6 +101,7 @@ function firstW(room:GameRoomContext,p:PlayerEntity,rank:number,targetId?:string
   addShield(p,W.shield[rank],W.shieldDuration);
   room.emitEffect({kind:'hero_area',visual:'leesin_w',x:p.x,y:p.y,radius:p.radius,color:p.themeColor.light},{subjectId:p.id});
   if(target.id!==p.id){
+    p.heroState.leeArtDash=2;
     dashToTarget(room,p,target,W.dashSpeed,arrived=>{
       if(arrived.kind!=='player'||!arrived.alive)return;
       addShield(arrived,W.shield[rank],W.shieldDuration,undefined,p.id);
@@ -121,6 +123,7 @@ function secondW(p:PlayerEntity,rank:number):boolean {
 function firstE(room:GameRoomContext,p:PlayerEntity,rank:number):boolean {
   if(!beginCast(p,'E',E.mana,E.cd[rank],E.castSeconds))return false;
   activatePassive(p);
+  p.heroState.leeArtE=1;
   clearE(p);
   const damage=E.damage[rank]+p.stats.bonusAd*E.bonusAdRatio;
   for(const target of enemiesInRadius(room,p,p.x,p.y,E.range)){
@@ -133,6 +136,7 @@ function firstE(room:GameRoomContext,p:PlayerEntity,rank:number):boolean {
 }
 function secondE(room:GameRoomContext,p:PlayerEntity,rank:number):boolean {
   if(!beginRecast(p,'E',E.recastMana,E.recastCastSeconds))return false;
+  p.heroState.leeArtE=2;
   activatePassive(p);
   for(const target of enemiesInRadius(room,p,p.x,p.y,E.recastRange)){
     if((p.heroMarks.get(target.id)??0)>room.time){

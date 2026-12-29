@@ -1,0 +1,8 @@
+{
+ "hero":"lucian",
+ "status":"ready",
+ "testCounts":{"client":96,"server":402},
+ "verifiedSkillStates":["P double-shot and passiveActive","Q piercing light","W projectile","E hero_dash","R channel and bullet"],
+ "warnings":["Combat image had low-alpha gray haze; alpha>=218 registration retained original RGB and preserved source"],
+ "notes":"48 frames, four unique authored walking poses per direction, actual browser pageerrors 0; user acceptance pending"
+}

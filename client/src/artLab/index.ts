@@ -4,7 +4,7 @@ import type {ChampionId,ChampionMeta,LobbyWelcomeMessage,ThemeColorDef} from '..
 import {getChampionSprite} from '../sprites';
 import {heroArtVersion,type ArtDirection,type ArtVersion} from '../heroArtVersion';
 import {loadViV2Art,viV2Ready} from '../viV2Sprite';
-import {loadHeroV2Art,heroV2Ready} from '../heroV2Sprites';
+import {loadHeroV2Art,heroV2Ready,heroV2CellSize} from '../heroV2Sprites';
 import {skillIcon} from '../skillIcons';
 import {escapeHtml} from '../roomLobbyView';
 import {advanceClipFrame,clipsFor} from './poses';
@@ -40,8 +40,9 @@ function paint(canvas:HTMLCanvasElement,pose:Parameters<typeof getChampionSprite
   const ctx=canvas.getContext('2d')!;
   ctx.clearRect(0,0,canvas.width,canvas.height);ctx.imageSmoothingEnabled=false;
   const sprite=getChampionSprite(id,color,pose,direction==='left',scale,empowered,0,direction,artVersion);
-  const x=Math.round((canvas.width-sprite.width)/2),y=Math.round((canvas.height-sprite.height)/2);
-  ctx.drawImage(sprite,x,y);
+  const ratio=Math.min(1,canvas.width/sprite.width,canvas.height/sprite.height),w=Math.round(sprite.width*ratio),h=Math.round(sprite.height*ratio);
+  const x=Math.round((canvas.width-w)/2),y=Math.round((canvas.height-h)/2);
+  ctx.drawImage(sprite,x,y,w,h);
 }
 function renderRoster(){
   const query=$<HTMLInputElement>('search').value.trim().toLowerCase();
@@ -80,7 +81,7 @@ function animate(now:number){
 }
 function renderHero(){
   const def=catalog[hero],art=heroArtVersion(hero);$('hero-name').textContent=def.name+' · '+def.title+' · '+art.toUpperCase();
-  $('art-version').textContent=art==='v2'?((hero==='vi'?viV2Ready():heroV2Ready(hero))?'V2 · 四方向 · 64px 原生帧':'V2 素材加载失败（V1 回退）'):'V1 · 原版';
+  $('art-version').textContent=art==='v2'?((hero==='vi'?viV2Ready():heroV2Ready(hero))?'V2 · 四方向 · '+heroV2CellSize(hero)+'px 原生帧':'V2 素材加载失败（V1 回退）'):'V1 · 原版';
   $('compare-option').hidden=art!=='v2';
   for(const option of Array.from(select('facing').options))if(option.value==='up'||option.value==='down')option.disabled=art!=='v2';
   if(select('facing').selectedOptions[0]?.disabled)select('facing').value='right';$('role').textContent=def.role;

@@ -1,0 +1,8 @@
+{
+ "hero":"tryndamere",
+ "status":"ready",
+ "testCounts":{"server":402,"client":97},
+ "verifiedSkillStates":["P rage 100","Q heal event","W debuff event","E actual dash","R undying active"],
+ "warnings":["Right E root x 15→10; left E root x -3→0 (logical pixels, no blade clipping)."],
+ "notes":"48 real frames, 96x96 logical cell, 1152x384 atlas, common authored height 60px. Four unique walk frames in all four directions, confirmed Q/W/E/R events, max rage 100, undying state, actual dash; dummy HP 9034, zero page errors. TypeScript and 499 tests pass."
+}

@@ -1,0 +1,8 @@
+{
+ "hero":"garen",
+ "status":"ready",
+ "testCounts":{"server":402,"client":97},
+ "verifiedSkillStates":["P passive active","Q hit","W magicShield=315","E four-direction spin and hit","R execute"],
+ "warnings":["Left-facing ordinary attack frame root offset -5→0 logical pixels to keep complete sword; review visual offset."],
+ "notes":"48 real frames, 96x96 logical cell, 1152x384 atlas; 62px common authored height. Browser each direction 4 distinct gait frames, E four unique spin images, Q/W/E/R server events observed, passive activation observed, dummy HP 8554, zero page errors. Both TS checks, 499 tests and max-lines pass."
+}

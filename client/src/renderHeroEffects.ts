@@ -1,3 +1,12 @@
+import {drawAnnieV2Projectile} from './annieV2Effects';
+import {drawAsheV2Projectile,drawAsheVision} from './asheV2Art';
+import {drawBlitzV2Hook} from './blitzV2Effects';
+import {drawLucianV2Projectile} from './lucianV2Art';
+import {drawLuxV2Projectile,drawLuxV2Zone} from './luxV2Effects';
+import {drawMissFortuneV2Projectile,drawMissFortuneRain} from './missFortuneV2Art';
+import {drawSyndraV2Projectile,drawSyndraV2Zone} from './syndraV2Effects';
+import {drawVeigarV2Q,drawVeigarV2Meteor} from './veigarV2Art';
+import {drawXinRRange} from './xinV2Effects';
 import {drawVeigarProjectile,drawVeigarZone} from './veigarEffects';
 import {drawProjectileDetail} from './skillBurstArt';
 import {drawSummonerProjectile} from './summonerArt';
@@ -15,7 +24,7 @@ function ring(ctx:CanvasRenderingContext2D,x:number,y:number,r:number,color:stri
 export function drawHeroZones(owner:GameRenderer,ctx:CanvasRenderingContext2D):void{
   if(!owner.snapshot)return;
   for(const z of owner.snapshot.zones??[]){
-    if(drawVeigarZone(owner,ctx,z)||drawRosterZone(owner,ctx,z)||drawExpandedZone(owner,ctx,z))continue;
+    if(drawAsheVision(ctx,z,owner.animClock)||drawLuxV2Zone(ctx,z,owner.animClock)||drawMissFortuneRain(ctx,z,owner.animClock)||drawSyndraV2Zone(ctx,z,owner.animClock)||drawVeigarV2Meteor(ctx,z,owner.animClock)||drawVeigarZone(owner,ctx,z)||drawRosterZone(owner,ctx,z)||drawExpandedZone(owner,ctx,z))continue;
     const t=z.duration>0?z.remaining/z.duration:0;
     const color=z.visual==='lux_e'?'#ffdf8d':z.visual==='ashe_vision'?'#91dfff':z.color;
     const fill=z.visual==='lux_e'?'rgba(255,213,100,.12)':z.visual==='ashe_vision'?'rgba(90,195,255,.08)':'rgba(225,215,150,.08)';
@@ -31,7 +40,7 @@ export function drawHeroZones(owner:GameRenderer,ctx:CanvasRenderingContext2D):v
   for(const p of owner.snapshot.players){
     if(!p.alive||p.championId!=='xinzhao'||!p.skills.R.active)continue;
     const ip=owner.interp.get(p.id)??p,r=p.skills.R.geometry?.range??0;
-    if(r>0){ring(ctx,ip.x,ip.y,r,'#e9c775','rgba(239,196,100,.07)');ctx.save();ctx.strokeStyle='#fff2c0';ctx.lineWidth=5;ctx.setLineDash([18,13]);ctx.beginPath();ctx.arc(ip.x,ip.y,r-5,owner.animClock,owner.animClock+Math.PI*2);ctx.stroke();ctx.restore();}
+    drawXinRRange(ctx,ip.x,ip.y,r,owner.animClock);
   }
 }
 export function drawHeroProjectile(owner:GameRenderer,ctx:CanvasRenderingContext2D,p:SnapshotProjectile):void{
@@ -45,21 +54,11 @@ export function drawHeroProjectile(owner:GameRenderer,ctx:CanvasRenderingContext
     }
   }
   ctx.translate(p.x,p.y);ctx.rotate(Math.atan2(p.vy,p.vx));
-  if(drawVeigarProjectile(ctx,p,owner.animClock))return;
+  if(drawAnnieV2Projectile(ctx,p,owner.animClock)||drawAsheV2Projectile(ctx,p,owner.animClock)||drawLucianV2Projectile(ctx,p,owner.animClock)||drawLuxV2Projectile(ctx,p,owner.animClock)||drawMissFortuneV2Projectile(ctx,p,owner.animClock)||drawSyndraV2Projectile(ctx,p,owner.animClock)||drawVeigarV2Q(ctx,p,owner.animClock)||drawVeigarProjectile(ctx,p,owner.animClock))return;
   if(visual!=='morgana_q'&&visual!=='braum_r')drawProjectileDetail(ctx,p,owner.animClock);
   if(drawSummonerProjectile(ctx,p)||drawRosterProjectile(ctx,p)||drawExpandedProjectile(ctx,p))return;
   if(visual==='blitz_hook'){
-    ctx.fillStyle='#233345';ctx.fillRect(-r,-r,r*2,r*2);
-    ctx.fillStyle='#f0c374';ctx.fillRect(-r+3,-r+3,r*2-6,r*2-6);
-    ctx.fillStyle='#fff1c9';ctx.fillRect(0,-r+3,r*.65,r*1.45);
-    for(let i=-1;i<=1;i++)ctx.fillRect(r*.5,i*r*.55-2,r*.55,4);
-  }else if(visual.startsWith('ashe_')){
-    const thick=visual==='ashe_r'?r:r*.45,length=visual==='ashe_r'?r*3.5:r*2.6;
-    const flurry=visual==='ashe_q';
-    ctx.fillStyle='#79cfff';ctx.fillRect(-length,-thick*.3,length*1.65,thick*.6);
-    ctx.fillStyle='#e8faff';ctx.beginPath();ctx.moveTo(length*.7,0);ctx.lineTo(0,-thick);ctx.lineTo(0,thick);ctx.closePath();ctx.fill();
-    if(flurry){ctx.fillStyle='#a9ecff';ctx.fillRect(-length,-r,length*.85,2);ctx.fillRect(-length,r,length*.85,2);}
-    if(visual==='ashe_e'){ctx.fillStyle='#eef7ff';ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(-r,-r*1.5);ctx.lineTo(r,0);ctx.lineTo(-r,r*1.5);ctx.closePath();ctx.fill();}
+    drawBlitzV2Hook(ctx,r,owner.animClock);
   }else if(visual==='lux_e_flight'){
     ctx.fillStyle='rgba(255,213,103,.32)';ctx.beginPath();ctx.arc(0,0,r*1.45,0,Math.PI*2);ctx.fill();
     ctx.fillStyle='#ffdb82';ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();

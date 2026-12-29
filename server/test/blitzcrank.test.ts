@@ -209,3 +209,17 @@ test('Blitz R ready marks a melee target once and resolves delayed lightning wit
   assert.equal(blitz.heroMarks.size, 0);
   assert.ok(target.hp < hpAfterAttack);
 });
+
+test('Blitz confirmed power-fist attack retains a short authoritative pose cue after charge consumed',()=>{
+  const room=new GameRoom(),blitz=join(room,'blitzcrank'),enemy=join(room,'vayne','red');
+  enemy.x=blitz.x+45;enemy.y=blitz.y;
+  const snapshots:Record<string,unknown>[]=[];
+  blitz.ws.send=((raw:string)=>{const data=JSON.parse(raw);if(data.type==='snapshot'){const p=data.players.find((x:{id:string})=>x.id===blitz.id);if(p)snapshots.push(p);}}) as typeof blitz.ws.send;
+  assert.ok(executeCast(room,blitz,'E'));
+  room.handleMessage(blitz.id,JSON.stringify({type:'attack',targetId:enemy.id}));
+  step(room,.4);
+  assert.ok(snapshots.some(p=>p.blitzEAttack===true));
+  assert.equal(blitz.heroState.powerFist,0);
+  step(room,2);
+  assert.equal(snapshots.at(-1)?.blitzEAttack,undefined);
+});

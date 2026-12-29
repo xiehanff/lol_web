@@ -13,6 +13,8 @@ function angle(p:SnapshotPlayer){return p.dashAngle??p.facing;}
 export function dashPose(p:SnapshotPlayer):HeroPose{
   const t=progress(p);
   if(p.dashKind==='knockback')return 'stagger';
+  if(p.championId==='braum'&&p.dashKind==='hero_dash')return t<.14?'windup':t>.78?'recover':'castW';
+  if(p.championId==='maokai'&&p.dashKind==='hero_dash')return t<.14?'windup':t>.78?'recover':'castW';
   if(p.dashKind==='vayne_q')return t<.27?'roll1':t<.72?'dashQ':'roll2';
   if(t<.14)return 'windup';
   if(t>.78)return 'recover';

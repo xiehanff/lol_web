@@ -1,0 +1,8 @@
+{
+  "hero": "pantheon",
+  "status": "ready",
+  "testCounts": {"server": 402, "client": 97},
+  "verifiedSkillStates": ["P passive active", "Q tap melee hit", "Q 100% charge and release projectile", "W authority hit", "E authority cone hit", "R authority warning radius 180 duration 1.45s and actual landing"],
+  "warnings": ["Multiplayer shield damage-block behavior not separately re-verified in browser; server unchanged and tests pass.", "Q tap uses authored attack pose; death and some transitions remain derived poses."],
+  "notes": "48 authentic generated keyframes, 96px cell, 1152x384 atlas; all 3 sheet median heights 57px. Browser four directions × 4 distinct gait canvases, actual P/Q/W/E/R events; dummy HP 8372, zero page errors. Both TS checks, 499 tests, line guard and git diff check passed. User acceptance pending."
+}

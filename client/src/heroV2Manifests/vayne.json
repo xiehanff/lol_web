@@ -1,0 +1,25 @@
+{
+  "id": "vayne",
+  "columns": 16,
+  "revision": "1",
+  "poses": {
+    "idle": 0,
+    "windup": 1,
+    "attack": 2,
+    "recover": 3,
+    "walk1": 4,
+    "walk2": 5,
+    "walk3": 6,
+    "walk4": 7,
+    "castQ": 8,
+    "castW": 9,
+    "castE": 10,
+    "castR": 11,
+    "roll1": 12,
+    "dashQ": 13,
+    "roll2": 14
+  },
+  "empoweredPoses": {
+    "attack": 15
+  }
+}

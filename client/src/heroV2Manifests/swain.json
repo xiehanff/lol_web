@@ -1,0 +1,32 @@
+{
+  "id": "swain",
+  "columns": 20,
+  "revision": "1",
+  "poses": {
+    "idle": 0,
+    "windup": 1,
+    "attack": 2,
+    "recover": 3,
+    "walk1": 4,
+    "walk2": 5,
+    "walk3": 6,
+    "walk4": 7,
+    "castQ": 8,
+    "castW": 9,
+    "castE": 10,
+    "castR": 11,
+    "demonIdle": 12,
+    "demonAttack": 13,
+    "demonWindup": 14,
+    "demonRecover": 12,
+    "demonCastQ": 13,
+    "demonCastW": 14,
+    "demonCastE": 13,
+    "demonCastR": 15,
+    "demonStagger": 12,
+    "demonWalk1": 16,
+    "demonWalk2": 17,
+    "demonWalk3": 18,
+    "demonWalk4": 19
+  }
+}

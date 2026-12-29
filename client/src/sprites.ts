@@ -126,10 +126,12 @@ export function getChampionSprite(
   return canvas;
 }
 
-export function getTibbersSprite(team:Team,pose:HeroPose,flip:boolean):HTMLCanvasElement{
-  const key=`tibbers:${team}:${pose}:${flip}`;const hit=cache.get(key);if(hit)return hit;
+export function getTibbersSprite(team:Team,pose:HeroPose,flip:boolean,direction:ArtDirection=flip?'left':'right'):HTMLCanvasElement{
+  const v2=heroV2Ready('annie');
+  const key=`tibbers:${v2?direction:'v1'}:${team}:${pose}:${flip}`;const hit=cache.get(key);if(hit)return hit;
   const color:ThemeColorDef=team==='blue'?{id:'blue',name:'blue',hex:'#3b82f6',light:'#93c5fd',dark:'#1e3a8a'}:{id:'red',name:'red',hex:'#ef4444',light:'#fca5a5',dark:'#7f1d1d'};
-  const canvas=drawTibbersArt(color,pose,flip,3);cache.set(key,canvas);return canvas;
+  const bearPose=(pose==='attack'?'demonAttack':pose.startsWith('walk')?'demonW'+pose.slice(1):'demonIdle') as HeroPose;
+  const canvas=(v2?drawHeroV2Sprite('annie',color,bearPose,direction,3,false,0):null)??drawTibbersArt(color,pose,flip,3);cache.set(key,canvas);return canvas;
 }
 
 export function getMinionSprite(

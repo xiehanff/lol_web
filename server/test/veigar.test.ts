@@ -78,3 +78,10 @@ test('Veigar permanent passive grows at 0.5 percentage points per stack, remains
  step(room,.3);
  assert.ok(target.hp<hp);assert.equal(p.heroMatchState.veigarStacks,151);
 });
+test('Veigar V2 cast pose cue is cosmetic and does not stop movement',()=>{
+ const room=new GameRoom(),p=player(room,'veigar','blue',2800);player(room,'vayne','red',3000);
+ p.moveTarget={x:2700,y:550};p.anim='walk';
+ assert.ok(executeCast(room,p,'Q',3000,550));assert.equal(p.heroState.veigarArtCode,1);
+ assert.ok(p.heroState.veigarArtUntil>room.time);assert.equal(p.anim,'walk');assert.equal(p.animTimer,0);
+ const x=p.x;step(room,.2);assert.ok(p.x<x);
+});

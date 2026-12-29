@@ -109,6 +109,7 @@ export const blitzcrankKit: HeroKit = {
 
   onAttack(room, p) {
     const powered = state(p, 'powerFist') > 0 && p.ranks.E > 0;
+    p.aaEmpoweredSnapshot=powered; // visual only: retain E pose after confirmed consumption
     if (powered) p.heroState.powerFist = 0;
     const canMark = p.ranks.R > 0 && p.cooldowns.R <= 0;
     if (!powered && !canMark) return;

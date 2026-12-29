@@ -125,7 +125,7 @@ function rail(ctx:CanvasRenderingContext2D,r:number,h:number,clock:number){
   ring(ctx,r,'rgba(241,195,255,.88)',1.3);
   // Moving chain links are tangent to a circle, never chords cutting through
   // the safe center. The dim upper rail is always continuous beneath them.
-  const links=Math.max(22,Math.round(TAU*r/18));
+  const links=Math.min(64,Math.max(22,Math.round(TAU*r/18)));
   for(let i=0;i<links;i++){
     const a=i*TAU/links + (clock*.42)%(TAU/links),[x,y]=point(r,a);
     ctx.save();ctx.translate(x,y);ctx.rotate(a+Math.PI/2);
@@ -165,6 +165,8 @@ export function drawVeigarZone(owner:GameRenderer,ctx:CanvasRenderingContext2D,z
     ring(ctx,r,'#a063dc',4);
     ring(ctx,r,'#ecd0ff',1.4);
     rail(ctx,r,h,clock);
+    // Dim violet sparks orbit the existing authoritative rim footprint.
+    for(let i=0;i<12;i++){const a=i*TAU/12+clock*.35,[x,y]=point(r,a);ctx.fillStyle=i%2?'#f6d3ff':'#ae75ff';ctx.fillRect(x-1.5,y-2,3,4);}
     // A small countdown perimeter outside the main bright line; never fills
     // the circle (center remains entirely walkable and visually open).
     ring(ctx,r+5,'rgba(209,166,251,.58)',1.4,-Math.PI/2,-Math.PI/2+TAU*t);

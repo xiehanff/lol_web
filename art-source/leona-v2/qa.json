@@ -1,0 +1,8 @@
+{
+  "hero":"leona",
+  "status":"ready",
+  "testCounts":{"client":98,"server":402},
+  "verifiedSkillStates":["P actual sunlight mark observed","Q shield strike hit","W actual zone and delayed burst","E locked target hit","R nested zones and delayed explosion"],
+  "warnings":["Wide sword border adjustments: combat left strike and skills right/left E shifted 2-3 pixels horizontally to preserve visible weapon","P ally consumption is covered by server tests; single-player lab cannot demonstrate another allied hero triggering it"],
+  "notes":"48 native independently generated frames, all four directions four unique gait frames; actual browser skill events and marks verified, zero page errors. Visual-only leona_q hit effect server event; no gameplay balance change. Pending Hax acceptance."
+}

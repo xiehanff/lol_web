@@ -3,6 +3,7 @@ import type {HeroPose} from './heroArt';
 export interface HeroV2Manifest {
   id:ChampionId;
   columns:number;
+  cellSize?:64|80|96;
   revision:string;
   poses:Partial<Record<HeroPose,number>>;
   empoweredPoses?:Partial<Record<HeroPose,number>>;
@@ -11,6 +12,7 @@ export interface HeroV2Manifest {
 /** Validate atlas coordinates independently of the browser. */
 export function validHeroV2Manifest(m:HeroV2Manifest):boolean{
   if(!m||!m.id||!m.revision||!Number.isInteger(m.columns)||m.columns<12||m.columns>40)return false;
+  if(m.cellSize!==undefined&&![64,80,96].includes(m.cellSize))return false;
   const required:HeroPose[]=['idle','walk1','walk2','walk3','walk4','attack','windup','recover','castQ','castW','castE','castR'];
   if(required.some(p=>m.poses[p]===undefined))return false;
   const walk=['walk1','walk2','walk3','walk4'] as const;

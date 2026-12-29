@@ -1,0 +1,8 @@
+{
+  "hero": "swain",
+  "status": "ready",
+  "testCounts": {"client": 97, "server": 402},
+  "verifiedSkillStates": ["P actual soul count 2 and event", "Q actual five-line event", "W actual warning, vision, explosion", "E actual outgoing and returning claw, root, E pull and soul", "R actual demon form, area, burst", "base and demon gait in all four directions, four unique frames per direction"],
+  "warnings": ["Left E/R root offsets 3/1 px to preserve full silhouette", "Demon cast/attack reuse selected four authored special combat pose columns; both walking modes are fully distinct", "Demon combat source alpha correction saved with source intact"],
+  "notes": "80 generated keyframes. Browser 0 errors, target HP8199. Both typechecks, line guard, diff checks passed. No server/protocol or gameplay modifications."
+}

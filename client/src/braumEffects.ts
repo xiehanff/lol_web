@@ -19,6 +19,7 @@ export function drawBraumProjectile(ctx:CanvasRenderingContext2D,p:SnapshotProje
     polygon(ctx,[[-r*3,-r*.52],[-r*.7,-r*.83],[r*.3,-r],[r,0],[r*.3,r],[-r*.7,r*.83],[-r*3,r*.52]],'#4c92bb',ice);
     polygon(ctx,[[-r*1.5,-r*.33],[r*.36,-r*.75],[r,0],[r*.36,r*.22]],shine);
     ctx.fillStyle='#a8ecfa';ctx.fillRect(-r*4,-r*.12,r*2.5,r*.24);
+    for(let i=0;i<3;i++)shard(ctx,-r*(1.5+i*.56),(i-1)*r*.36,r*.18,r*.24);
   }else{
     // Horizontal fracture with alternating ice teeth and no inflated hitbox.
     polygon(ctx,[[-r*1.5,-r*.68],[-r*.4,-r],[r*.65,-r*.58],[r,0],[r*.65,r*.58],[-r*.4,r],[-r*1.5,r*.68]],'#3b739a',ice);
@@ -66,6 +67,10 @@ export function drawBraumShieldPlane(ctx:CanvasRenderingContext2D,x:number,y:num
     ctx.moveTo(off+w,-half+bevel);ctx.lineTo(off+w,half-bevel);ctx.stroke();
     ctx.strokeStyle='rgba(81,204,255,.52)';ctx.lineWidth=5;ctx.beginPath();
     ctx.moveTo(off,-half);ctx.lineTo(off,half);ctx.stroke();
+    for(const side of [-1,1])for(let i=0;i<3;i++){
+      const q=(clock*1.5+i/3)%1;ctx.globalAlpha=(1-q)*.55;
+      shard(ctx,off+3+q*5,side*(half-4-i*4),1.5,3+q*2);
+    }ctx.globalAlpha=1;
     for(let i=0;i<4;i++){
       const pos=-half+(i+.5)*half/2,r=Math.min(9,half*.18);
       polygon(ctx,[[off-6,pos],[off,pos-r],[off+6,pos],[off,pos+r]],'#4388b0',ice);

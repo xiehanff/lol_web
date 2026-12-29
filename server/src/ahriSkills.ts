@@ -230,7 +230,9 @@ export const ahriKit: HeroKit = {
     const stacks = state(p, PASSIVE_STACKS) + 1;
     if (stacks >= P.minionStacks) {
       p.heroState[PASSIVE_STACKS] = stacks - P.minionStacks;
+      const before=p.hp;
       applyHeal(room, p, P.minionBaseHeal + p.stats.maxHp * P.minionHealMaxHpRatio);
+      if(p.hp>before)room.emitEffect({kind:'hero_area',visual:'ahri_p',x:p.x,y:p.y,radius:p.radius,color:'#c3ffe1'},{subjectId:p.id});
     } else {
       p.heroState[PASSIVE_STACKS] = stacks;
     }
@@ -238,7 +240,9 @@ export const ahriKit: HeroKit = {
 
   onTakedown(room, p, victim, _event) {
     if (!qualifyingTakedown(room, p, victim)) return;
+    const before=p.hp;
     applyHeal(room, p, P.takedownBaseHeal + p.stats.maxHp * P.takedownHealMaxHpRatio);
+    if(p.hp>before)room.emitEffect({kind:'hero_area',visual:'ahri_p',x:p.x,y:p.y,radius:p.radius,color:'#c3ffe1'},{subjectId:p.id});
     if (state(p, R_TIMER) <= 0 || state(p, R_COUNT) >= R.charges) return;
     const bonus = Math.min(
       R.bonusChargesPerTakedown,

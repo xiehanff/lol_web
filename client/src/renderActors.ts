@@ -1,3 +1,16 @@
+import {drawAnnieReadyAura,drawTibbersAura} from './annieV2Effects';
+import {drawAsheV2Aura} from './asheV2Art';
+import {drawBlitzV2Aura} from './blitzV2Effects';
+import {drawBraumV2Resistance} from './braumV2Effects';
+import {drawLeonaPMark} from './leonaV2Effects';
+import {drawLucianV2Aura} from './lucianV2Art';
+import {drawLuxMark} from './luxV2Effects';
+import {drawMalphiteV2Aura} from './malphiteV2Effects';
+import {drawMaokaiV2Aura} from './maokaiV2Effects';
+import {drawMissFortuneV2Aura} from './missFortuneV2Art';
+import {drawPantheonChargeAura} from './pantheonV2Effects';
+import {drawVayneV2Aura,drawVayneSilverStacks} from './vayneV2Art';
+import {drawXinV2Aura} from './xinV2Effects';
 import {directionOf} from './heroArtVersion';
 import {drawViV2Aura,drawViV2StackBadge} from './viV2Effects';
 import {drawBraumStackBadge} from './braumEffects';
@@ -26,12 +39,13 @@ export function drawMinion(owner: GameRenderer, ctx: CanvasRenderingContext2D, m
     const flipX = Math.cos(m.facing) < 0;
     const strike=Math.max(0,1-(m.attackProgress??1));
     const pose:HeroPose=strike>.25?'attack':(['walk1','walk2','walk3','walk4'] as const)[Math.floor(owner.animClock*8)%4];
-    const sprite = m.summon?getTibbersSprite(m.team,pose,flipX):getMinionSprite(m.team,m.kind,flipX,2);
+    const sprite = m.summon?getTibbersSprite(m.team,pose,flipX,directionOf(m.facing)):getMinionSprite(m.team,m.kind,flipX,2);
     const size=m.radius*(m.summon?3.05:2.25);
     const reach=m.kind==='melee'?Math.sin(strike*Math.PI*.75)*m.radius*.52:0;
     const dx=Math.cos(m.facing)*reach,dy=Math.sin(m.facing)*reach;
 
     ctx.save();
+    drawTibbersAura(ctx,m,ip,owner.animClock);
     ctx.fillStyle = 'rgba(0,0,0,0.28)';
     ctx.beginPath();
     ctx.ellipse(ip.x, ip.y + 8, m.radius*.78, m.radius*.30, 0, 0, Math.PI * 2);
@@ -51,7 +65,7 @@ export function drawMinion(owner: GameRenderer, ctx: CanvasRenderingContext2D, m
     if (owner.localPlayerId) {
       const vw = m.vayneWStacksBy[owner.localPlayerId] ?? 0;
       const viw = m.viWStacksBy[owner.localPlayerId] ?? 0;
-      if (vw > 0) owner.drawWStackRings(ctx, ip.x, ip.y, vw, '#e0f2fe', m.radius);
+      if (vw > 0) drawVayneSilverStacks(ctx,ip.x,ip.y,vw,m.radius);
       if (viw > 0) drawViV2StackBadge(ctx,ip.x,ip.y,viw,m.radius+3);
     }
 
@@ -74,6 +88,8 @@ export function drawChampion(owner: GameRenderer, ctx: CanvasRenderingContext2D,
     const pantheonCharging=p.championId==='pantheon'&&!!p.skills.Q.active;
     const facing=pantheonCharging?p.skills.Q.aimAngle??p.facing:(p.championId==='lucian'||p.championId==='missfortune')&&p.skills.R.active?p.skills.R.aimAngle??p.facing:p.championId==='pantheon'&&p.skills.E.active?p.skills.E.aimAngle??p.facing:p.facing;
     const guardFacing=p.championId==='braum'&&p.skills.E.active?p.skills.E.aimAngle??facing:facing;
+    const syndraCast=p.championId==='syndra'&&p.ccType!=='stun'?p.syndraArtCast:undefined;
+    const veigarCast=p.championId==='veigar'&&p.ccType!=='stun'?p.veigarArtCast:undefined;
     const viFacing=p.viQCharge?.active?Math.atan2(p.viQCharge.aimY-p.y,p.viQCharge.aimX-p.x):p.dashAngle??guardFacing;
     const flipX = Math.cos(guardFacing) < 0;
 
@@ -87,6 +103,12 @@ export function drawChampion(owner: GameRenderer, ctx: CanvasRenderingContext2D,
     else if (p.anim === 'walk') frame = (['walk1','walk2','walk3','walk4'] as const)[phase];
     else if(p.ccType==='stun'||p.ccType==='root') frame='stagger';
 
+    if(p.championId==='ahri'&&p.dashKind==='hero_dash')frame='dashR';
+    if(p.championId==='blitzcrank'&&p.blitzEAttack&&p.anim==='attack'&&frame==='attack')frame='castE';
+    if(p.championId==='leesin'&&p.leeArtAction)frame=p.leeArtAction;
+    if(p.championId==='malphite'&&p.malphiteWActive&&p.anim==='attack'&&frame==='attack')frame='castW';
+    if(syndraCast)frame=(`cast${syndraCast.skill}`) as HeroPose;
+    if(veigarCast)frame=('cast'+veigarCast.skill) as HeroPose;
     if(p.championId==='vi'&&p.viEAttack&&p.anim==='attack'&&frame==='attack')frame='castE';
     if((p.championId==='lucian'||p.championId==='missfortune')&&p.skills.R.active&&!p.dashKind)frame='castR';
     if(!p.dashKind&&p.championId==='pantheon'&&p.skills.E.active)frame='castE';
@@ -99,10 +121,13 @@ export function drawChampion(owner: GameRenderer, ctx: CanvasRenderingContext2D,
 
     const scale = p.championId === 'malphite' ? 2.8 : 2.55;
     const bladeGlow=p.championId==='masteryi'&&p.skills.E.active?1+Math.floor(owner.animClock*8)%2:0;
-    const sprite = p.trainingDummy?getTrainingDummySprite():getChampionSprite(p.championId, p.themeColor, frame, flipX, scale,(p.championId==='lucian'&&p.skills.passiveActive)||(p.championId==='jinx'&&!!p.skills.Q.active)||(p.championId==='tryndamere'&&!!p.skills.R.active)||(p.championId==='pantheon'&&!!(p.skills.passiveActive||p.skills.W.active||p.skills.E.active))||(p.championId==='masteryi'&&!!(p.skills.E.active||p.skills.R.active))||(p.championId==='leona'&&!!(p.skills.Q.active||p.skills.W.active))||(p.championId==='akali'&&p.skills.passiveActive)||(p.championId==='maokai'&&p.skills.passiveActive)||(p.championId==='syndra'&&p.skills.passiveActive)||(p.championId==='veigar'&&p.skills.passiveActive)||(p.championId==='braum'&&!!p.skills.E.active)||(p.championId==='vi'&&!!(p.viEEmpowered||p.viEAttack)),bladeGlow,directionOf(p.championId==='vi'?viFacing:guardFacing));
+    const empowered=(p.championId==='lucian'&&p.skills.passiveActive)||(p.championId==='jinx'&&!!p.skills.Q.active)||(p.championId==='tryndamere'&&!!p.skills.R.active)||(p.championId==='pantheon'&&!!(p.skills.passiveActive||p.skills.W.active||p.skills.E.active))||(p.championId==='masteryi'&&!!p.skills.E.active)||(p.championId==='leona'&&!!p.skills.Q.active)||(p.championId==='akali'&&p.skills.passiveActive)||(p.championId==='maokai'&&p.skills.passiveActive)||(p.championId==='syndra'&&p.skills.passiveActive)||(p.championId==='veigar'&&p.skills.passiveActive)||(p.championId==='braum'&&!!p.skills.E.active)||(p.championId==='vi'&&!!(p.viEEmpowered||p.viEAttack))||(p.championId==='garen'&&!!p.skills.Q.active)||(p.championId==='morgana'&&!!p.skills.R.active)||(p.championId==='vayne'&&p.vayneQEmpowered)||(p.championId==='xinzhao'&&!!p.skills.Q.active);
+    const spriteDirection=directionOf(p.championId==='vi'?viFacing:p.championId==='lucian'||p.championId==='vayne'?p.dashAngle??guardFacing:syndraCast?.facing??veigarCast?.facing??guardFacing);
+    const sprite=p.trainingDummy?getTrainingDummySprite():getChampionSprite(p.championId,p.themeColor,frame,flipX,scale,empowered,bladeGlow,spriteDirection);
 
     ctx.save();
 
+    drawAnnieReadyAura(ctx,p,ip,owner.animClock);
     // Ground shadow
     ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
     ctx.beginPath();
@@ -125,17 +150,7 @@ export function drawChampion(owner: GameRenderer, ctx: CanvasRenderingContext2D,
 
     const marks=unitMarks(owner,p);
     drawUnitMarkGround(owner,ctx,p,ip,marks);
-    // Vayne R spectral aura
-    if (p.vayneRRemaining > 0) {
-      ctx.save();
-      ctx.strokeStyle = p.themeColor.light;
-      ctx.globalAlpha = 0.65 + Math.sin(owner.animClock * 10) * 0.25;
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.arc(ip.x, ip.y - 10 - ip.z, 36, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.restore();
-    }
+    drawVayneV2Aura(ctx,p,ip,owner.animClock);
 
     drawDashTrail(ctx,p,ip,owner.animClock);
     // Invisibility shimmer (only visible to self/allies)
@@ -150,7 +165,7 @@ export function drawChampion(owner: GameRenderer, ctx: CanvasRenderingContext2D,
     const spriteX=Math.round(ip.x - sprite.width / 2+Math.cos(p.facing)*lunge),spriteY=Math.round(ip.y - sprite.height * (rolling?.80:.91) - ip.z + 4+Math.sin(p.facing)*lunge);
     if(p.dashKind)drawDashSprite(ctx,p,sprite,spriteX,spriteY);
     else ctx.drawImage(sprite,spriteX,spriteY);
-    if(pantheonCharging&&frame==='charge')drawPantheonChargeGlow(ctx,spriteX,spriteY,sprite.width,flipX,p.skills.Q.chargeRatio??0,owner.animClock);
+    if(pantheonCharging&&frame==='charge')drawPantheonChargeAura(ctx,ip.x,ip.y,p.skills.Q.aimAngle??p.facing,p.skills.Q.chargeRatio??0,owner.animClock);
     drawSyndraCarry(ctx,p,ip,owner.animClock,flipX);
     // Small ground accents and weapon flashes communicate action without obscuring hitboxes.
     if(p.anim==='walk'){
@@ -170,47 +185,34 @@ export function drawChampion(owner: GameRenderer, ctx: CanvasRenderingContext2D,
         ctx.strokeStyle='#fff1ce';ctx.lineWidth=2;ctx.beginPath();ctx.arc(0,0,p.radius+29,-.47,.47);ctx.stroke();ctx.restore();
       }
     }
+    drawAsheV2Aura(ctx,p,ip,owner.animClock);
+    drawLucianV2Aura(ctx,p,ip,owner.animClock);
+    drawMissFortuneV2Aura(ctx,p,ip,owner.animClock);
     drawViV2Aura(ctx,p,ip,owner.animClock);
+    drawBraumV2Resistance(ctx,p,ip,owner.animClock);
+    drawMaokaiV2Aura(ctx,p,ip,owner.animClock);
+    drawXinV2Aura(ctx,p,ip,owner.animClock);
     ctx.globalAlpha = 1;
 
     if(p.shield-(p.magicShield??0)>0&&!p.malphiteShieldActive&&!p.viPassiveShieldActive){
       ctx.strokeStyle='#d9ecff';ctx.fillStyle='rgba(160,214,245,.10)';ctx.lineWidth=2;
       ctx.beginPath();ctx.ellipse(ip.x,ip.y-27-ip.z,34,42,0,0,Math.PI*2);ctx.fill();ctx.stroke();
     }
-    if(p.championId==='blitzcrank'&&p.skills.W.active||p.championId==='ashe'&&p.skills.Q.active||p.championId==='xinzhao'&&p.skills.Q.active){
-      ctx.strokeStyle=p.themeColor.light;ctx.globalAlpha=.5;ctx.lineWidth=3;ctx.beginPath();ctx.ellipse(ip.x,ip.y-12,36,24,0,0,Math.PI*2);ctx.stroke();ctx.globalAlpha=1;
-    }
+    drawBlitzV2Aura(ctx,p,ip,owner.animClock);
     if(!drawControlShield(ctx,p,ip,owner.animClock)&&(p.magicShield??0)>0){
       ctx.save();ctx.strokeStyle='#caa0ff';ctx.fillStyle='rgba(151,108,244,.10)';ctx.lineWidth=3;
       ctx.beginPath();ctx.ellipse(ip.x,ip.y-26-ip.z,37,43,0,0,Math.PI*2);ctx.fill();ctx.stroke();
       ctx.setLineDash([6,5]);ctx.strokeStyle='#ead7ff';ctx.lineWidth=1.5;ctx.beginPath();ctx.ellipse(ip.x,ip.y-26-ip.z,33,39,0,0,Math.PI*2);ctx.stroke();ctx.restore();
     }
-    // Malphite Granite Shield rocky aura
-    if (p.malphiteShieldActive) {
-      ctx.strokeStyle = 'rgba(226, 232, 240, 0.78)';
-      ctx.lineWidth = 3;
-      ctx.beginPath();
-      ctx.ellipse(ip.x, ip.y - 32 - ip.z, 36, 48, 0, 0, Math.PI * 2);
-      ctx.stroke();
-    }
+    drawMalphiteV2Aura(ctx,p,ip,owner.animClock);
 
-    // Empowered attack glow
-    if (p.vayneQEmpowered || p.malphiteWActive) {
-      ctx.strokeStyle = '#fde047';
-      ctx.lineWidth = 2;
-      ctx.setLineDash([4, 4]);
-      ctx.beginPath();
-      ctx.arc(ip.x, ip.y - 12 - ip.z, 30, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
 
     drawSummonerAuras(ctx,p,ip,owner.animClock);
     // W passive stack rings placed on owner champion by the local player (or any viewer stacks)
     if (owner.localPlayerId) {
       const vw = p.vayneWStacksBy[owner.localPlayerId] ?? 0;
       const viw = p.viWStacksBy[owner.localPlayerId] ?? 0;
-      if (vw > 0) owner.drawWStackRings(ctx, ip.x, ip.y - 6 - ip.z, vw, '#e0f2fe', 28);
+      if (vw > 0) drawVayneSilverStacks(ctx,ip.x,ip.y-6-ip.z,vw,28);
       if (viw > 0) drawViV2StackBadge(ctx,ip.x,ip.y-6-ip.z,viw);
     }
 
@@ -337,7 +339,9 @@ export function drawUnitBar(owner: GameRenderer, ctx: CanvasRenderingContext2D, 
   }
 
 function drawMark(ctx:CanvasRenderingContext2D,x:number,y:number,r:number,kind:string):void{
+  if(kind==='leona'){drawLeonaPMark(ctx,x,y,r);return;}
   if(kind==='snowball'){drawSnowballMark(ctx,x,y,r);return;}
+  if(kind==='lux'){drawLuxMark(ctx,x,y,r);return;}
   const color:Record<string,string>={lux:'#ffe68a',ashe:'#91e3ff',blitzcrank:'#fff4bd',xinzhao:'#ffc68b',leesin:'#b6f5de',leesin_e:'#b6f5de',swain:'#e880a6',ahri:'#ff93c7',lucian:'#ffe08e',akali:'#83f2aa',leona:'#ffd07d',missfortune:'#fcaec3',jinx:'#7fe2ef'};
   if(!color[kind])return;ctx.save();ctx.strokeStyle=color[kind];ctx.fillStyle=color[kind];ctx.lineWidth=2;
   ctx.setLineDash([5,5]);ctx.beginPath();ctx.ellipse(x,y+3,r+9,Math.max(8,r*.45),0,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
@@ -366,24 +370,4 @@ function drawUnitMarkBadges(owner:GameRenderer,ctx:CanvasRenderingContext2D,targ
   if(marks.includes('leesin'))drawLeeMarkBadge(ctx,ip.x-xOffset,y,owner.animClock,state?.castable,state?.untargetable);
   if(marks.includes('snowball'))drawSnowballMarkBadge(ctx,ip.x+xOffset,y);
   drawBraumStackBadge(ctx,ip.x+xOffset,y+18,target.braumStacks,target.braumMaxStacks);
-}
-
-
-
-/** Spear-tip charge illumination matches the charge pose on the 36px grid. */
-function drawPantheonChargeGlow(ctx:CanvasRenderingContext2D,x:number,y:number,size:number,flip:boolean,value:number,clock:number){
-  const ratio=Math.max(0,Math.min(1,value)),unit=size/36;
-  const tx=x+(flip?36-32:32)*unit,ty=y+9*unit,r=4+ratio*12;
-  ctx.save();ctx.translate(tx,ty);
-  const glow=ctx.createRadialGradient(0,0,0,0,0,r);
-  glow.addColorStop(0,'rgba(255,249,207,.9)');glow.addColorStop(.4,'rgba(255,208,93,.52)');glow.addColorStop(1,'rgba(255,183,48,0)');
-  ctx.fillStyle=glow;ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();
-  ctx.fillStyle='#fff6c5';ctx.fillRect(-1,-1,3,3);
-  const count=1+Math.floor(ratio*4);
-  for(let i=0;i<count;i++){
-    const a=clock*4+i*Math.PI*2/count;
-    ctx.fillStyle=i%2?'#ffd48a':'#fff4c1';
-    ctx.fillRect(Math.cos(a)*r*.72-1,Math.sin(a)*r*.72-1,2+ratio,2+ratio);
-  }
-  ctx.restore();
 }

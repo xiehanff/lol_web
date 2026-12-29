@@ -1,0 +1,19 @@
+{
+  "id": "lux",
+  "columns": 12,
+  "revision": "1",
+  "poses": {
+    "idle": 0,
+    "windup": 1,
+    "attack": 2,
+    "recover": 3,
+    "walk1": 4,
+    "walk2": 5,
+    "walk3": 6,
+    "walk4": 7,
+    "castQ": 8,
+    "castW": 9,
+    "castE": 10,
+    "castR": 11
+  }
+}

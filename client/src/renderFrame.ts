@@ -1,3 +1,5 @@
+import {drawMalphiteQProjectile} from './malphiteV2Effects';
+import {drawVayneBolt} from './vayneV2Art';
 import {
   drawPixelNexus,
   drawPixelTurret
@@ -166,21 +168,9 @@ export function render(owner: GameRenderer, dt: number, keysDown: Set<string>): 
       if(pr.kind==='hero_skillshot'||pr.kind==='hero_homing'||pr.kind==='hero_aa'){
         drawHeroProjectile(owner,ctx,pr);
       }else if (pr.kind === 'malphite_q') {
-        ctx.translate(pr.x,pr.y);ctx.rotate(owner.animClock*8);ctx.scale(pr.radius/16,pr.radius/16);
-        ctx.fillStyle='#182636';ctx.fillRect(-13,-13,26,26);
-        ctx.fillStyle='#64748b';ctx.fillRect(-10,-11,20,23);
-        ctx.fillStyle='#a1aeb9';ctx.fillRect(-8,-9,11,8);
-        ctx.fillStyle=pr.ownerColor;ctx.fillRect(-4,-4,8,8);
+        drawMalphiteQProjectile(ctx,pr,owner.animClock);
       } else if (pr.kind === 'vayne_e' || pr.kind === 'vayne_aa') {
-        const ang = Math.atan2(pr.vy, pr.vx);
-        ctx.translate(pr.x, pr.y);
-        ctx.rotate(ang);
-        ctx.scale(pr.radius/6,pr.radius/6);
-        ctx.fillStyle = '#fde047';
-        ctx.fillRect(-16, -2, 28, 4);
-        ctx.fillStyle=pr.ownerColor;ctx.fillRect(-25,-1,15,2);
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(-6, -2, 18, 4);
+        drawVayneBolt(ctx,pr,owner.animClock);
       } else if(pr.visual==='cannon_shot'){
         ctx.translate(pr.x,pr.y);ctx.rotate(Math.atan2(pr.vy,pr.vx));ctx.fillStyle='#d98555';ctx.fillRect(-pr.radius*2,-2,pr.radius*2,4);
         ctx.fillStyle='#233145';ctx.beginPath();ctx.arc(0,0,pr.radius,0,Math.PI*2);ctx.fill();ctx.strokeStyle='#ffe2a0';ctx.lineWidth=2;ctx.stroke();

@@ -20,6 +20,7 @@ function damage(room:GameRoomContext,p:PlayerEntity,t:CombatUnit,amount:number):
   if(!p.alive||healthDamage<=0||!(t.kind==='player'||t.kind==='minion'&&t.minionType==='cannon'))return;
   applyHeal(room,p,healthDamage*P.healRatio);
   p.cooldowns.W=Math.max(0,p.cooldowns.W*(1-P.wRefundPct));
+  room.emitEffect({kind:'hero_area',visual:'morgana_p',x:p.x,y:p.y,radius:p.radius,color:DARK},{subjectId:p.id});
 }
 
 function bind(room:GameRoomContext,p:PlayerEntity,tx:number,ty:number,rank:number):boolean{
@@ -30,6 +31,7 @@ function bind(room:GameRoomContext,p:PlayerEntity,tx:number,ty:number,rank:numbe
     visual:'morgana_q',cancelWhenOwnerReset:true,
     onHit:t=>{
       damage(room,p,t,Q.damage[rank]);
+      room.emitEffect({kind:'hero_area',visual:'morgana_q',x:t.x,y:t.y,radius:t.radius,color:DARK},t.kind==='player'?{subjectId:t.id}:undefined);
       if(t.alive)applyCC(room,t,'root',Q.rootDuration[rank],0,p.id);
     },
   });

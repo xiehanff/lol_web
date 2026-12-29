@@ -1,0 +1,8 @@
+{
+ "hero":"missfortune",
+ "status":"ready",
+ "testCounts":{"client":96,"server":402},
+ "verifiedSkillStates":["Q first and bounce projectile","W active","E rain zone","R channel and cone waves","three dummy HP changes"],
+ "warnings":[],
+ "notes":"48 independently drawn frames, four unique walk frames in all directions, actual browser errors 0; user acceptance pending"
+}

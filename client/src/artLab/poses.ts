@@ -23,11 +23,16 @@ export function clipsFor(champion:ChampionId):PoseClip[]{
     {label:'V2 E 强化冲拳',description:'准备 / 上勾拳 / 收招',frames:['idle','windup','castE','recover','idle'],fps:7},
     {label:'V2 R 突进上挑',description:'蓄势 / 上挑 / 落地',frames:['charge','dashQ','dashR','castR','recover','idle'],fps:7});
 
-  if(champion==='vayne')extra.push({label:'Q 翻滚',description:'翻滚循环',frames:['roll1','roll2'],fps:8});
+  if(champion==='leesin')extra.push(
+    {label:'Q2 飞踢',description:'追击踢击',frames:['castQ','dashQ','recover'],fps:7},
+    {label:'W 援护',description:'护体突进',frames:['castW','dashW','recover'],fps:7},
+    {label:'E2 摧筋断骨',description:'收掌定格',frames:['castE','castE2','recover'],fps:6},
+    {label:'R 猛龙摆尾',description:'发力 / 踢击 / 收腿',frames:['windup','castR','recoverR','idle'],fps:7});
+  if(champion==='vayne')extra.push({label:'Q 翻滚',description:'翻滚循环',frames:['roll1','dashQ','roll2'],fps:12});
   if(champion==='xinzhao')extra.push({label:'W 双段',description:'横扫 / 戳刺',frames:['castW','castWThrust'],fps:3});
   if(champion==='garen')extra.push({label:'E 转圈',description:'四帧旋转',frames:['spin1','spin2','spin3','spin4'],fps:14});
-  if(champion==='swain')extra.push({label:'R 恶魔形态',description:'恶魔步态',frames:['demonIdle','demonWalk1','demonWalk2','demonWalk3','demonWalk4'],fps:8});
-  const poses=heroArtVersion(champion)==='v2'?base.map(clip=>champion==='vi'&&clip.label==='W 施法'?{...clip,label:'W 三环普攻',description:'被动 · 实战触发'}:clip.label==='移动'?{...clip,description:'四张实绘 · 迈步 / 过步'}:clip):base;
+  if(champion==='swain')extra.push({label:'R 恶魔步态',description:'四帧实绘展翼',frames:['demonWalk1','demonWalk2','demonWalk3','demonWalk4'],fps:8},{label:'R 恶魔施法',description:'待机 / Q / W / R',frames:['demonIdle','demonCastQ','demonCastW','demonCastR'],fps:4});
+  const poses=heroArtVersion(champion)==='v2'?base.map(clip=>champion==='vi'&&clip.label==='W 施法'?{...clip,label:'W 三环普攻',description:'被动 · 实战触发'}:clip.label==='移动'?{...clip,description:champion==='syndra'?'四张实绘 · 浮行衣摆':'四张实绘 · 迈步 / 过步'}:clip):base;
   return [...poses,...extra];
 }
 export function advanceClipFrame(frame:number,elapsedMs:number,clip:PoseClip,speed:number){

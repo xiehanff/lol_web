@@ -1,0 +1,8 @@
+{
+ "hero":"ashe",
+ "status":"ready",
+ "testCounts":{"client":96,"server":402},
+ "verifiedSkillStates":["Q focus active and ashe_q projectile","W volley","E hawkshot projectile and vision zone","R crystal arrow","AA damage"],
+ "warnings":["Front/back walking second half-cycle needed symmetric lower-leg registration correction; four actual authored frames per direction remain distinct","R skill source registration adjusted 1px and 4px to keep weapon within atlas"],
+ "notes":"48 frames, four unique walking cells each direction, real browser no errors; user acceptance pending"
+}
