@@ -1,6 +1,6 @@
 import type {HeroPose} from '../heroArt';
 import type {ChampionId} from '../protocol';
-import {heroArtVersion} from '../heroArtVersion';
+import {heroArtVersion} from '../heroArtVersion.ts';
 export interface PoseClip{label:string;description:string;frames:readonly HeroPose[];fps:number}
 const base:PoseClip[]=[
   {label:'待机',description:'呼吸循环',frames:['idle','breathe'],fps:2},
