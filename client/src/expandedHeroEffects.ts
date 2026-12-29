@@ -54,23 +54,7 @@ export function drawExpandedAuras(owner:GameRenderer,ctx:CanvasRenderingContext2
 export function drawExpandedProjectile(ctx:CanvasRenderingContext2D,p:SnapshotProjectile):boolean{
   if(drawSwainV2Projectile(ctx,p)||drawAhriV2Projectile(ctx,p)||drawLeeV2Wave(ctx,p))return true;
   const r=Math.max(3,p.radius),v=p.visual??'';
-  if(v.startsWith('lucian_')){
-    if(v==='lucian_r'){
-      // Full-width silhouette reflects the server radius on each side.
-      const l=r*3.5;
-      ctx.fillStyle='rgba(209,164,91,.45)';
-      ctx.beginPath();ctx.moveTo(-l,-r*.34);ctx.lineTo(-r,-r);ctx.lineTo(0,-r);ctx.arc(0,0,r,-Math.PI/2,Math.PI/2);ctx.lineTo(-r,r);ctx.lineTo(-l,r*.34);ctx.closePath();ctx.fill();
-      ctx.fillStyle='#e1ba77';ctx.fillRect(-l*.8,-r*.68,l*.8,r*1.36);
-      ctx.fillStyle='#fff1b4';ctx.beginPath();ctx.ellipse(0,0,r*.83,r*.83,0,0,Math.PI*2);ctx.fill();
-      ctx.fillStyle='#fffbe5';ctx.fillRect(-r*1.65,-r*.24,r*2.1,r*.48);
-      ctx.strokeStyle='#f5d88e';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-r*2.4,-r*.68);ctx.lineTo(-r,-r);ctx.lineTo(0,-r);ctx.moveTo(-r*2.4,r*.68);ctx.lineTo(-r,r);ctx.lineTo(0,r);ctx.stroke();
-      return true;
-    }
-    const l=r*2.5;
-    ctx.fillStyle='#c6a96b';ctx.fillRect(-l,-r*.35,l*1.6,r*.7);
-    ctx.fillStyle='#fff3bb';ctx.fillRect(0,-r*.65,r*1.1,r*1.3);
-    if(v==='lucian_w'){ctx.fillStyle='#ffdf85';ctx.fillRect(-r,-r*.9,r*2,r*1.8);}
-  }else if(v.startsWith('ahri_')){
+  if(v.startsWith('ahri_')){
     if(v==='ahri_e'){
       circle(ctx,0,-r*.34,r*.53,'#f58cba','');circle(ctx,0,r*.34,r*.53,'#f58cba','');
       ctx.fillStyle='#ffb8da';ctx.beginPath();ctx.moveTo(-r*.4,-r);ctx.lineTo(-r*.4,r);ctx.lineTo(r,0);ctx.closePath();ctx.fill();

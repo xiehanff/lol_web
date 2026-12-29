@@ -32,6 +32,7 @@ function clearTransient(p:PlayerEntity):void {
   resetFollow(p);
   p.heroState.lucianPassiveRemaining=0;
   p.heroState.lucianWRemaining=0;
+  p.heroState.lucianQArtUntil=0;
   p.heroMarks.clear();
   stopQ(p);
   stopR(p);
@@ -77,14 +78,16 @@ function resolveQ(room:GameRoomContext,p:PlayerEntity):void {
   const amount=p.heroState.lucianQDamage;
   stopQ(p);
   p.facing=angle;
-  room.emitEffect({kind:'hero_line',visual:'lucian_q',x:p.x,y:p.y,x2:endX,y2:endY,radius:Q.corridorRadius,color:p.themeColor.light});
+  // Keep the firing pose through the short visual flash without extending cast lock.
+  p.heroState.lucianQArtUntil=room.time+.22;p.heroState.lucianQArtFacing=angle;
+  room.emitEffect({kind:'hero_line',visual:'lucian_q',x:p.x,y:p.y,x2:endX,y2:endY,radius:Q.corridorRadius,color:'#36cbd0',duration:.20});
   for(const enemy of lineTargets(room,p,endX,endY,Q.lineRange,Q.corridorRadius)){
     if(enemy.alive)damage(room,p,enemy,amount,'physical');
   }
 }
 
 function explodeW(room:GameRoomContext,p:PlayerEntity,x:number,y:number,amount:number,ownerLife:PlayerEntity['heroState']):void {
-  room.emitEffect({kind:'hero_area',visual:'lucian_w',x,y,radius:W.radius,color:p.themeColor.light});
+  room.emitEffect({kind:'hero_area',visual:'lucian_w',x,y,radius:W.radius,color:'#36cbd0'});
   for(const enemy of enemiesInRadius(room,p,x,y,W.radius)){
     if(!enemy.alive)continue;
     damage(room,p,enemy,amount,'magic',ownerLife);

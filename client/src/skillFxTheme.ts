@@ -15,7 +15,7 @@ const themes:Record<string,FxTheme>={
   leesin:{core:'#8ce0ba',edge:'#e7fff0',motif:'chi'},
   swain:{core:'#b7486b',edge:'#ffb4c2',motif:'feather'},
   ahri:{core:'#78d8fa',edge:'#ffd0e7',motif:'orb'},
-  lucian:{core:'#e1b976',edge:'#fff6d0',motif:'bullet'},
+  lucian:{core:'#36cbd0',edge:'#d8ffff',motif:'bullet'},
   missfortune:{core:'#e68b72',edge:'#ffdeae',motif:'petal'},
   jinx:{core:'#bf58ee',edge:'#ffd3fc',motif:'rocket'},
   tryndamere:{core:'#e05c48',edge:'#ffcf9e',motif:'rage'},

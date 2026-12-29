@@ -26,7 +26,7 @@ export const MUZZLE_PROFILES:Partial<Record<ChampionId,{side:Anchor;down:Anchor;
   xinzhao:{side:[44,-40],down:[13,-39],up:[13,-46]},
 };
 const SIDE_BY_VISUAL:Readonly<Record<string,Anchor>>={
-  lucian_aa:[27,-53],lucian_p:[27,-46],lucian_w:[32,-48],lucian_r:[36,-51],
+  lucian_aa:[27,-53],lucian_p:[27,-46],lucian_w:[32,-48],lucian_q:[34,-50],lucian_r:[36,-51],
   missfortune_aa:[32,-49],missfortune_q:[30,-49],missfortune_r:[26,-44],
   ashe_aa:[33,-44],ashe_w:[27,-41],ashe_e:[18,-56],ashe_r:[35,-38],
   vayne_aa:[31,-46],vayne_e:[34,-47],jinx_aa:[32,-38],jinx_w:[32,-45],jinx_r:[39,-40],jinx_rocket_aa:[34,-40],
@@ -39,7 +39,7 @@ const SIDE_BY_VISUAL:Readonly<Record<string,Anchor>>={
 // Front/back art is authored independently, not a mirror of the side pose.
 const VERTICAL_BY_VISUAL:Readonly<Record<string,{down:Anchor;up:Anchor}>>={
   lucian_r:{down:[36,-47],up:[39,-50]},lucian_aa:{down:[12,-45],up:[35,-50]},lucian_p:{down:[12,-45],up:[35,-50]},
-  lucian_w:{down:[16,-41],up:[-29,-48]},
+  lucian_w:{down:[16,-41],up:[-29,-48]},lucian_q:{down:[34,-49],up:[38,-51]},
   ashe_aa:{down:[29,-44],up:[-29,-44]},ashe_w:{down:[17,-51],up:[-22,-43]},ashe_r:{down:[35,-40],up:[-40,-40]},
   jinx_r:{down:[26,-27],up:[25,-54]},jinx_w:{down:[23,-28],up:[20,-48]},jinx_aa:{down:[21,-28],up:[20,-50]},
   vayne_aa:{down:[20,-40],up:[27,-59]},vayne_e:{down:[20,-40],up:[27,-59]},

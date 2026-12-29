@@ -97,6 +97,7 @@ export function drawChampion(owner: GameRenderer, ctx: CanvasRenderingContext2D,
     const facing=pantheonCharging?p.skills.Q.aimAngle??p.facing:(p.championId==='lucian'||p.championId==='missfortune')&&p.skills.R.active?p.skills.R.aimAngle??p.facing:p.championId==='pantheon'&&p.skills.E.active?p.skills.E.aimAngle??p.facing:p.facing;
     const guardFacing=p.championId==='braum'&&p.skills.E.active?p.skills.E.aimAngle??facing:facing;
     const syndraCast=p.championId==='syndra'&&p.ccType!=='stun'?p.syndraArtCast:undefined;
+    const lucianQFacing=p.championId==='lucian'&&!p.dashKind&&!p.skills.R.active&&!p.ccType&&(p.anim!=='cast'||p.castSkill==='Q')?p.lucianQArtFacing:undefined;
     const veigarCast=p.championId==='veigar'&&p.ccType!=='stun'?p.veigarArtCast:undefined;
     const viFacing=p.viQCharge?.active?Math.atan2(p.viQCharge.aimY-p.y,p.viQCharge.aimX-p.x):p.dashAngle??guardFacing;
     const flipX = Math.cos(guardFacing) < 0;
@@ -116,6 +117,7 @@ export function drawChampion(owner: GameRenderer, ctx: CanvasRenderingContext2D,
     if(p.championId==='leesin'&&p.leeArtAction)frame=p.leeArtAction;
     if(p.championId==='malphite'&&p.malphiteWActive&&p.anim==='attack'&&frame==='attack')frame='castW';
     if(syndraCast)frame=(`cast${syndraCast.skill}`) as HeroPose;
+    if(lucianQFacing!==undefined)frame='castQ';
     if(veigarCast)frame=('cast'+veigarCast.skill) as HeroPose;
     if(p.championId==='vi'&&p.viEAttack&&p.anim==='attack'&&frame==='attack')frame='castE';
     if((p.championId==='lucian'||p.championId==='missfortune')&&p.skills.R.active&&!p.dashKind)frame='castR';
@@ -130,7 +132,7 @@ export function drawChampion(owner: GameRenderer, ctx: CanvasRenderingContext2D,
     const scale = p.championId === 'malphite' ? 2.8 : 2.55;
     const bladeGlow=p.championId==='masteryi'&&p.skills.E.active?1+Math.floor(owner.animClock*8)%2:0;
     const empowered=(p.championId==='lucian'&&p.skills.passiveActive)||(p.championId==='jinx'&&!!p.skills.Q.active)||(p.championId==='tryndamere'&&!!p.skills.R.active)||(p.championId==='pantheon'&&!!(p.skills.passiveActive||p.skills.W.active||p.skills.E.active))||(p.championId==='masteryi'&&!!p.skills.E.active)||(p.championId==='leona'&&!!p.skills.Q.active)||(p.championId==='akali'&&p.skills.passiveActive)||(p.championId==='maokai'&&p.skills.passiveActive)||(p.championId==='syndra'&&p.skills.passiveActive)||(p.championId==='veigar'&&p.skills.passiveActive)||(p.championId==='braum'&&!!p.skills.E.active)||(p.championId==='vi'&&!!(p.viEEmpowered||p.viEAttack))||(p.championId==='garen'&&!!p.skills.Q.active)||(p.championId==='morgana'&&!!p.skills.R.active)||(p.championId==='vayne'&&p.vayneQEmpowered)||(p.championId==='xinzhao'&&!!p.skills.Q.active);
-    const spriteDirection=directionOf(p.championId==='vi'?viFacing:p.championId==='lucian'||p.championId==='vayne'?p.dashAngle??guardFacing:syndraCast?.facing??veigarCast?.facing??guardFacing);
+    const spriteDirection=directionOf(p.championId==='vi'?viFacing:p.championId==='lucian'||p.championId==='vayne'?p.dashAngle??lucianQFacing??guardFacing:syndraCast?.facing??veigarCast?.facing??guardFacing);
     const dummy=p.trainingDummy?getTrainingDummySprite():null;
     const sprite=dummy?{image:dummy,width:dummy.width,height:dummy.height}:getBattleChampionSprite(p.championId,p.themeColor,frame,flipX,scale*density,empowered,bladeGlow,spriteDirection);
 
@@ -344,7 +346,7 @@ function drawMark(ctx:CanvasRenderingContext2D,x:number,y:number,r:number,kind:s
   if(kind==='leona'){drawLeonaPMark(ctx,x,y,r);return;}
   if(kind==='snowball'){drawSnowballMark(ctx,x,y,r);return;}
   if(kind==='lux'){drawLuxMark(ctx,x,y,r);return;}
-  const color:Record<string,string>={lux:'#ffe68a',ashe:'#91e3ff',blitzcrank:'#fff4bd',xinzhao:'#ffc68b',leesin:'#b6f5de',leesin_e:'#b6f5de',swain:'#e880a6',ahri:'#ff93c7',lucian:'#ffe08e',akali:'#83f2aa',leona:'#ffd07d',missfortune:'#fcaec3',jinx:'#7fe2ef'};
+  const color:Record<string,string>={lux:'#ffe68a',ashe:'#91e3ff',blitzcrank:'#fff4bd',xinzhao:'#ffc68b',leesin:'#b6f5de',leesin_e:'#b6f5de',swain:'#e880a6',ahri:'#ff93c7',lucian:'#36cbd0',akali:'#83f2aa',leona:'#ffd07d',missfortune:'#fcaec3',jinx:'#7fe2ef'};
   if(!color[kind])return;ctx.save();ctx.strokeStyle=color[kind];ctx.fillStyle=color[kind];ctx.lineWidth=2;
   ctx.setLineDash([5,5]);ctx.beginPath();ctx.ellipse(x,y+3,r+9,Math.max(8,r*.45),0,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
   ctx.beginPath();ctx.moveTo(x,y-6);ctx.lineTo(x+5,y-1);ctx.lineTo(x,y+4);ctx.lineTo(x-5,y-1);ctx.closePath();ctx.fill();ctx.restore();

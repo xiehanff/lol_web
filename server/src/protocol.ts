@@ -167,6 +167,7 @@ export interface SnapshotPlayer {
   viEAttack?: boolean;
   blitzEAttack?: boolean;
   syndraArtCast?: {skill:'Q'|'W'|'E'|'R';facing:number};
+  lucianQArtFacing?:number;
   veigarArtCast?: {skill:'Q'|'W'|'E'|'R';facing:number};
   viWAsBuff: number;
   armorShredded: number;

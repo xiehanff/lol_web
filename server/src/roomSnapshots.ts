@@ -292,6 +292,7 @@ export function broadcastSnapshots(ctx: GameRoom): void {
           viEEmpowered: p.viEEmpowered,
           viEAttack: p.championId==='vi'&&p.anim==='attack'&&p.animTimer>0&&p.aaEmpoweredSnapshot||undefined,
           syndraArtCast:p.championId==='syndra'&&p.alive&&(p.heroState.syndraArtUntil??0)>ctx.time?{skill:(['Q','W','E','R'] as const)[(p.heroState.syndraArtCode??1)-1],facing:p.heroState.syndraArtFacing??p.facing}:undefined,
+          lucianQArtFacing:p.championId==='lucian'&&p.alive&&(p.heroState.lucianQArtUntil??0)>ctx.time?p.heroState.lucianQArtFacing:undefined,
           veigarArtCast:p.championId==='veigar'&&p.alive&&(p.heroState.veigarArtUntil??0)>ctx.time?{skill:(['Q','W','E','R'] as const)[(p.heroState.veigarArtCode??1)-1],facing:p.heroState.veigarArtFacing??p.facing}:undefined,
           blitzEAttack: p.championId==='blitzcrank'&&p.anim==='attack'&&p.animTimer>0&&p.aaEmpoweredSnapshot||undefined,
           viWAsBuff: Number(p.viWAsBuffTimer.toFixed(1)),

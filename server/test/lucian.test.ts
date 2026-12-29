@@ -78,6 +78,7 @@ test('Lucian Q locks only within short range, winds up, strikes extended line on
   assert.ok(executeCast(room,p,'Q',nearEnemy.x,nearEnemy.y,nearEnemy.id));
   assert.equal(nearEnemy.hp,1000);assert.equal(behind.hp,1000);
   lucianKit.tick!(room,p,Q.castSeconds);
+  near(p.heroState.lucianQArtUntil,room.time+.22);near(p.heroState.lucianQArtFacing,0);
   const raw=Q.damage[0]+p.stats.bonusAd*Q.bonusAdRatio;
   near(nearEnemy.hp,1000-raw*(1+p.stats.skillAmpPct)*100/(100+nearEnemy.stats.armor));
   near(behind.hp,1000-raw*(1+p.stats.skillAmpPct)*100/(100+behind.stats.armor));
