@@ -49,6 +49,3 @@
   .summoner-hud-group{gap:3px;padding-left:3px;}
   .bottom-hud .portrait-box{display:none;}
 }
-@media(min-width:1001px) and (max-height:820px){
-  .champ-grid{max-height:24vh}
-}

@@ -84,7 +84,6 @@
 }
 
 @media (max-width: 900px) {
-  .champ-grid { grid-template-columns: 1fr; }
   .lobby-row { grid-template-columns: 1fr; }
   .lobby-bottom-grid { grid-template-columns: 1fr; }
   .stats-mini { display: none; }
@@ -134,6 +133,7 @@
 .skill-art-ashe {color:#9ee5ff;}
 .skill-art-annie {color:#ff9e6e;}
 .skill-art-xinzhao {color:#cfddff;}
+.skill-art-braum {color:#c4f2ff;}
 .skill-name-mini { position: absolute; bottom: 9px; font-size: 9px; white-space: nowrap; pointer-events: none; }
 .skill-key, .skill-charges, .skill-pips { pointer-events: none; }
 .skill-cd-overlay { pointer-events: none; background: #07101bd9; font-variant-numeric: tabular-nums; }

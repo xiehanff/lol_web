@@ -83,15 +83,15 @@ function draftMarkup(v:LobbyViewModel,me:RoomMember,configurable:boolean):string
       <div class="team-selector">
         ${(['blue','red'] as const).map(team=>`<button type="button" class="team-btn ${team} ${me.team===team?'selected':''}" data-action="team" data-team="${team}" ${controlsDisabled(locked)}>${team==='blue'?'蓝方（左）':'红方（右）'}</button>`).join('')}
       </div></div>
-    <div class="roster-filters"><span class="roster-count">英雄 ${available.length} 位</span>${roles.map(role=>`<button type="button" class="roster-filter ${v.roleFilter===role?'selected':''}" data-action="role" data-role="${role}">${role}</button>`).join('')}</div>
+    <div class="roster-filters"><span class="roster-count">${v.roleFilter==='全部'?`全部英雄 ${available.length} 位`:`${escapeHtml(v.roleFilter)} ${ids.length} / ${available.length} 位`}</span>${roles.map(role=>`<button type="button" class="roster-filter ${v.roleFilter===role?'selected':''}" data-action="role" data-role="${role}" aria-pressed="${v.roleFilter===role}">${role}</button>`).join('')}<small class="roster-scroll-hint">向下滑动页面浏览完整配置</small></div>
     <div class="champ-grid" aria-label="英雄列表">${ids.map(id=>{
       const m=v.catalog![id],chosen=me.championId===id;
-      return `<button type="button" class="champ-card ${chosen?'selected':''}" data-action="champion" data-champ="${id}" aria-pressed="${chosen}" ${controlsDisabled(locked)}>
+      return `<button type="button" class="champ-card ${chosen?'selected':''}" data-action="champion" data-champ="${id}" title="${escapeHtml(m.title+' · '+m.role+' · 射程 '+m.range)}" aria-pressed="${chosen}" ${controlsDisabled(locked)}>
         <div class="champ-top"><canvas class="champ-preview" data-preview="${id}" width="72" height="72"></canvas>
-        <div><div class="champ-name">${escapeHtml(m.name)}</div><div class="champ-role">${escapeHtml(m.title)} · ${escapeHtml(m.role)}</div><div class="champ-role">射程: ${m.range}</div></div></div>
+        <div><div class="champ-name">${escapeHtml(m.name)}</div><div class="champ-role">${escapeHtml(m.role.split('/')[0].trim())}</div><div class="champ-range">射程 ${m.range}</div></div></div>
       </button>`;
     }).join('')}</div>
-    ${selected?`<section class="selected-kit" aria-label="所选英雄技能">${(['P','Q','W','E','R'] as const).map(key=>{const s=selected.skills[key];return `<div class="kit-skill"><strong class="skill-tag">${key==='P'?'被动':key} · ${escapeHtml(s.name)}</strong><span>${escapeHtml(s.shortDesc)}</span></div>`;}).join('')}</section>`:''}
+    ${selected?`<section class="selected-kit" aria-label="所选英雄技能"><div class="selected-kit-heading"><strong>${escapeHtml(selected.name)} · ${escapeHtml(selected.title)}</strong><span>${escapeHtml(selected.role)} · 射程 ${selected.range}</span></div>${(['P','Q','W','E','R'] as const).map(key=>{const s=selected.skills[key];return `<div class="kit-skill"><strong class="skill-tag">${key==='P'?'被动':key} · ${escapeHtml(s.name)}</strong><span>${escapeHtml(s.shortDesc)}</span></div>`;}).join('')}</section>`:''}
     <fieldset class="summoner-fieldset" ${controlsDisabled(locked)}>${summonSelectionMarkup(me.summoners)}</fieldset>
     <div class="field-group room-color-group"><label>主题色 ${color?`<strong style="color:${color.hex}">${escapeHtml(color.name)}</strong>`:''}</label>
       <div class="color-palette">${v.colors.map(c=>{

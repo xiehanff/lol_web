@@ -1,0 +1,53 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {BushArt,bushOpacity} from '../src/bushArt.ts';
+import type {MapConfig} from '../src/protocol.ts';
+
+const bush={id:'frost-grass',x:120,y:50,w:340,h:140};
+
+test('bush art opacity uses the unchanged inclusive server rectangle',()=>{
+  for(const [x,y] of [[120,50],[460,190],[200,100]])assert.equal(bushOpacity(bush,x,y),.42);
+  for(const [x,y] of [[119,100],[461,100],[250,49],[250,191]])assert.equal(bushOpacity(bush,x,y),.92);
+});
+
+test('foliage cache draws exactly the region at native bounds, without rebuilding every frame',()=>{
+  const map={bushes:[bush]} as MapConfig;
+  let canvases=0,brushCalls=0,copies=0;
+  const draws:{alpha:number;rect:number[]}[]=[];
+  const oldDocument=globalThis.document;
+  const art=new BushArt();
+  const brush={fillStyle:'',fillRect(){brushCalls++;}};
+  const originalCtx={
+    imageSmoothingEnabled:true,globalAlpha:1,savedAlpha:1,
+    save(){this.savedAlpha=this.globalAlpha;},
+    restore(){this.globalAlpha=this.savedAlpha;},
+    drawImage(_:unknown,...rect:number[]){copies++;draws.push({alpha:this.globalAlpha,rect});},
+  };
+  try{
+    Object.defineProperty(globalThis,'document',{configurable:true,value:{
+      createElement(){
+        canvases++;
+        return {width:0,height:0,getContext:()=>brush};
+      },
+    }});
+    const ctx=originalCtx as unknown as CanvasRenderingContext2D;
+    art.draw(ctx,map,0,0,0);
+    assert.equal(canvases,1);
+    assert.ok(brushCalls>100);
+    const initial=brushCalls;
+    for(let i=0;i<10;i++)art.draw(ctx,map,250,100,0);
+    assert.equal(canvases,1);assert.equal(brushCalls,initial);
+    // Several seconds traverse all three cached wind positions.
+    for(let i=1;i<30;i++)art.draw(ctx,map,0,0,i/3);
+    assert.equal(canvases,3);assert.equal(copies,40);
+    assert.deepEqual(draws[0],{alpha:.92,rect:[120,50,340,140]});
+    assert.deepEqual(draws[1],{alpha:.42,rect:[120,50,340,140]});
+    assert.deepEqual(draws[39],{alpha:.92,rect:[120,50,340,140]});
+    assert.equal(originalCtx.globalAlpha,1);
+    art.draw(ctx,{...map},0,0,0);
+    assert.equal(canvases,4,'a new map invalidates the texture cache');
+  }finally{
+    if(oldDocument===undefined)Reflect.deleteProperty(globalThis,'document');
+    else Object.defineProperty(globalThis,'document',{configurable:true,value:oldDocument});
+  }
+});

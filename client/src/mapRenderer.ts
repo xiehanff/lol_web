@@ -1,8 +1,10 @@
 import type { MapConfig, SnapshotRelic } from './protocol';
+import {BushArt} from './bushArt';
 
 export class MapRenderer {
   private bgCanvas: HTMLCanvasElement | null = null;
   private builtMap:MapConfig|null=null;
+  private readonly bushArt=new BushArt();
   private snowflakes: { x: number; y: number; s: number; vx: number; vy: number; a: number }[] = [];
 
   constructor() {
@@ -149,32 +151,7 @@ export class MapRenderer {
     localPlayerY: number,
     time: number
   ): void {
-    for (const b of map.bushes) {
-      const inside =
-        localPlayerX >= b.x &&
-        localPlayerX <= b.x + b.w &&
-        localPlayerY >= b.y &&
-        localPlayerY <= b.y + b.h;
-      ctx.save();
-      ctx.globalAlpha = inside ? 0.42 : 0.92;
-
-      ctx.fillStyle = '#2a5557';
-      ctx.fillRect(b.x,b.y,b.w,b.h);
-      ctx.beginPath();ctx.rect(b.x,b.y,b.w,b.h);ctx.clip();
-      for(let gy=b.y+7;gy<b.y+b.h;gy+=17){
-        for(let gx=b.x+7;gx<b.x+b.w;gx+=15){
-          const hash=Math.abs(Math.sin(gx*12.9898+gy*78.23)*43758.54)%1;
-          const sway=Math.round(Math.sin(time*2+gx*.045)*2);
-          const x=gx+sway,y=gy+Math.round(hash*8),height=11+Math.round(hash*10);
-          ctx.fillStyle='#193d43';ctx.fillRect(x-5,y-3,13,height);
-          ctx.fillStyle=hash>.5?'#487e78':'#356b68';ctx.fillRect(x-3,y-3,9,height-4);
-          ctx.fillStyle='#78aaa0';ctx.fillRect(x,y-6,3,height-8);
-          if(hash>.76){ctx.fillStyle='#c4d9d3';ctx.fillRect(x-3,y-4,7,2);}
-        }
-      }
-      ctx.strokeStyle='rgba(130,198,177,.65)';ctx.lineWidth=2;ctx.strokeRect(b.x,b.y,b.w,b.h);
-      ctx.restore();
-    }
+    this.bushArt.draw(ctx,map,localPlayerX,localPlayerY,time);
   }
 
   drawRelics(ctx: CanvasRenderingContext2D, relics: SnapshotRelic[], time: number): void {

@@ -259,10 +259,10 @@
   transition: width 0.08s linear;
 }
 .bar-fill.hp { background: linear-gradient(90deg, #059669, #10b981); }
-.bar-fill.shield {
+.bar-fill.shield, .bar-fill.magic-shield {
   position: absolute;
   top: 0;
-  background: rgba(248, 250, 252, 0.85);
+  transition: width 0.08s linear, left 0.08s linear;
 }
 .bar-fill.mp { background: linear-gradient(90deg, #2563eb, #3b82f6); }
 .bar-fill.xp { background: #eab308; }

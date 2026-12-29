@@ -104,3 +104,23 @@ test('homepage quick guide is concise by default and has current controls when o
  const open=lobbyMarkup({...guest,guideOpen:true});assert.match(open,/1\/2\/3\/4/);assert.match(open,/无装备成长/);assert.match(open,/单人训练/);
  assert.doesNotMatch(open,/Ctrl \+ Q/);
 });
+
+test('hero roster exposes every catalog entry, including the latest hero, in training and multiplayer',()=>{
+  const ids=['vayne','malphite','vi','blitzcrank','lux','ashe','annie','xinzhao','garen','leesin','swain','ahri','lucian','missfortune','jinx','tryndamere','pantheon','syndra','veigar','akali','masteryi','maokai','leona','morgana','braum'];
+  const catalog=Object.fromEntries(ids.map(id=>[id,{
+    id,name:id==='braum'?'布隆':id,title:'测试英雄',role:id==='braum'?'坦克 / 保护':'战士 / 输出',range:65,
+    skills:Object.fromEntries(['P','Q','W','E','R'].map(key=>[key,{key,name:'技能',shortDesc:'说明',details:'',stats:'',castType:'self'}]))
+  }])) as NonNullable<LobbyViewModel['catalog']>;
+  for(const waiting of [room('waiting',[member('host')]),{...room('waiting',[member('host')]),training:true,maxMembers:1}]){
+    const vm={...model(waiting),catalog};
+    const all=lobbyMarkup(vm);
+    assert.match(all,/全部英雄 25 位/);
+    assert.equal((all.match(/data-champ="/g)||[]).length,25);
+    assert.match(all,/data-champ="braum"[^>]*title="测试英雄 · 坦克 \/ 保护 · 射程 65"/);
+    assert.match(all,/data-role="全部" aria-pressed="true"/);
+    const filtered=lobbyMarkup({...vm,roleFilter:'坦克'});
+    assert.match(filtered,/坦克 1 \/ 25 位/);
+    assert.equal((filtered.match(/data-champ="/g)||[]).length,1);
+    assert.match(filtered,/data-champ="braum"/);
+  }
+});
