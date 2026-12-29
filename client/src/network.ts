@@ -1,22 +1,31 @@
+import {ClientPerformance} from './clientPerformance.ts';
 import type {
   JoinedMessage,KillFeedEvent,LobbyUpdateMessage,SnapshotMessage,WelcomeMessage,LobbyServerMessage,
 } from './protocol';
 
+const BATTLE_INPUTS=new Set(['move','attack_move','attack','stop','cast','cast_start','cast_aim','cast_release','cast_summoner','level_up',
+  'dev_level','dev_max_skills','dev_options','dev_restore','dev_dummy','dev_clear_dummies']);
+
 export type ServerMessage = LobbyServerMessage|WelcomeMessage|LobbyUpdateMessage|JoinedMessage|
-  SnapshotMessage|KillFeedEvent|{type:'pong';t:number};
+  SnapshotMessage|import("./protocol").BattleEffectsMessage|KillFeedEvent|{type:'pong';t:number};
 
 export interface NetworkHandlers {
   onStatus: (status: 'connecting' | 'connected' | 'disconnected') => void;
   onMessage: (msg: ServerMessage) => void;
   onPing: (ms: number) => void;
   onSessionReplaced?:()=>void;
+  onBattleInput?:(data:Record<string,unknown>,seq:number)=>void;
 }
 
 export class NetworkClient {
+  readonly performance=new ClientPerformance();
   private ws: WebSocket | null = null;
+  private recover?: (code?:number,reason?:string)=>void;
   private pingTimer: number | null = null;
   private retryTimer: number | null = null;
   private retryDelay = 1000;
+  private inputSeq=0;
+  private lastAimAt=-Infinity;
   private resumeTokens=new Map<string,string>();
   public currentUrl = '';
   public connected = false;
@@ -25,6 +34,7 @@ export class NetworkClient {
 
   static getDefaultUrl(): string {
     const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
+    if(import.meta.env?.PROD)return `${proto}//${location.host}/ws`;
     const host = location.hostname || 'localhost';
     return `${proto}//${host}:3001`;
   }
@@ -60,9 +70,9 @@ export class NetworkClient {
     let lastTick:number|undefined;
     let inBattle=false;
 
-    const lost = () => {
+    const lost = (code?:number,reason?:string) => {
       if (this.ws !== ws) return;
-      this.closeSocket();
+      this.closeSocket(code,reason);
       this.handlers.onStatus('disconnected');
       this.retryTimer = window.setTimeout(() => {
         this.retryTimer = null;
@@ -70,6 +80,7 @@ export class NetworkClient {
       }, this.retryDelay);
       this.retryDelay = Math.min(5000, this.retryDelay * 2);
     };
+    this.recover=lost;
     const established=()=>{
       if(this.connected)return;
       this.connected=true;this.retryDelay=1000;
@@ -85,33 +96,35 @@ export class NetworkClient {
     };
     ws.onmessage = (ev) => {
       if(this.ws!==ws)return;
+      const receivedAt=performance.now();
       let msg:ServerMessage;
       try {msg=JSON.parse(String(ev.data)) as ServerMessage;}
       catch(error){console.warn('Invalid server packet',error);return;}
       if(msg.type==='pong'){
         lastLobbyProgress=Date.now();
-        this.handlers.onPing(Math.max(1,Date.now()-msg.t));return;
+        const ms=Math.max(1,Date.now()-msg.t);this.performance.observePing(ms);this.handlers.onPing(ms);return;
       }
       if(msg.type==='lobby_welcome'){
-        lastLobbyProgress=Date.now();inBattle=false;lastTick=undefined;
+        lastLobbyProgress=Date.now();inBattle=false;lastTick=undefined;this.performance.stop();
         this.saveResumeToken(msg.resumeToken);
         this.handlers.onMessage(msg);established();return;
       }
       if(msg.type==='welcome'||msg.type==='joined'){
         // Battle initialization is separate from the guest handshake.
         lastBattleProgress=Date.now();
-        if(msg.type==='welcome')lastTick=undefined;
-        if(msg.type==='joined')inBattle=true;
+        if(msg.type==='welcome'){lastTick=undefined;this.inputSeq=0;this.performance.stop();}
+        if(msg.type==='joined'){inBattle=true;this.performance.start(performance.now(),typeof document!=='undefined'&&document.hidden);}
         this.handlers.onMessage(msg);established();return;
       }
       if(msg.type==='room_state'){
-        if(!msg.room||msg.room.status==='waiting'){inBattle=false;lastTick=undefined;lastLobbyProgress=Date.now();}
+        if(!msg.room||msg.room.status==='waiting'){inBattle=false;lastTick=undefined;lastLobbyProgress=Date.now();this.performance.stop();}
       }
       if(msg.type==='snapshot'){
         inBattle=true;
         if(msg.tick!==lastTick){lastTick=msg.tick;lastBattleProgress=Date.now();}
       }
       this.handlers.onMessage(msg);
+      if(msg.type==='snapshot')this.performance.observeSnapshot(receivedAt,msg.tick,msg.inputAck,performance.now()-receivedAt);
     };
     ws.onclose=(event)=>{
       if(this.ws!==ws)return;
@@ -125,12 +138,17 @@ export class NetworkClient {
       }
       lost();
     };
-    ws.onerror=lost;
+    ws.onerror=()=>lost();
 
     // A quiet room has no simulation snapshots, so pongs keep it alive.
     // Once entered, pongs cannot mask stalled authoritative simulation ticks.
     this.pingTimer=window.setInterval(()=>{
       if(this.ws!==ws)return;
+      if(inBattle){
+        const report=this.performance.take(performance.now(),typeof document!=='undefined'&&document.hidden,typeof document==='undefined'||document.hasFocus());
+        if(report)this.send(report);
+        if(this.ws!==ws)return;
+      }
       if(Date.now()-(inBattle?lastBattleProgress:lastLobbyProgress)>8000){lost();return;}
       this.send({type:'ping',t:Date.now()});
     },2000);
@@ -139,12 +157,29 @@ export class NetworkClient {
   private clearPing():void{
     if(this.pingTimer!==null){clearInterval(this.pingTimer);this.pingTimer=null;}
   }
-  private closeSocket():void{
-    this.clearPing();const ws=this.ws;this.ws=null;this.connected=false;
-    if(ws){ws.onopen=null;ws.onmessage=null;ws.onclose=null;ws.onerror=null;try{ws.close();}catch{/* already closed */}}
+  private closeSocket(code?:number,reason?:string):void{
+    this.performance.stop();this.clearPing();const ws=this.ws;this.ws=null;this.recover=undefined;this.connected=false;this.inputSeq=0;this.lastAimAt=-Infinity;
+    if(ws){ws.onopen=null;ws.onmessage=null;ws.onclose=null;ws.onerror=null;try{ws.close(code,reason);}catch{try{ws.close();}catch{/* already closed */}}}
   }
   send(data:Record<string,unknown>):void{
-    if(this.ws&&this.ws.readyState===WebSocket.OPEN)this.ws.send(JSON.stringify(data));
+    const ws=this.ws;
+    if(!ws||ws.readyState!==WebSocket.OPEN)return;
+    // A browser with a stalled outbound TCP queue cannot remain responsive.
+    // Reconnect instead of delivering seconds-old gameplay commands later.
+    if(ws.bufferedAmount>128*1024){this.recover?.(4002,'outbound congestion');return;}
+    const sequenced=BATTLE_INPUTS.has(String(data.type));
+    // Pointer aim samples can be replaced by the next sample. Never skip a
+    // release, stop, level-up or other discrete action.
+    if(data.type==='cast_aim'){
+      const now=performance.now();
+      if(ws.bufferedAmount>32*1024||now-this.lastAimAt<1000/30)return;
+      this.lastAimAt=now;
+    }
+    const seq=sequenced?++this.inputSeq:undefined;
+    try{
+      ws.send(JSON.stringify(seq!==undefined?{...data,seq}:data));
+      if(seq!==undefined){this.performance.observeInput(seq,performance.now());this.handlers.onBattleInput?.(data,seq);}
+    }catch{this.recover?.();}
   }
   disconnect():void{
     if(this.retryTimer!==null){clearTimeout(this.retryTimer);this.retryTimer=null;}

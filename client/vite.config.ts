@@ -6,6 +6,7 @@ export default defineConfig({
     port: 5173,
   },
   preview: {
+    proxy: {'/ws': {target:'ws://127.0.0.1:3001',ws:true}},
     host: '0.0.0.0',
     port: 5173,
   },

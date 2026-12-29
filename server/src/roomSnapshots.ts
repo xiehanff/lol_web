@@ -1,3 +1,4 @@
+import {canSendSnapshot,sendPacket} from './socketDelivery.js';
 import {hasLeeQMark} from './leesinSkills.js';
 import {summonerSnapshot,hasSummonerMark} from './summonerSpells.js';
 import { WebSocket } from 'ws';
@@ -153,6 +154,13 @@ export function broadcastSnapshots(ctx: GameRoom): void {
 
     for (const viewer of ctx.players.values()) {
       if (!viewer.joined||viewer.ws.readyState !== WebSocket.OPEN) continue;
+      // Avoid even building personalised stale state for a congested client.
+      // WS is ordered/reliable on a live connection. Critical one-shot events
+      // have their own packet when the disposable state frame is skipped.
+      if(!canSendSnapshot(viewer.ws)){
+        if(ctx.effects.length)sendPacket(viewer.ws,{type:'battle_effects',tick:ctx.tick,effects:ctx.effects});
+        continue;
+      }
       const viewerTeam = viewer.team;
       const abilities=abilitySnapshot(ctx,viewerTeam);
       const teamPlayers=joinedPlayers.filter(p=>p.alive&&p.team===viewerTeam);
@@ -287,6 +295,13 @@ export function broadcastSnapshots(ctx: GameRoom): void {
 
       const snap: SnapshotMessage = {
         type: 'snapshot',
+        inputAck:ctx.inputs.ack(viewer.id),
+        prediction:{
+          allowed:ctx.matchState==='playing'&&viewer.alive&&!viewer.dash&&!viewer.knockback&&!viewer.charm&&viewer.ccHardRemaining<=0&&viewer.rootRemaining<=0&&
+            !(viewer.anim==='cast'&&viewer.animTimer>0)&&heroKitFor(viewer.championId)?.canMove?.(viewer)!==false&&
+            heroKitFor(viewer.championId)?.canReceiveOrders?.(viewer)!==false&&!viewer.viQCharging,
+          target:!viewer.attackTargetId&&!viewer.attackMoveTarget&&!viewer.pendingCast&&viewer.moveTarget?{...viewer.moveTarget}:null,
+        },
         training:viewer.devTraining?{...viewer.devTraining,dummies:joinedPlayers.filter(p=>p.trainingDummy?.ownerId===viewer.id).length}:undefined,
         tick: ctx.tick,
         time: Number(ctx.time.toFixed(1)),

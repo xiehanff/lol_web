@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import { SoundEngine } from './audio';
 import { BattleLayers } from './battleLayers';
 import { MapRenderer } from './mapRenderer';
+import {LocalMovementPrediction} from './localMovementPrediction';
 import { PositionInterpolator } from './positionInterpolator';
 import type {
   MapConfig,
@@ -87,11 +88,12 @@ export class GameRenderer {
 
   interp = new Map<string, InterpPos>();
   positionInterpolator = new PositionInterpolator();
+  readonly localPrediction=new LocalMovementPrediction();
   hoveredEnemyId: string|null=null;
   floatingTexts: FloatingText[] = [];
   activeVfx: ActiveVfx[] = [];
   ripples: ClickRipple[] = [];
-  private seenEffectIds = new Set<number>();
+  private lastEffectId=0;
   animClock = 0;
   shakeTimer = 0;
   shakeAmp = 0;
@@ -165,7 +167,7 @@ export class GameRenderer {
   resetSession():void{
     this.snapshot=null;this.map=null;this.localPlayerId=null;
     this.interp.clear();this.positionInterpolator=new PositionInterpolator();
-    this.seenEffectIds.clear();this.activeVfx=[];this.floatingTexts=[];this.ripples=[];
+    this.lastEffectId=0;this.localPrediction.reset();this.activeVfx=[];this.floatingTexts=[];this.ripples=[];
     this.aimedSkill=null;this.hoveredSkill=null;this.hoveredEnemyId=null;this.attackMoveMode=false;
     this.shakeTimer=0;this.shakeAmp=0;
     this.layers.begin(-this.renderOriginX,-this.renderOriginY,this.viewW,this.viewH,this.zoom);
@@ -178,8 +180,11 @@ export class GameRenderer {
   }
 
   onSnapshot(snap: SnapshotMessage): void {
+    if(this.snapshot&&snap.tick<this.snapshot.tick){this.localPrediction.reset();}
     this.snapshot = snap;
-    this.positionInterpolator.push(snap.tick,new Map([...snap.players,...snap.minions,...snap.projectiles.map(p=>({...p,z:0}))].map(p=>[p.id,{x:p.x,y:p.y,z:p.z}])));
+    const me=this.getLocalPlayer();
+    if(me)this.localPrediction.observe(snap.prediction,snap.inputAck??0,me);
+    this.positionInterpolator.push(snap.tick,new Map([...snap.players,...snap.minions,...snap.projectiles.map(p=>({...p,z:0}))].map(p=>[p.id,{x:p.x,y:p.y,z:p.z}])),performance.now());
     const aliveIds = new Set<string>();
 
     for (const p of snap.players) {
@@ -201,12 +206,15 @@ export class GameRenderer {
       if (!aliveIds.has(key)) this.interp.delete(key);
     }
 
-    // Consume VFX events once
-    if (this.seenEffectIds.size > 400) this.seenEffectIds.clear();
-    for (const eff of snap.effects) {
-      if (this.seenEffectIds.has(eff.id)) continue;
-      this.seenEffectIds.add(eff.id);
-      this.handleVfxEvent(eff);
+    this.consumeEffects(snap.effects);
+  }
+
+  consumeEffects(effects:VfxEvent[]):void{
+    // Server assigns monotonically increasing event IDs for this battle.
+    // Both regular frames and fallback event packets use the same sequence.
+    for(const eff of effects){
+      if(eff.id<=this.lastEffectId)continue;
+      this.lastEffectId=eff.id;this.handleVfxEvent(eff);
     }
   }
 

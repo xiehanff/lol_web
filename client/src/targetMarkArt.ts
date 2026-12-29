@@ -13,15 +13,24 @@ export function leeQ2State(me:SnapshotPlayer|null|undefined,target:MarkedUnit|un
   return {radius,remaining:q.activeTimer,inRange,untargetable,castable:inRange&&!untargetable};
 }
 
+/** All range visuals use the same displayed positions; casts stay server-authoritative. */
+export function leeQ2VisualState(owner:GameRenderer,me:SnapshotPlayer|null|undefined,target:MarkedUnit|undefined){
+  if(!me||!target)return;
+  const mp=owner.interp.get(me.id)??me,tp=owner.interp.get(target.id)??target;
+  return leeQ2State({...me,x:mp.x,y:mp.y},{...target,x:tp.x,y:tp.y});
+}
+
 /** Render every frame while the authoritative recast target remains visible.
  * The cast uses center distance plus that exact target's collision radius. */
 export function drawLeeQ2Range(owner:GameRenderer,ctx:CanvasRenderingContext2D,me:SnapshotPlayer):boolean{
   const id=me.skills.Q.markedCast?.targetId;
   if(!id||!owner.snapshot)return false;
   const target=owner.snapshot.players.find(p=>p.id===id)??owner.snapshot.minions.find(m=>m.id===id);
-  const state=leeQ2State(me,target);
-  if(!target||!state)return false;
-  const {radius,remaining,inRange,untargetable}=state,mp=owner.interp.get(me.id)??me,tp=owner.interp.get(target.id)??target;
+  if(!target)return false;
+  const mp=owner.interp.get(me.id)??me,tp=owner.interp.get(target.id)??target;
+  const state=leeQ2VisualState(owner,me,target);
+  if(!state)return false;
+  const {radius,remaining,inRange,untargetable}=state;
   const color=untargetable?'#ff8d99':inRange?'#a3efd0':'#ffbc8c';
   ctx.save();ctx.strokeStyle=color;ctx.lineWidth=2;ctx.setLineDash([12,8]);
   ctx.beginPath();ctx.arc(mp.x,mp.y,radius,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);

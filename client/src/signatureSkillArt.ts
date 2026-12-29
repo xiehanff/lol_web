@@ -74,7 +74,15 @@ export function drawSignatureBurst(ctx:CanvasRenderingContext2D,v:ActiveVfx,prog
       ctx.save();ctx.translate(Math.cos(a)*d,Math.sin(a)*d);ctx.rotate(a);
       ctx.globalAlpha=fade;poly(ctx,[[-s,-s*.7],[s,0],[-s,s*.7]],'#ffe0a3');ctx.restore();
     }
-    ctx.globalAlpha=fade;ctx.strokeStyle='#e990c9';ctx.lineWidth=4;
+    // A short mechanical snap at the center, followed by small outward sparks.
+    ctx.globalAlpha=fade;const jaw=r*.34,close=Math.max(0,1-t*4)*jaw*.6;
+    for(const side of [-1,1]){
+      ctx.save();ctx.translate(0,side*close);ctx.scale(1,side);
+      poly(ctx,[[-jaw,-jaw*.30],[-jaw*.65,-jaw*.76],[jaw*.65,-jaw*.76],[jaw,-jaw*.30]],'#c87ba9');
+      for(let i=-2;i<=2;i++)poly(ctx,[[i*jaw*.3-jaw*.13,-jaw*.3],[i*jaw*.3+jaw*.13,-jaw*.3],[i*jaw*.3,0]],'#fff0c3');
+      ctx.restore();
+    }
+    ctx.strokeStyle='#e990c9';ctx.lineWidth=2;
     ctx.beginPath();ctx.arc(0,0,r*(.2+.75*t),0,Math.PI*2);ctx.stroke();ctx.restore();return true;
   }
   return false;
@@ -101,10 +109,10 @@ export function drawJinxTrap(owner:GameRenderer,ctx:CanvasRenderingContext2D,z:S
   const t=z.duration>0?clamp(z.remaining/z.duration):0,clock=owner.animClock;
   const arming=z.armed===false||z.visual.endsWith('_arming');
   ctx.save();ctx.translate(z.x,z.y);
-  ctx.fillStyle='rgba(202,85,152,.075)';ctx.strokeStyle=arming?'#eac78f':'#f3a9d5';ctx.lineWidth=1.5;
+  ctx.fillStyle='rgba(202,85,152,.025)';ctx.strokeStyle=arming?'rgba(234,199,143,.62)':'rgba(243,169,213,.40)';ctx.lineWidth=1;
   if(arming)ctx.setLineDash([4,4]);
   ctx.beginPath();ctx.arc(0,0,r,0,Math.PI*2);ctx.fill();ctx.stroke();ctx.setLineDash([]);
-  const s=Math.min(17,r*.75);ctx.scale(s/10,s/10);
+  const s=Math.min(12.75,r*.56);ctx.scale(s/10,s/10);
   // Gunmetal chassis, four feet, hot-pink jaw plates, tooth tips and warning lamp.
   for(const [x,y] of [[-8,-7],[-8,7],[8,-7],[8,7]]){ctx.fillStyle='#48546e';ctx.fillRect(x-2,y-2,4,4);ctx.fillStyle='#a3a2a9';ctx.fillRect(x-1,y-1,2,2);}
   poly(ctx,[[-9,-4],[-6,-8],[6,-8],[9,-4],[9,4],[6,8],[-6,8],[-9,4]],'#252235');
@@ -119,6 +127,6 @@ export function drawJinxTrap(owner:GameRenderer,ctx:CanvasRenderingContext2D,z:S
   ctx.fillStyle='#31243c';ctx.fillRect(-2,-2,4,4);
   ctx.fillStyle=arming?'#e8b259':Math.sin(clock*10)>0?'#fff1ae':'#e16c9e';ctx.fillRect(-1,-1,2,2);
   ctx.restore();
-  if(t>0&&!arming){ctx.save();ctx.strokeStyle=arming?'#eac78f':'#f6afd8';ctx.lineWidth=2;ctx.beginPath();ctx.arc(z.x,z.y,r,-Math.PI/2,-Math.PI/2+Math.PI*2*t);ctx.stroke();ctx.restore();}
+  if(t>0&&!arming){ctx.save();ctx.strokeStyle='rgba(246,175,216,.62)';ctx.lineWidth=1.25;ctx.beginPath();ctx.arc(z.x,z.y,r,-Math.PI/2,-Math.PI/2+Math.PI*2*t);ctx.stroke();ctx.restore();}
   return true;
 }

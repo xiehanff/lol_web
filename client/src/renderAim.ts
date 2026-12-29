@@ -8,12 +8,14 @@ import type {
 
 import type { GameRenderer } from './renderer';
 
-export function drawAim(owner: GameRenderer, ctx: CanvasRenderingContext2D, me: SnapshotPlayer): void {
+export function drawAim(owner: GameRenderer, ctx: CanvasRenderingContext2D, authority: SnapshotPlayer): void {
     if (!owner.map || !owner.snapshot) return;
-    const mp=owner.interp.get(me.id)??me;
+    const mp=owner.interp.get(authority.id)??authority;
+    const me={...authority,x:mp.x,y:mp.y};
     const cursor=owner.screenToWorld(owner.mouseScreenX,owner.mouseScreenY);
     const target=owner.findEnemyAt(cursor.x,cursor.y);
-    const enemy=target && (owner.snapshot.players.find(p=>p.id===target.id)??owner.snapshot.minions.find(m=>m.id===target.id)??owner.snapshot.structures.find(s=>s.id===target.id));
+    const enemyAuthority=target && (owner.snapshot.players.find(p=>p.id===target.id)??owner.snapshot.minions.find(m=>m.id===target.id)??owner.snapshot.structures.find(s=>s.id===target.id));
+    const enemy=enemyAuthority?{...enemyAuthority,...(owner.interp.get(enemyAuthority.id)??{})}:undefined;
     const pantheonQ=me.championId==='pantheon'&&me.alive&&me.skills.Q.active?me.skills.Q:undefined;
     const action=pantheonQ?'Q':owner.aimedSkill??(me.viQCharge?.active?'Q':owner.hoveredSkill);
     const summoner=isSummonerSlot(action)?me.summonerSpells?.[action]:undefined;
@@ -56,7 +58,7 @@ export function drawAim(owner: GameRenderer, ctx: CanvasRenderingContext2D, me: 
         const requested=(summoner?.id==='flash'||me.championId==='akali'&&skill==='R'&&me.skills.R.active)&&owner.mouseInCanvas?Math.min(max,aim.distance):max;
         let len=terrainDistance(owner.map,owner.snapshot.structures,me,aim.dx,aim.dy,requested);
         if(me.championId==='vi'&&skill==='Q'&&g.corridorRadius!==undefined){
-          for(const p of owner.snapshot.players){if(!p.alive||p.team===me.team)continue;const radius=me.radius+p.radius+g.corridorRadius;const d=Math.hypot(p.x-me.x,p.y-me.y)<=radius?0:rayCircle(me.x,me.y,aim.dx,aim.dy,p.x,p.y,radius);if(d!==null)len=Math.min(len,d);}
+          for(const p of owner.snapshot.players){if(!p.alive||p.team===me.team)continue;const radius=me.radius+p.radius+g.corridorRadius;const pos=owner.interp.get(p.id)??p;const d=Math.hypot(pos.x-me.x,pos.y-me.y)<=radius?0:rayCircle(me.x,me.y,aim.dx,aim.dy,pos.x,pos.y,radius);if(d!==null)len=Math.min(len,d);}
         }
         if(!me.viQCharge?.active)circle(mp.x,mp.y,max,cyan,faint);
         ctx.save();ctx.translate(mp.x,mp.y);ctx.rotate(Math.atan2(aim.dy,aim.dx));
@@ -103,7 +105,7 @@ export function drawAim(owner: GameRenderer, ctx: CanvasRenderingContext2D, me: 
         const aimPoint=owner.mouseInCanvas?cursor:{x:me.x+aim.dx*g.range,y:me.y+aim.dy*g.range};
         const landing=(me.championId==='malphite'||me.championId==='pantheon'&&skill==='R')?groundLanding(owner.map,owner.snapshot.structures,me,aimPoint,g):
           groundSpellPoint(owner.map,me,aimPoint,g.range,me.championId==='ashe'?g.corridorRadius??0:0);
-        if(g.trapCount&&g.trapSpacing){const d=direction(me,landing,me.facing);for(let i=0;i<g.trapCount;i++){const offset=(i-(g.trapCount-1)/2)*g.trapSpacing;const x=Math.max(owner.map.bridgeLeft,Math.min(owner.map.bridgeRight,landing.x-d.dy*offset));const y=Math.max(owner.map.bridgeTop,Math.min(owner.map.bridgeBottom,landing.y+d.dx*offset));circle(x,y,g.radius??0,'#e1c58a','rgba(241,189,104,.10)');}}else circle(landing.x,landing.y,g.radius??0,'#e1c58a','rgba(241,189,104,.10)');
+        if(g.trapCount&&g.trapSpacing){const d=direction(me,landing,me.facing);for(let i=0;i<g.trapCount;i++){const offset=(i-(g.trapCount-1)/2)*g.trapSpacing;const x=Math.max(owner.map.bridgeLeft,Math.min(owner.map.bridgeRight,landing.x-d.dy*offset));const y=Math.max(owner.map.bridgeTop,Math.min(owner.map.bridgeBottom,landing.y+d.dx*offset));circle(x,y,g.radius??0,me.championId==='jinx'?'rgba(244,207,161,.75)':'#e1c58a',me.championId==='jinx'?'rgba(241,189,104,.035)':'rgba(241,189,104,.10)');}}else circle(landing.x,landing.y,g.radius??0,'#e1c58a','rgba(241,189,104,.10)');
         if(g.innerRadius)circle(landing.x,landing.y,g.innerRadius,'#f4d291','rgba(241,189,104,.18)');
         ctx.setLineDash([8,7]);ctx.strokeStyle=cyan;ctx.beginPath();ctx.moveTo(mp.x,mp.y);ctx.lineTo(landing.x,landing.y);ctx.stroke();ctx.setLineDash([]);
       }else if(g.kind==='empower'){
@@ -120,12 +122,12 @@ export function drawAim(owner: GameRenderer, ctx: CanvasRenderingContext2D, me: 
           ctx.beginPath();ctx.arc(mp.x,mp.y,marked.range,0,Math.PI*2);ctx.stroke();ctx.restore();
           if(summoner?.id==='snowball'){
             const markedUnit=owner.snapshot.players.find(p=>p.id===marked.targetId)??owner.snapshot.minions.find(m=>m.id===marked.targetId);
-            if(markedUnit){const pos=owner.interp.get(markedUnit.id)??markedUnit;const inRange=Math.hypot(markedUnit.x-me.x,markedUnit.y-me.y)<=marked.range+markedUnit.radius;circle(pos.x,pos.y,markedUnit.radius+8,inRange?'#def5ff':'#ff867f','rgba(150,220,255,.12)');}
+            if(markedUnit){const pos=owner.interp.get(markedUnit.id)??markedUnit;const inRange=Math.hypot(pos.x-me.x,pos.y-me.y)<=marked.range+markedUnit.radius;circle(pos.x,pos.y,markedUnit.radius+8,inRange?'#def5ff':'#ff867f','rgba(150,220,255,.12)');}
           }
         }
         if(g.kind==='target'&&(((me.championId==='annie'||me.championId==='morgana')&&skill==='E')||(me.championId==='leesin'&&skill==='W'))){
           const ally=(me.championId==='leesin'?owner.findAllyUnitAt(cursor.x,cursor.y):owner.findAllyAt(cursor.x,cursor.y))??me;const pos=owner.interp.get(ally.id)??ally;
-          circle(pos.x,pos.y,ally.radius+6,Math.hypot(ally.x-me.x,ally.y-me.y)<=g.range+ally.radius?'#bae6fd':'#ff867f','transparent');
+          circle(pos.x,pos.y,ally.radius+6,Math.hypot(pos.x-me.x,pos.y-me.y)<=g.range+ally.radius?'#bae6fd':'#ff867f','transparent');
         }else if(g.kind==='target'&&enemy){
           const valid=(!summoner||summoner.id!=='exhaust'||target?.kind==='player')&&(!summoner?.markedCast||enemy.id===summoner.markedCast.targetId)&&!owner.snapshot.structures.some(s=>s.id===enemy.id)&&(!['vi','garen','leesin'].includes(me.championId)||skill!=='R'||owner.snapshot.players.some(p=>p.id===enemy.id));
           const range=marked?.targetId===enemy.id?marked.range:g.range;

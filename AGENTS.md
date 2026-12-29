@@ -42,6 +42,7 @@
 
 ## 模块索引
 
+- 诊断模块：`diagnosticLog.ts` 管理结构化异步日志和轮转；`serverDiagnostics.ts` 周期采样主机及房间；`socketDelivery.ts` / `battleInputs.ts` 采集连接与输入队列；`clientPerformance.ts` 收集浏览器性能；`clientPerfProtocol.ts` 白名单校验。禁止在逐帧热路径写磁盘、打印原始包、记录凭据或个人数据。修改性能逻辑须提供可重复测试及日志指标。
 - 服务端：`gameRoom.ts` 仅协调生命周期、房间循环和公共入口；`roomLifecycle.ts` 初始化、`roomMessages.ts` 消息与大厅、`roomPlayers.ts` 英雄行为与普攻、`roomWorld.ts` 小兵/塔/投射物/符文、`roomSnapshots.ts` 协议快照。
 - 战斗：`combatStats.ts` 数值计算和普攻重置、`combat.ts` 伤害/控制/死亡；`skillCasts.ts` 技能总入口，各英雄 `*Skills.ts`、`skillDashes.ts`、`skillEffects.ts` 各自负责技能、位移和效果。
 - 客户端：`renderer.ts` 渲染协调与视口状态；`renderFrame.ts` 场景帧、`renderActors.ts` 角色与血条、`renderAim.ts` 技能指示器和小地图、`renderEffects.ts` 特效、`hudLobby.ts` 大厅；CSS 按大厅、战斗 HUD 与浮层拆分。

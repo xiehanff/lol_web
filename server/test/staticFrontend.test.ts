@@ -1,0 +1,22 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {mkdtempSync,mkdirSync,writeFileSync,rmSync} from 'node:fs';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {createServer} from 'node:http';
+import {once} from 'node:events';
+import {serveFrontend} from '../src/staticFrontend.js';
+test('production serves only compiled files, caches hashed assets, and supports HEAD',async t=>{
+ const dir=mkdtempSync(join(tmpdir(),'lol-prd-'));
+ mkdirSync(join(dir,'assets'));writeFileSync(join(dir,'index.html'),'<html>battle</html>');writeFileSync(join(dir,'assets','battle-abcd.js'),'console.log(1)');
+ const server=createServer((req,res)=>serveFrontend(req,res,dir));
+ server.listen(0,'127.0.0.1');await once(server,'listening');
+ t.after(async()=>{await new Promise<void>(resolve=>server.close(()=>resolve()));rmSync(dir,{recursive:true,force:true});});
+ const root='http://127.0.0.1:'+(server.address() as {port:number}).port;
+ const index=await fetch(root);assert.equal(index.status,200);assert.equal(await index.text(),'<html>battle</html>');assert.equal(index.headers.get('cache-control'),'no-cache');
+ const asset=await fetch(root+'/assets/battle-abcd.js');assert.equal(asset.status,200);assert.match(asset.headers.get('cache-control')??'',/immutable/);await asset.text();
+ const head=await fetch(root+'/assets/battle-abcd.js',{method:'HEAD'});assert.equal(head.status,200);assert.equal(await head.text(),'');
+ assert.equal((await fetch(root+'/%2e%2e%2foutside')).status,403);
+ assert.equal((await fetch(root+'/missing.js')).status,404);
+ assert.equal((await fetch(root,{method:'POST'})).status,405);
+});

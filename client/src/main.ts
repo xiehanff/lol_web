@@ -11,12 +11,15 @@ import './style.css';
 class BattleScene extends Phaser.Scene {
   private battleRenderer!:GameRenderer;
   private inputController!:InputController;
+  private net!:NetworkClient;
   constructor(){super('battle');}
   create():void{
-    const {renderer,input}=bootBattle(this);this.battleRenderer=renderer;this.inputController=input;
+    const {renderer,input,net}=bootBattle(this);this.battleRenderer=renderer;this.inputController=input;this.net=net;
   }
   update(_time:number,delta:number):void{
+    const start=performance.now();
     this.battleRenderer?.render(Math.min(.05,Math.max(.001,delta/1000)),this.inputController.keysDown);
+    this.net?.performance.observeFrame(start,performance.now()-start,document.hidden);
   }
 }
 
@@ -38,6 +41,7 @@ function bootBattle(scene:Phaser.Scene){
       }
       lobby.setStatus(status);
     },
+    onBattleInput(data,seq){if(input.inGame)renderer.localPrediction.input(data,seq);},
     onSessionReplaced:()=>lobby.sessionReplaced(),
     onPing(ms){hud.setPing(ms);lobby.setPing(ms);},
     onMessage(msg){
@@ -77,6 +81,8 @@ function bootBattle(scene:Phaser.Scene){
         case 'kill_feed':
           if(input.inGame)hud.addKillFeed(msg);
           return;
+        case 'battle_effects':
+          if(input.inGame)renderer.consumeEffects(msg.effects);return;
         case 'snapshot':{
           // A late room-list packet can never unlock battle inputs/rendering.
           if(!input.inGame)return;
@@ -109,8 +115,16 @@ function bootBattle(scene:Phaser.Scene){
     },
   });
   lobby=new LobbyManager(hudRoot,defaultWsUrl,msg=>net.send(msg),url=>net.connect(url));
+  const focus=()=>net.performance.observeFocus();
+  const visibility=()=>net.performance.observeVisibility(document.hidden);
+  window.addEventListener('focus',focus);window.addEventListener('blur',focus);
+  document.addEventListener('visibilitychange',visibility);
+  scene.events.once('shutdown',()=>{
+    window.removeEventListener('focus',focus);window.removeEventListener('blur',focus);
+    document.removeEventListener('visibilitychange',visibility);net.disconnect();
+  });
   net.connect(defaultWsUrl);
-  return {renderer,input};
+  return {renderer,input,net};
 }
 
 new Phaser.Game({

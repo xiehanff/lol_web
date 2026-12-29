@@ -20,6 +20,10 @@ export function render(owner: GameRenderer, dt: number, keysDown: Set<string>): 
 
     // Camera follow / edge-pan
     const me = owner.getLocalPlayer();
+    if(me){
+      const predicted=owner.localPrediction.advance(dt,me,owner.map,owner.snapshot.structures);
+      owner.interp.set(me.id,predicted);
+    }
     if (owner.camLocked && me) {
       const mp = owner.interp.get(me.id) ?? me;
       const targetX = mp.x - w / owner.zoom / 2;
@@ -130,7 +134,7 @@ export function render(owner: GameRenderer, dt: number, keysDown: Set<string>): 
     }
     for(const p of owner.snapshot.players){
       if(!p.alive&&(!p.deathVisual||!(rosterArtIds as readonly string[]).includes(p.championId)))continue;const ip=owner.interp.get(p.id)??p;
-      if(visible(ip.x,ip.y))owner.layers.actor(p.id,ip.x,ip.y,224,240,186,ctx=>owner.drawChampion(ctx,p,ip));
+      if(visible(ip.x,ip.y))owner.layers.actor(p.id,ip.x,ip.y,224,240,186,ctx=>owner.drawChampion(ctx,p.id===owner.localPlayerId?owner.localPrediction.pose(p):p,ip));
     }
     owner.layers.finish();
     ctx=owner.layers.foreground.texture.context;

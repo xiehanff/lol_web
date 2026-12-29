@@ -33,6 +33,7 @@ import {
 import type { GameRoom } from './gameRoom.js';
 
 export function handleDisconnect(ctx: GameRoom, playerId: string): void {
+    ctx.inputs.clear(playerId);
     const leaving=ctx.players.get(playerId);if(leaving)heroKitFor(leaving.championId)?.onLeaveCombat?.(ctx,leaving);
     clearTrainingDummies(ctx,playerId);
     ctx.players.delete(playerId);
@@ -47,7 +48,12 @@ export function handleMessage(ctx: GameRoom, playerId: string, raw: string): voi
     if (!p) return;
     const packet=parsePacket(raw);
     if(!packet||!isBattlePacket(packet)||p.trainingDummy)return;
-    const msg:ClientMessage=packet;
+    applyBattleMessage(ctx,playerId,packet);
+}
+
+export function applyBattleMessage(ctx:GameRoom,playerId:string,msg:ClientMessage):void{
+    const p=ctx.players.get(playerId);
+    if(!p||p.trainingDummy)return;
     if(msg.type==='dev_level'||msg.type==='dev_max_skills'||msg.type==='dev_options'||msg.type==='dev_restore'||msg.type==='dev_dummy'||msg.type==='dev_clear_dummies'){
       handleDevCommand(ctx,p,msg);return;
     }

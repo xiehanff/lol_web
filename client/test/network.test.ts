@@ -99,3 +99,53 @@ test('guest handshake resumes per URL, pongs sustain a waiting lobby, battle req
     net.disconnect();Object.assign(globalThis,{window:original.window,WebSocket:original.WebSocket,clearInterval:original.clearInterval,clearTimeout:original.clearTimeout});Date.now=original.now;
   }
 });
+test('gameplay packets get sequence IDs, aim is throttled, new welcome resets the input clock',()=>{
+ const previous={window:globalThis.window,WebSocket:globalThis.WebSocket};
+ class Socket{
+  static OPEN=1;static instance:Socket;readyState=1;bufferedAmount=0;sent:any[]=[];
+  onopen:any;onmessage:any;onclose:any;onerror:any;
+  constructor(){Socket.instance=this;}
+  send(raw:string){this.sent.push(JSON.parse(raw));}
+  close(){this.readyState=3;}
+ }
+ Object.assign(globalThis,{window:{setInterval:()=>1},WebSocket:Socket});
+ const seen:number[]=[];
+ const net=new NetworkClient({onStatus:()=>{},onMessage:()=>{},onPing:()=>{},onBattleInput:(_,seq)=>seen.push(seq)});
+ try{
+  net.connect('ws://test');const ws=Socket.instance;
+  ws.onmessage({data:JSON.stringify({type:'welcome'})});
+  net.send({type:'move',x:1,y:2});net.send({type:'cast_aim',targetX:1,targetY:2});
+  net.send({type:'cast_aim',targetX:3,targetY:4});net.send({type:'cast_release',skill:'Q',targetX:3,targetY:4});
+  assert.deepEqual(ws.sent.map(p=>p.seq),[1,2,3]);assert.deepEqual(seen,[1,2,3]);
+  ws.onmessage({data:JSON.stringify({type:'welcome'})});
+  net.send({type:'stop'});assert.equal(ws.sent.at(-1).seq,1);
+ }finally{net.disconnect();Object.assign(globalThis,previous);}
+});
+
+test('outbound congestion recovers immediately even if close handshake never finishes',()=>{
+ const saved={window:globalThis.window,WebSocket:globalThis.WebSocket,clearTimeout:globalThis.clearTimeout,clearInterval:globalThis.clearInterval};
+ let id=0;const timers=new Map<number,()=>void>(),statuses:string[]=[];
+ class Socket{
+  static OPEN=1;static instances:Socket[]=[];readyState=1;bufferedAmount=0;sent:any[]=[];
+  closeCode?:number;onopen:any;onmessage:any;onclose:any;onerror:any;
+  constructor(){Socket.instances.push(this);}
+  send(raw:string){this.sent.push(JSON.parse(raw));}
+  close(code?:number){this.closeCode=code;this.readyState=2;}// no close callback
+ }
+ const schedule=(fn:()=>void)=>{timers.set(++id,fn);return id;};
+ Object.assign(globalThis,{window:{setTimeout:schedule,setInterval:schedule},WebSocket:Socket,clearTimeout:(i:number)=>timers.delete(i),clearInterval:(i:number)=>timers.delete(i)});
+ const net=new NetworkClient({onStatus:s=>statuses.push(s),onMessage:()=>{},onPing:()=>{}});
+ try{
+  net.connect('ws://test');const old=Socket.instances[0];old.onmessage({data:JSON.stringify({type:'lobby_welcome',resumeToken:'keep'})});
+  const late=old.onclose;old.bufferedAmount=128*1024+1;
+  net.send({type:'move',x:100,y:100});
+  assert.equal(net.connected,false);assert.equal(old.closeCode,4002);assert.equal(timers.size,1);
+  net.send({type:'stop'});late({code:4002});assert.equal(timers.size,1);assert.equal(old.sent.length,0);
+  const retry=[...timers.entries()][0];timers.delete(retry[0]);retry[1]();
+  const fresh=Socket.instances[1];fresh.onopen();assert.deepEqual(fresh.sent[0],{type:'hello',resumeToken:'keep'});
+  assert.equal(fresh.sent.some(v=>v.type==='move'||v.type==='stop'),false);
+  fresh.onmessage({data:JSON.stringify({type:'lobby_welcome',resumeToken:'keep'})});
+  assert.equal(net.connected,true);late({code:4002});assert.equal(net.connected,true);
+  assert.deepEqual(statuses,['connecting','connected','disconnected','connecting','connected']);
+ }finally{net.disconnect();Object.assign(globalThis,saved);}
+});

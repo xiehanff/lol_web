@@ -1,23 +1,31 @@
 export type Position = {x:number;y:number;z:number};
 type Frame = {tick:number;points:Map<string,Position>};
 
-// 30Hz snapshots are rendered at a two-server-tick delay, rather than
-// accelerating/decelerating exponentially on each network packet.
+// Remote snapshots normally render two ticks behind. Arrival jitter raises
+// the interpolation buffer gradually (up to four ticks), never extrapolates.
 export class PositionInterpolator {
   private frames:Frame[]=[];
   private time:number|null=null;
-  push(tick:number, points:Map<string,Position>):void {
+  private jitterMs=0;
+  private receivedAt?:number;
+  get targetDelayTicks():number{return Math.min(4,2+this.jitterMs/(1000/30));}
+  push(tick:number, points:Map<string,Position>,receivedAt?:number):void {
     const last=this.frames.at(-1);
-    if(last && tick<last.tick){this.frames=[];this.time=null;}
+    if(last && tick<last.tick){this.frames=[];this.time=null;this.receivedAt=undefined;this.jitterMs=0;}
+    if(last&&tick>last.tick&&receivedAt!==undefined&&this.receivedAt!==undefined){
+      const variation=Math.abs(receivedAt-this.receivedAt-(tick-last.tick)*1000/30);
+      this.jitterMs+=.12*(Math.min(100,variation)-this.jitterMs);
+    }
+    this.receivedAt=receivedAt;
     if(this.frames.at(-1)?.tick===tick)this.frames.pop();
     this.frames.push({tick,points});
     if(this.frames.length>10)this.frames.shift();
-    if(this.time===null)this.time=tick-2;
+    if(this.time===null)this.time=tick-this.targetDelayTicks;
   }
   advance(dt:number, out:Map<string,Position>):void {
     const latest=this.frames.at(-1);
     if(!latest||this.time===null)return;
-    const desired=latest.tick-2;
+    const desired=latest.tick-this.targetDelayTicks;
     if(Math.abs(desired-this.time)>6)this.time=desired;
     else this.time=Math.min(latest.tick,this.time+dt*30*Math.max(.8,Math.min(1.2,1+(desired-this.time)*.12)));
     const right=this.frames.findIndex(f=>f.tick>=this.time!);

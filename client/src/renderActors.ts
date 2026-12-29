@@ -1,5 +1,5 @@
 import {dashPose,drawDashTrail,drawDashSprite} from './dashMotionArt';
-import {drawLeeMarkBadge,drawLeeTargetGlow,leeQ2State} from './targetMarkArt';
+import {drawLeeMarkBadge,drawLeeTargetGlow,leeQ2State,leeQ2VisualState} from './targetMarkArt';
 import {drawControlShield} from './morganaEffects';
 import {drawSummonerAuras,drawSnowballMark,drawSnowballMarkBadge} from './summonerArt';
 import {drawSyndraCarry} from './syndraCarryArt';
@@ -357,7 +357,7 @@ function unitMarks(owner:GameRenderer,target:MarkedUnit):string[]{
   return leeQ2State(owner.getLocalPlayer(),target)&&!existing.includes('leesin')?[...existing,'leesin']:existing;
 }
 function drawUnitMarkGround(owner:GameRenderer,ctx:CanvasRenderingContext2D,target:MarkedUnit,ip:InterpPos,marks:string[]){
-  const state=leeQ2State(owner.getLocalPlayer(),target);
+  const state=leeQ2VisualState(owner,owner.getLocalPlayer(),target);
   for(const mark of marks){
     if(mark==='leesin')drawLeeTargetGlow(ctx,ip,target.radius,owner.animClock,state?.castable,state?.untargetable);
     else drawMark(ctx,ip.x,ip.y,target.radius,mark);
@@ -365,7 +365,7 @@ function drawUnitMarkGround(owner:GameRenderer,ctx:CanvasRenderingContext2D,targ
 }
 function drawUnitMarkBadges(owner:GameRenderer,ctx:CanvasRenderingContext2D,target:MarkedUnit,ip:InterpPos,marks:string[],xOffset:number,height:number){
   const y=ip.y-height-ip.z;
-  const state=leeQ2State(owner.getLocalPlayer(),target);
+  const state=leeQ2VisualState(owner,owner.getLocalPlayer(),target);
   if(marks.includes('leesin'))drawLeeMarkBadge(ctx,ip.x-xOffset,y,owner.animClock,state?.castable,state?.untargetable);
   if(marks.includes('snowball'))drawSnowballMarkBadge(ctx,ip.x+xOffset,y);
 }

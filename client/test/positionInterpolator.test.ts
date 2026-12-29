@@ -27,3 +27,10 @@ test('snaps teleports, removes disappeared entities and handles new match ticks'
  buf.push(103,new Map());buf.advance(1/60,out);assert.equal(out.has('p'),false);
  buf.push(0,frame(170));buf.advance(1/60,out);assert.equal(out.get('p').x,170);
 });
+test('jitter increases remote interpolation buffer and stable arrival reduces it',()=>{
+ const buf=new PositionInterpolator();let now=0;
+ for(let i=0;i<30;i++){now+=i%2?63:4;buf.push(i,frame(i*8),now);}
+ const jittered=buf.targetDelayTicks;assert.ok(jittered>2.5&&jittered<=4);
+ for(let i=30;i<100;i++){now+=1000/30;buf.push(i,frame(i*8),now);}
+ assert.ok(buf.targetDelayTicks<2.05);
+});

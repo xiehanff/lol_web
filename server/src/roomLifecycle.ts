@@ -35,6 +35,7 @@ import type { GameRoom } from './gameRoom.js';
 
 export function resetWorld(ctx: GameRoom): void {
     clearAbilityRuntime(ctx);
+    ctx.inputs.reset();
     for(const [id,p] of ctx.players)if(p.trainingDummy)ctx.players.delete(id);
     ctx.time = 0;
     ctx.tick = 0;

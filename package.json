@@ -1,0 +1,10 @@
+{
+  "name": "lol-web",
+  "private": true,
+  "scripts": {
+    "build": "pnpm --dir server run build && pnpm --dir client run build",
+    "prd": "pnpm run build && pnpm run start:prd",
+    "start:prd": "node scripts/start-prd.mjs",
+    "logs:analyze": "node scripts/analyze-perf.mjs"
+  }
+}

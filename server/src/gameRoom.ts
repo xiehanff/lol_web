@@ -1,3 +1,6 @@
+import type {DiagnosticSink} from './diagnosticLog.js';
+import {BattleInputs} from './battleInputs.js';
+import {FixedTickClock,TickMetrics} from './fixedTickLoop.js';
 import {sendPacket} from './socketDelivery.js';
 import {hasLeeQMark} from './leesinSkills.js';
 import {hasSummonerMark} from './summonerSpells.js';
@@ -61,15 +64,31 @@ export class GameRoom implements GameRoomContext {
   nextWaveTime = MINION_FIRST_WAVE;
   waveCount=0;
   customColorIdx = 1;
+  readonly inputs=new BattleInputs();
+  private clock?:FixedTickClock;
+  private readonly tickMetrics=new TickMetrics();
+  private readonly frameMetrics=new TickMetrics();
+  private readonly callbackMetrics=new TickMetrics();
+  networkMetrics(){return {simulation:this.tickMetrics.summary(),snapshot:this.frameMetrics.summary(),callback:this.callbackMetrics.summary(),droppedMs:Math.round(this.clock?.droppedMs??0)};}
+  takeNetworkWindow(){return {simulation:this.tickMetrics.takeWindow(),snapshot:this.frameMetrics.takeWindow(),callback:this.callbackMetrics.takeWindow(),droppedMs:Math.round(this.clock?.droppedMs??0),scheduler:this.clock?.takeWindow()??{maxWakeGapMs:0,catchupBatches:0,maxWakeAtMs:0}};}
   private loopTimer: NodeJS.Timeout | null = null;
 
-  constructor(readonly devToolsEnabled=false) {
+  constructor(readonly devToolsEnabled=false,private readonly log?:DiagnosticSink,private readonly roomId?:string) {
     this.resetWorld();
   }
 
   start(): void {
     if (this.loopTimer) return;
-    this.loopTimer = setInterval(() => this.step(DT), Math.round(1000 / TICK_RATE));
+    this.clock=new FixedTickClock(1000/TICK_RATE,performance.now());
+    this.loopTimer=setInterval(()=>{
+      const steps=this.clock!.advance(performance.now());
+      if(!steps)return;
+      const callbackBegin=performance.now();
+      for(let i=0;i<steps;i++){
+        const begin=performance.now();this.step(DT,false);this.tickMetrics.record(performance.now()-begin);
+      }
+      const begin=performance.now();this.broadcastSnapshots();this.effects=[];this.frameMetrics.record(performance.now()-begin);this.callbackMetrics.record(performance.now()-callbackBegin);
+    },Math.floor(1000/TICK_RATE/2));
   }
 
   stop(): void {
@@ -244,9 +263,11 @@ export class GameRoom implements GameRoomContext {
     sendPacket(ws,obj);
   }
 
-  step(dt: number): void {
+  step(dt: number, publish=true): void {
     this.tick += 1;
     if (this.matchState === 'playing') {
+      this.inputs.drain((id,socket)=>this.players.get(id)?.ws===socket&&socket.readyState===WebSocket.OPEN,
+        (id,input)=>{try{roomMessages.applyBattleMessage(this,id,input);}catch(error){this.log?.('battle_input_error',{roomId:this.roomId,playerId:id,tick:this.tick,errorType:error instanceof Error?error.name:'unknown'},'error');console.warn('Battle input failed');}});
       this.time += dt;
 
       // Spawn minion waves
@@ -276,8 +297,7 @@ export class GameRoom implements GameRoomContext {
     }
 
     // Broadcast snapshots every tick (30Hz)
-    this.broadcastSnapshots();
-    this.effects = [];
+    if(publish){this.broadcastSnapshots();this.effects=[];}
   }
 
   private spawnMinionWave(): void { return roomWorld.spawnMinionWave(this); }

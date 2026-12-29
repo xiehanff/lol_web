@@ -1,32 +1,25 @@
 import http from 'node:http';
-import os from 'node:os';
+import {getLanIps,lanGameUrls} from './lanAddresses.js';
 import { WebSocketServer } from 'ws';
 import { LobbyCoordinator } from './lobbyCoordinator.js';
 import {bindLobbySocket} from './lobbyTransport.js';
+import {frontendBuilt,serveFrontend} from './staticFrontend.js';
+import {lanCompression} from './wsOptions.js';
+import {DiagnosticLog} from './diagnosticLog.js';
+import {ServerDiagnostics} from './serverDiagnostics.js';
 import {MAX_PAYLOAD} from './packetValidation.js';
 
 const PORT = Number(process.env.PORT ?? 3001);
 const HOST = process.env.HOST ?? '0.0.0.0';
-
-function getLanIps(): string[] {
-  // IP discovery is informational; restricted network environments may deny it.
-  let nets: ReturnType<typeof os.networkInterfaces>;
-  try { nets = os.networkInterfaces(); } catch { return []; }
-  const ips: string[] = [];
-  for (const name of Object.keys(nets)) {
-    for (const info of nets[name] ?? []) {
-      if (info.family === 'IPv4' && !info.internal) {
-        ips.push(info.address);
-      }
-    }
-  }
-  return ips;
-}
+const production=process.env.NODE_ENV==='production';
+if(production&&!frontendBuilt()){console.error('Production frontend missing; run pnpm build first.');process.exit(1);}
 
 import {isTrainingPeer} from './training.js';
 const devToolsEnabled=process.env.LOL_WEB_TRAINING==='1'&&process.env.NODE_ENV!=='production';
-const lobby = new LobbyCoordinator(devToolsEnabled);
-lobby.start();
+const logger=new DiagnosticLog(process.env.LOL_WEB_LOG_DIR||undefined);
+const lobby = new LobbyCoordinator(devToolsEnabled,Date.now,logger.log);
+const diagnostics=new ServerDiagnostics(lobby,logger.log);
+lobby.start();diagnostics.start();
 
 const server = http.createServer((req, res) => {
   res.setHeader('Access-Control-Allow-Origin', '*');
@@ -47,8 +40,8 @@ const server = http.createServer((req, res) => {
         game: '嚎哭深渊 · 像素大乱斗',
         port: PORT,
         lanIps,
-        players: lobby.playerCount,rooms:lobby.roomCount,
-        devToolsEnabled,
+        players: lobby.playerCount,rooms:lobby.roomCount,network:lobby.networkMetrics,
+        devToolsEnabled,mode:production?'prd':'dev',
         matchState: 'lobby',
         time: 0,
       })
@@ -56,30 +49,51 @@ const server = http.createServer((req, res) => {
     return;
   }
 
+  if(production){serveFrontend(req,res);return;}
   res.writeHead(200, { 'Content-Type': 'text/plain; charset=utf-8' });
   res.end('LOL Pixel ARAM WebSocket Server is running.\n');
 });
 
-const wss = new WebSocketServer({server,maxPayload:MAX_PAYLOAD});
+const wss = new WebSocketServer({server,maxPayload:MAX_PAYLOAD,perMessageDeflate:lanCompression});
 wss.on('connection',(ws,req)=>{
   bindLobbySocket(lobby,ws,devToolsEnabled&&isTrainingPeer(req.socket.remoteAddress,req.headers.origin));
 });
 
 server.listen(PORT, HOST, () => {
+  logger.log('server_started',{port:PORT,mode:production?'prd':'dev',pid:process.pid});
   const ips = getLanIps();
   console.log('===============================================');
   console.log('  嚎哭深渊 · 像素大乱斗 服务器已启动');
-  console.log(`  本地 WebSocket: ws://localhost:${PORT}`);
-  for (const ip of ips) {
-    console.log(`  局域网 WebSocket: ws://${ip}:${PORT}`);
+  if(production){
+    console.log(`  本机游戏: http://localhost:${PORT}`);
+    const urls=lanGameUrls(PORT,HOST,ips);
+    for(const url of urls)console.log(`  局域网游戏地址（发给玩家）: ${url}`);
+    if(!urls.length)console.log('  没有可用的局域网地址（仅本机监听或未连接局域网）');
+  }else{
+    console.log(`  本地 WebSocket: ws://localhost:${PORT}`);
+    for(const url of lanGameUrls(5173,HOST,ips))console.log(`  局域网 DEV 前端（需启动 Vite）: ${url}`);
   }
   console.log(`  健康检查: http://localhost:${PORT}/health`);
+  console.log(`  性能日志: ${logger.directory}`);
   console.log('===============================================');
 });
 
-process.on('SIGINT', () => {
-  lobby.stop();
-  wss.close();
-  server.close();
-  process.exit(0);
-});
+let stopping=false;
+async function shutdown(exitCode=0){
+  if(stopping)return;stopping=true;
+  diagnostics.stop();logger.log('server_stopped',{exitCode});
+  lobby.stop();wss.close();server.close();
+  const timeout=setTimeout(()=>process.exit(exitCode),2000);timeout.unref();
+  await logger.close();clearTimeout(timeout);process.exit(exitCode);
+}
+process.on('SIGINT',()=>void shutdown());
+process.on('SIGTERM',()=>void shutdown());
+
+// Do not continue authoritative simulation after an uncaught process failure.
+function fatal(error:unknown){
+  logger.log('server_fatal',{errorType:error instanceof Error?error.name:'unknown',
+    stackFrames:error instanceof Error?error.stack?.split('\n').filter(line=>/^\s+at /.test(line)).slice(0,8):undefined},'error');
+  console.error('Fatal server error; see diagnostics log.');void shutdown(1);
+}
+process.on('uncaughtException',fatal);
+process.on('unhandledRejection',fatal);

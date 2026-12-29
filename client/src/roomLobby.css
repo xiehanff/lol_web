@@ -44,7 +44,27 @@
 .room-team-empty{color:#788da5;font-size:12px;padding:9px 4px;}
 .room-draft-heading h3{font-size:14px;color:#e3d4b4;}
 .room-draft-heading .team-selector{margin:0;}
-.room-current .champ-grid{max-height:clamp(100px,24vh,210px);}
+/* Three complete rows, independent of viewport height. The outer room
+   scrolls on shorter screens; the roster still has its own scroll for row 4+. */
+.room-current .champ-grid{
+ --hero-row-height:90px;
+ --hero-row-gap:7px;
+ gap:var(--hero-row-gap);
+ grid-auto-rows:var(--hero-row-height);
+ max-height:calc(3 * var(--hero-row-height) + 2 * var(--hero-row-gap));
+ flex-shrink:0;
+}
+.room-current .champ-card{justify-content:center;min-height:0;}
+.room-current .champ-top>div{line-height:1.25;}
+.room-current .champ-role{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;}
+@media(max-width:1000px){
+ .room-current .champ-grid{--hero-row-height:100px;--hero-row-gap:10px;}
+ .room-current .champ-card{padding:6px;}
+ .room-current .champ-preview{width:44px;height:44px;}
+ .room-current .champ-top{gap:5px;}
+ .room-current .champ-name{font-size:14px;overflow-wrap:anywhere;}
+ .room-current .champ-role:last-child{white-space:nowrap;font-size:10px;}
+}
 .room-current button.champ-card{text-align:left;color:inherit;font:inherit;}
 .room-current button.champ-card:disabled{cursor:default;}
 .room-current .summoner-fieldset{border:0;min-width:0;}

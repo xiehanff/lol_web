@@ -1,0 +1,32 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {ClientPerformance} from '../src/clientPerformance.ts';
+test('client distinguishes a long scheduling gap from expensive render work, captures ack and focus transitions',()=>{
+ const p=new ClientPerformance();p.start(0);
+ p.observeFrame(0,2,false);p.observeFrame(16,3,false);p.observeFrame(210,4,false);
+ p.observeFocus();p.observeFocus();p.observeVisibility(true,210);p.observeVisibility(false,211);
+ p.observeInput(1,200);p.observeSnapshot(230,10,1,6);p.observeSnapshot(330,13,1,2);p.observePing(90);
+ const r=p.take(6000,false,true,12345)!;
+ assert.equal(r.frameMaxMs,194);assert.equal(r.renderMaxMs,4);assert.equal(r.longFrames,1);
+ assert.equal(r.snapshotGapMaxMs,100);assert.equal(r.snapshotWorkMaxMs,6);
+ assert.equal(r.ackMaxMs,30);assert.equal(r.ackCount,1);assert.equal(r.focusChanges,2);assert.equal(r.visibilityChanges,2);
+ assert.equal(r.clientTimeMs,12345);
+ assert.equal(p.take(6001,false,true),null);
+ p.stop();assert.equal(p.take(20000,false,true),null);
+});
+
+test('hidden duration and first resume frame do not contaminate foreground metrics',()=>{
+ const p=new ClientPerformance();p.start(0);
+ p.observeFrame(0,2,false);p.observeFrame(16,3,false);
+ p.observeInput(1,20);p.observeSnapshot(20,1,0,2);
+ p.observeVisibility(true,25);
+ p.observeFrame(1000,100,true);p.observeSnapshot(1000,2,0,200);
+ const hidden=p.take(6000,true,false)!;
+ assert.equal(hidden.frameMaxMs,16);assert.equal(hidden.renderMaxMs,3);assert.equal(hidden.hiddenFrames,1);
+ p.observeVisibility(false,40025);
+ p.observeFrame(40030,2,false);p.observeSnapshot(40035,3,1,3);
+ p.observeFrame(40046,2,false);p.observeFrame(40106,4,false);
+ const active=p.take(40110,false,true)!;
+ assert.equal(active.frameMaxMs,60);assert.equal(active.longFrames,1);assert.equal(active.backgroundResumes,1);
+ assert.equal(active.backgroundResumeMaxMs,40005);assert.equal(active.snapshotGapMaxMs,0);assert.equal(active.ackCount,0);
+});

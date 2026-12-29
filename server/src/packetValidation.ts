@@ -31,7 +31,8 @@ export function isLobbyPacket(m:Packet):m is Packet&LobbyClientMessage{
     default:return false;
   }
 }
-export function isBattlePacket(m:Packet):m is Packet&ClientMessage{
+export function isBattlePacket(m:Packet):m is Packet&ClientMessage&{seq?:number}{
+  if(m.seq!==undefined&&(!Number.isSafeInteger(m.seq)||Number(m.seq)<1))return false;
   switch(m.type){
     // Direct GameRoom use stays available to isolated tests; the coordinator blocks join/change_color.
     case 'join':return typeof m.username==='string'&&str(m.username,128)&&typeof m.championId==='string'&&team(m.team)&&

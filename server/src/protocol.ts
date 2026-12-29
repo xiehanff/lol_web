@@ -286,8 +286,16 @@ export interface VfxEvent {
   critical?:boolean;
 }
 
+export interface PredictionState {
+  /** Owned by the viewer only; never exposes another player's input. */
+  allowed:boolean;
+  target:{x:number;y:number}|null;
+}
+export interface BattleEffectsMessage {type:'battle_effects';tick:number;effects:VfxEvent[];}
 export interface SnapshotMessage {
   type: 'snapshot';
+  inputAck?:number;
+  prediction?:PredictionState;
   training?: {noCooldown:boolean;infiniteResource:boolean;dummies:number};
   tick: number;
   time: number;
