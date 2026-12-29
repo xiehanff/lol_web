@@ -1,3 +1,4 @@
+import {healthBarLayout,HEALTH_SHIELD_COLOR,MAGIC_SHIELD_COLOR} from './healthBar';
 import {remainingSkillFraction,skillDurationBorder} from './skillDurationIndicator.ts';
 import {upgradeKeyForSkill,upgradeShortcutLabel} from './skillShortcuts.ts';
 import {renderKillFeed} from './killFeed';
@@ -49,6 +50,7 @@ export class HudManager {
   private lastMatchTick=-1;
   private pointerX = -1;
   private pointerY = -1;
+  private readonly onPointerMove=(e:PointerEvent)=>{this.pointerX=e.clientX;this.pointerY=e.clientY;};
 
   constructor(root:HTMLElement,cb:HudCallbacks) {
     this.cb=cb;
@@ -85,7 +87,12 @@ export class HudManager {
       if(target?.id==='btn-rematch')this.cb.onRematch();
       if(target?.id==='btn-end-leave')this.cb.onLeaveRoom();
     });
-    window.addEventListener('pointermove', e => {this.pointerX=e.clientX;this.pointerY=e.clientY;});
+    window.addEventListener('pointermove', this.onPointerMove);
+  }
+
+  destroy():void{
+    window.removeEventListener('pointermove', this.onPointerMove);
+    this.gameEl.remove();this.tooltipEl.remove();this.scoreboardEl.remove();this.endEl.remove();
   }
 
   leaveGame():void {
@@ -147,8 +154,10 @@ export class HudManager {
     if (localPlayer) {
       const meta = this.catalog?.[localPlayer.championId];
       if(!meta)return;
-      const hpPct = Math.max(0, Math.min(100, (localPlayer.hp / Math.max(1, localPlayer.maxHp)) * 100));
-      const shPct = Math.max(0, Math.min(100 - hpPct, (localPlayer.shield / Math.max(1, localPlayer.maxHp)) * 100));
+      const health=healthBarLayout(localPlayer.hp,localPlayer.maxHp,localPlayer.shield,localPlayer.magicShield);
+      const hpPct=health.healthEnd*100;
+      const ordinaryEnd=health.ordinaryEnd*100;
+      const magicEnd=health.magicEnd*100;
       const mpPct = Math.max(0, Math.min(100, (localPlayer.mp / Math.max(1, localPlayer.maxMp)) * 100));
       const xpPct =
         localPlayer.xpToNext > 0
@@ -215,7 +224,7 @@ export class HudManager {
                   const charging=sk==='Q'&&localPlayer.championId==='pantheon'&&st.active&&st.chargeRatio!==undefined;
                   return `
                     <div class="skill-slot ${locked ? 'locked' : ''} ${noMana ? 'nomana' : ''} ${glow} ${duration!==undefined?'timed-active':''}" data-skill="${sk}" data-tip="${sk}">
-                      <button class="lvl-up-btn" data-lvl="${sk}" aria-label="升级 ${sk}" title="升级 ${sk}（数字键 ${upgradeKeyForSkill(sk)}）" aria-disabled="${!st.canLevelUp}" type="button" ${st.canLevelUp ? '' : 'disabled'}>＋</button>
+                      <button class="lvl-up-btn" data-lvl="${sk}" aria-label="升级 ${sk}" title="升级 ${sk}（${upgradeKeyForSkill(sk)} / Ctrl+${upgradeKeyForSkill(sk)}）" aria-disabled="${!st.canLevelUp}" type="button" ${st.canLevelUp ? '' : 'disabled'}>＋</button>
                       <div class="skill-key">${sk}</div>
                       ${skillIcon(localPlayer.championId, sk)}
                       <div class="skill-name-mini">${this.escapeHtml(String(sm.name.slice(0, 2)))}</div>
@@ -235,9 +244,10 @@ export class HudManager {
             </div>
 
             <div class="bars-wrap">
-              <div class="bar-track">
+              <div class="bar-track" title="普通护盾 ${health.ordinary} · 魔法盾 ${health.magic}">
                 <div class="bar-fill hp" style="width:${hpPct}%"></div>
-                ${shPct > 0 ? `<div class="bar-fill shield" style="left:${hpPct}%;width:${shPct}%"></div>` : ''}
+                <div class="bar-fill shield" style="left:${hpPct}%;width:${ordinaryEnd-hpPct}%;background:${HEALTH_SHIELD_COLOR}"></div>
+                <div class="bar-fill magic-shield" style="left:${ordinaryEnd}%;width:${magicEnd-ordinaryEnd}%;background:${MAGIC_SHIELD_COLOR}"></div>
                 <div class="bar-label">${localPlayer.hp}${localPlayer.shield > 0 ? ` (+${localPlayer.shield})` : ''} / ${localPlayer.maxHp}</div>
               </div>
               ${localPlayer.maxMp>0?`<div class="bar-track mp ${localPlayer.resourceType==='rage'?'rage':localPlayer.resourceType==='energy'?'energy':''}" title="${localPlayer.resourceType==='rage'?'怒气':localPlayer.resourceType==='energy'?'能量':'法力'}">

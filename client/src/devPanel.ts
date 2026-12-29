@@ -1,8 +1,9 @@
 /// <reference types="vite/client" />
+import type {DevClientMessage} from './clientMessages';
 import type {SnapshotMessage,SnapshotPlayer} from './protocol';
 
 type TrainingState=NonNullable<SnapshotMessage['training']>;
-type Send=(data:Record<string,unknown>)=>void;
+type Send=(data:DevClientMessage)=>void;
 export class DevPanel {
   private root:HTMLElement|null=null;
   private body:HTMLElement|null=null;
@@ -45,7 +46,7 @@ export class DevPanel {
     get('dev-no-cooldown').addEventListener('change',opts);get('dev-infinite-resource').addEventListener('change',opts);
     root.addEventListener('pointerdown',e=>e.stopPropagation());root.addEventListener('contextmenu',e=>e.preventDefault());
   }
-  private command(msg:Record<string,unknown>){if(this.allowed&&this.inGame&&this.latest)this.send(msg);}
+  private command(msg:DevClientMessage){if(this.allowed&&this.inGame&&this.latest)this.send(msg);}
   authorize(enabled:boolean,training=false){
     if(enabled)this.ensureRoot();
     this.allowed=enabled&&!!this.root;
@@ -57,6 +58,7 @@ export class DevPanel {
   }
   enter(){this.inGame=true;this.updateVisibility();}
   reset(){this.allowed=false;this.inGame=false;this.latest=null;this.lastLevel=-1;this.cancelPlacement();this.root?.querySelector('#dev-toggle')?.setAttribute('aria-expanded','false');if(this.body)this.body.hidden=true;this.updateVisibility();}
+  destroy(){this.reset();document.body.classList.remove('dev-placing');this.root?.remove();this.root=null;this.body=null;}
   private updateVisibility(){if(this.root)this.root.hidden=!this.allowed||!this.inGame;}
   private updatePlacement(){
     if(!this.root)return;const btn=this.root.querySelector('#dev-place')!;

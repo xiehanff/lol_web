@@ -1,4 +1,5 @@
 import {ClientPerformance} from './clientPerformance.ts';
+import type {BattleClientMessage,ClientOutboundMessage} from './clientMessages';
 import type {
   JoinedMessage,KillFeedEvent,LobbyUpdateMessage,SnapshotMessage,WelcomeMessage,LobbyServerMessage,
 } from './protocol';
@@ -14,7 +15,7 @@ export interface NetworkHandlers {
   onMessage: (msg: ServerMessage) => void;
   onPing: (ms: number) => void;
   onSessionReplaced?:()=>void;
-  onBattleInput?:(data:Record<string,unknown>,seq:number)=>void;
+  onBattleInput?:(data:BattleClientMessage,seq:number)=>void;
 }
 
 export class NetworkClient {
@@ -172,13 +173,13 @@ export class NetworkClient {
     this.performance.stop();this.clearPing();const ws=this.ws;this.ws=null;this.recover=undefined;this.connected=false;this.inputSeq=0;this.lastAimAt=-Infinity;
     if(ws){ws.onopen=null;ws.onmessage=null;ws.onclose=null;ws.onerror=null;try{ws.close(code,reason);}catch{try{ws.close();}catch{/* already closed */}}}
   }
-  send(data:Record<string,unknown>):number|undefined{
+  send(data:ClientOutboundMessage):number|undefined{
     const ws=this.ws;
     if(!ws||ws.readyState!==WebSocket.OPEN)return;
     // A browser with a stalled outbound TCP queue cannot remain responsive.
     // Reconnect instead of delivering seconds-old gameplay commands later.
     if(ws.bufferedAmount>128*1024){this.recover?.(4002,'outbound congestion');return;}
-    const sequenced=BATTLE_INPUTS.has(String(data.type));
+    const sequenced=BATTLE_INPUTS.has(data.type);
     // Pointer aim samples can be replaced by the next sample. Never skip a
     // release, stop, level-up or other discrete action.
     if(data.type==='cast_aim'){
@@ -189,7 +190,7 @@ export class NetworkClient {
     const seq=sequenced?++this.inputSeq:undefined;
     try{
       ws.send(JSON.stringify(seq!==undefined?{...data,seq}:data));
-      if(seq!==undefined){this.performance.observeInput(seq,performance.now());this.handlers.onBattleInput?.(data,seq);}
+      if(seq!==undefined){this.performance.observeInput(seq,performance.now());this.handlers.onBattleInput?.(data as BattleClientMessage,seq);}
       return seq;
     }catch{this.recover?.();}
   }

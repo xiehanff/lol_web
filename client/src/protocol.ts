@@ -1,4 +1,4 @@
-export type ChampionId = 'vayne' | 'malphite' | 'vi' | 'blitzcrank' | 'lux' | 'ashe' | 'annie' | 'xinzhao' | 'garen' | 'leesin' | 'swain' | 'ahri' | 'lucian' | 'missfortune' | 'jinx' | 'tryndamere' | 'pantheon' | 'syndra' | 'veigar' | 'akali' | 'masteryi' | 'maokai' | 'leona' | 'morgana';
+export type ChampionId = 'vayne' | 'malphite' | 'vi' | 'blitzcrank' | 'lux' | 'ashe' | 'annie' | 'xinzhao' | 'garen' | 'leesin' | 'swain' | 'ahri' | 'lucian' | 'missfortune' | 'jinx' | 'tryndamere' | 'pantheon' | 'syndra' | 'veigar' | 'akali' | 'masteryi' | 'maokai' | 'leona' | 'morgana' | 'braum';
 export type Team = 'blue' | 'red';
 export type MinionKind='melee'|'caster'|'cannon';
 export type SkillKey = 'Q' | 'W' | 'E' | 'R';
@@ -6,7 +6,7 @@ export type SummonerId = 'flash'|'ghost'|'barrier'|'exhaust'|'snowball';
 export type SummonerSlot = 'D'|'F';
 export type ActionKey = SkillKey|SummonerSlot;
 export type CCType = 'stun' | 'knockup' | 'knockback' | 'slow' | 'as_slow' | 'root' | 'silence' | 'charm' | 'blind' | null;
-export type CombatStatusKind=Exclude<CCType,null>|'haste'|'shield'|'magicShield'|'unstoppable'|'untargetable'|'undying'|'ad_down'|'exhaust'|'controlShield';
+export type CombatStatusKind=Exclude<CCType,null>|'haste'|'shield'|'magicShield'|'unstoppable'|'untargetable'|'undying'|'ad_down'|'exhaust'|'controlShield'|'resistance';
 export interface SnapshotStatus{kind:CombatStatusKind;remaining?:number;amount?:number;}
 
 export interface ThemeColorDef {
@@ -58,6 +58,9 @@ export interface SkillGeometry {
   laneSnapAngleDeg?:number;
   branchRadius?:number;
   branchCount?:number;
+  shieldOffset?:number;
+  shieldHalfWidth?:number;
+  wallMargin?:number;
 }
 export interface SnapshotSkillState {
   heldKind?:'sphere'|'minion';
@@ -116,6 +119,8 @@ export interface SnapshotPlayer {
   resourceType?:'mana'|'energy'|'rage'|'none';
   heroMark?:string;
   heroMarks?:string[];
+  braumStacks?:number;
+  braumMaxStacks?:number;
   attackPhase?: 'windup' | 'attack' | 'recover';
   castSkill?: SkillKey;
   dashKind?: 'vayne_q' | 'malphite_r' | 'vi_q' | 'vi_r' | 'knockback' | 'hero_dash';
@@ -205,6 +210,9 @@ export interface SnapshotMinion {
   summonRemaining?:number;
   heroMark?:string;
   heroMarks?:string[];
+  braumStacks?:number;
+  braumMaxStacks?:number;
+  lastHit?:boolean;
   armor: number;
   attackProgress: number;
   id: string;
@@ -439,7 +447,7 @@ export type LobbyClientMessage=
   |{type:'room_create';name?:string;training?:boolean}
   |{type:'room_join';roomId:string}
   |{type:'room_leave'}
-  |{type:'room_config';team?:Team;championId?:ChampionId;summoners?:[SummonerId,SummonerId];preferredColorId?:string}
+  |{type:'room_config';team?:Team|'auto';championId?:ChampionId;summoners?:[SummonerId,SummonerId];preferredColorId?:string}
   |{type:'room_ready';ready:boolean}
   |{type:'room_start'}
   |{type:'room_enter'}

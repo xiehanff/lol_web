@@ -13,7 +13,7 @@ export function quickStartGuideMarkup(open:boolean):string{
           <dt>左键 / 右键</dt><dd>点地面移动，点敌人普攻；触控板单指 / 双指点击也可以。</dd>
           <dt>A → 左键</dt><dd>攻击移动；S 停止当前动作。</dd>
           <dt>Q W E R / D F</dt><dd>快速施放英雄 / 召唤师技能（雪球命中后可再按突进）；Shift + 技能键预瞄，左键确认、右键或 Esc 取消。</dd>
-          <dt>${upgradeShortcutLabel()}</dt><dd>升级技能，也可点击技能栏上的 ＋。长按型技能如蔚 Q、潘森 Q 松键释放。</dd>
+          <dt>${upgradeShortcutLabel()}</dt><dd>升级技能，也可点击技能栏上的 ＋。若浏览器或系统截获 Ctrl 组合，直接按数字键即可。长按型技能如蔚 Q、潘森 Q 松键释放。</dd>
           <dt>Space / Y / Tab</dt><dd>镜头居中 / 切换镜头锁定 / 查看战绩。</dd>
         </dl>
         <p>3 级开局，Q/W/E 已学，R 随等级解锁。悬停技能查看说明与范围；金色渐退边框代表剩余持续时间，CD 数字代表冷却。</p>

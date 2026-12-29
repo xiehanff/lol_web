@@ -79,7 +79,8 @@ export class LobbyManager implements LobbyViewModel{
 
   setRoom(room:RoomState|null):void{
     if(room&&this.room?.id===room.id&&room.revision<this.room.revision)return;
-    if(room?.id!==this.room?.id){this.roleFilter='全部';this.error='';}
+    const changedRoom=room?.id!==this.room?.id;
+    if(changedRoom){this.roleFilter='全部';this.error='';}
     this.room=room;
     const self=room?.members.find(m=>m.guestId===this.guestId);
     if(self)this.setUsername(self.username,false);
@@ -97,7 +98,7 @@ export class LobbyManager implements LobbyViewModel{
         (this.pending==='room_enter'&&!!self?.playerId)||configDone||readyDone;
       if(complete){this.pending=null;this.expected=null;this.error='';}
     }
-    this.render();
+    this.render(changedRoom);
   }
 
   setUsername(username:string,render=true):void{
@@ -111,16 +112,16 @@ export class LobbyManager implements LobbyViewModel{
   sessionReplaced():void{this.guestId=null;this.room=null;this.rooms=[];this.pending=null;this.reconnectNotice=false;this.showError('该游客会话已在另一个窗口恢复。点击重连可作为新游客进入。');}
   hide():void{this.visible=false;this.element.style.display='none';}
   show():void{this.visible=true;this.element.style.display='';this.render();}
+  destroy():void{this.element.remove();}
 
   private render(resetScroll=false):void{
     if(!this.visible)return;
-    const previousScroll=resetScroll?0:this.element.querySelector('.champ-grid')?.scrollTop??0;
     updateHudDom(this.element,lobbyMarkup(this));
     for(const [id,value] of [['lb-username',this.nameDraft],['lb-url',this.serverUrl],['lb-room-name',this.roomNameDraft]]){
       const input=this.element.querySelector<HTMLInputElement>('#'+id);
       if(input&&input.value!==value)input.value=value;
     }
-    const grid=this.element.querySelector('.champ-grid');if(grid)grid.scrollTop=previousScroll;
+    if(resetScroll)this.focusRosterIfNeeded();
     const me=this.room?.members.find(m=>m.guestId===this.guestId);
     const color=this.colors.find(c=>c.id===me?.preferredColorId)??this.colors[0];
     if(!color)return;
@@ -131,6 +132,17 @@ export class LobbyManager implements LobbyViewModel{
       const sp=getChampionSprite(id,color,'idle',false,2);
       canvas.drawImage(sp,(cv.width-sp.width)/2,(cv.height-sp.height)/2+2);
     });
+  }
+  /** The page, not the hero grid, owns scrolling. On short screens bring
+   * the roster into view without moving its heading above the viewport. */
+  private focusRosterIfNeeded():void{
+    this.element.scrollTop=0;
+    const grid=this.element.querySelector('.champ-grid'),heading=this.element.querySelector('.roster-filters'),footer=this.element.querySelector('.room-start-footer');
+    if(!grid||!heading||!footer)return;
+    const top=this.element.getBoundingClientRect().top;
+    const end=Math.min(this.element.getBoundingClientRect().bottom,footer.getBoundingClientRect().top);
+    const hidden=grid.getBoundingClientRect().bottom-end;
+    if(hidden>0)this.element.scrollTop=Math.max(0,Math.min(hidden+8,heading.getBoundingClientRect().top-top-8));
   }
   private command(msg:LobbyClientMessage,pending=false):void{
     if(this.connStatus!=='connected'||this.pending)return;
@@ -188,7 +200,7 @@ export class LobbyManager implements LobbyViewModel{
     }
     if(action==='start'){if(a.canStart)this.command({type:'room_start'},true);return;}
     if(action==='enter'){if(a.canEnter)this.command({type:'room_enter'},true);return;}
-    if(action==='role'){this.roleFilter=button.dataset.role??'全部';this.render(true);return;}
+    if(action==='role'){this.roleFilter=button.dataset.role??'全部';this.render();return;}
     if(!a.canConfig||!a.me)return;
     if(action==='team'){
       const team=button.dataset.team;

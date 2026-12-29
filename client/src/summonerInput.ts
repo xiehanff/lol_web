@@ -1,3 +1,4 @@
+import type {BattleClientMessage} from './clientMessages';
 import type { SnapshotSummonerState,SummonerSlot } from './protocol';
 import { canCastSummoner } from './summonerUi.ts';
 
@@ -6,9 +7,9 @@ export function summonerCastPayload(
   spell:SnapshotSummonerState|undefined,
   point:{x:number;y:number},
   enemy:{id:string;kind:'player'|'minion'|'structure'}|null,
-):Record<string,unknown>|null {
+):BattleClientMessage|null {
   if(!spell||!canCastSummoner(spell))return null;
-  const base={type:'cast_summoner',slot};
+  const base={type:'cast_summoner' as const,slot};
   if(spell.id==='ghost'||spell.id==='barrier')return base;
   if(spell.id==='snowball'&&spell.markedCast)return {...base,targetId:spell.markedCast.targetId};
   if(spell.id==='exhaust')return enemy?.kind==='player'?{...base,targetId:enemy.id}:null;

@@ -1,6 +1,8 @@
+import {drawBraumStackBadge} from './braumEffects';
 import {dashPose,drawDashTrail,drawDashSprite} from './dashMotionArt';
 import {drawLeeMarkBadge,drawLeeTargetGlow,leeQ2State,leeQ2VisualState} from './targetMarkArt';
 import {drawControlShield} from './morganaEffects';
+import {healthBarLayout,HEALTH_SHIELD_COLOR,MAGIC_SHIELD_COLOR} from './healthBar';
 import {drawSummonerAuras,drawSnowballMark,drawSnowballMarkBadge} from './summonerArt';
 import {drawSyndraCarry} from './syndraCarryArt';
 import {getTrainingDummySprite} from './trainingDummyArt';
@@ -52,8 +54,7 @@ export function drawMinion(owner: GameRenderer, ctx: CanvasRenderingContext2D, m
     }
 
     const isEnemy=m.team!==owner.localTeam;
-    const me=owner.getLocalPlayer();
-    const lastHit=!m.summon&&isEnemy&&me&&m.hp<=me.stats.ad*100/(100+(m.armor??0)*(m.armorShredded>0?.8:1));
+    const lastHit=!m.summon&&isEnemy&&!!m.lastHit;
     owner.drawUnitBar(ctx,ip.x,ip.y-size/2-9-ip.z,m.hp,m.maxHp,0,size,lastHit?'#ffe08a':isEnemy?'#f87171':'#60a5fa');
     drawCombatStatuses(ctx,m.statuses,ip.x,ip.y-size/2-28-ip.z,owner.animClock,true);
     if(m.summon){ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillStyle='#ffc18a';ctx.fillText('提伯斯 '+Math.ceil(m.summonRemaining??0)+'s',ip.x,ip.y-size/2-15-ip.z);}
@@ -70,7 +71,8 @@ export function drawChampion(owner: GameRenderer, ctx: CanvasRenderingContext2D,
     if(!p.alive){const fallen=getChampionSprite(p.championId,p.themeColor,'death',Math.cos(p.facing)<0,2.55);ctx.drawImage(fallen,ip.x-fallen.width/2,ip.y-fallen.height*.65);return;}
     const pantheonCharging=p.championId==='pantheon'&&!!p.skills.Q.active;
     const facing=pantheonCharging?p.skills.Q.aimAngle??p.facing:(p.championId==='lucian'||p.championId==='missfortune')&&p.skills.R.active?p.skills.R.aimAngle??p.facing:p.championId==='pantheon'&&p.skills.E.active?p.skills.E.aimAngle??p.facing:p.facing;
-    const flipX = Math.cos(facing) < 0;
+    const guardFacing=p.championId==='braum'&&p.skills.E.active?p.skills.E.aimAngle??facing:facing;
+    const flipX = Math.cos(guardFacing) < 0;
 
     const phase = Math.floor(owner.animClock * 8 + (Number(p.id.split('_')[1]) || 0)) % 4;
     let frame: HeroPose = Math.floor(owner.animClock * 2) % 2 ? 'breathe' : 'idle';
@@ -93,7 +95,7 @@ export function drawChampion(owner: GameRenderer, ctx: CanvasRenderingContext2D,
 
     const scale = p.championId === 'malphite' ? 2.8 : 2.55;
     const bladeGlow=p.championId==='masteryi'&&p.skills.E.active?1+Math.floor(owner.animClock*8)%2:0;
-    const sprite = p.trainingDummy?getTrainingDummySprite():getChampionSprite(p.championId, p.themeColor, frame, flipX, scale,(p.championId==='lucian'&&p.skills.passiveActive)||(p.championId==='jinx'&&!!p.skills.Q.active)||(p.championId==='tryndamere'&&!!p.skills.R.active)||(p.championId==='pantheon'&&!!(p.skills.passiveActive||p.skills.W.active||p.skills.E.active))||(p.championId==='masteryi'&&!!(p.skills.E.active||p.skills.R.active))||(p.championId==='leona'&&!!(p.skills.Q.active||p.skills.W.active))||(p.championId==='akali'&&p.skills.passiveActive)||(p.championId==='maokai'&&p.skills.passiveActive)||(p.championId==='syndra'&&p.skills.passiveActive)||(p.championId==='veigar'&&p.skills.passiveActive),bladeGlow);
+    const sprite = p.trainingDummy?getTrainingDummySprite():getChampionSprite(p.championId, p.themeColor, frame, flipX, scale,(p.championId==='lucian'&&p.skills.passiveActive)||(p.championId==='jinx'&&!!p.skills.Q.active)||(p.championId==='tryndamere'&&!!p.skills.R.active)||(p.championId==='pantheon'&&!!(p.skills.passiveActive||p.skills.W.active||p.skills.E.active))||(p.championId==='masteryi'&&!!(p.skills.E.active||p.skills.R.active))||(p.championId==='leona'&&!!(p.skills.Q.active||p.skills.W.active))||(p.championId==='akali'&&p.skills.passiveActive)||(p.championId==='maokai'&&p.skills.passiveActive)||(p.championId==='syndra'&&p.skills.passiveActive)||(p.championId==='veigar'&&p.skills.passiveActive)||(p.championId==='braum'&&!!p.skills.E.active),bladeGlow);
 
     ctx.save();
 
@@ -297,7 +299,7 @@ export function drawChampionNameplate(owner: GameRenderer, ctx: CanvasRenderingC
 
     // HP bar (emerald = self, sky blue = ally, crimson = enemy)
     const hpColor = isMe ? '#10b981' : p.team === owner.localTeam ? '#38bdf8' : '#ef4444';
-    owner.drawUnitBar(ctx, barX + barW / 2, barY, p.hp, p.maxHp, p.shield, barW, hpColor, true);
+    owner.drawUnitBar(ctx, barX + barW / 2, barY, p.hp, p.maxHp, p.shield, barW, hpColor, true, p.magicShield);
 
     // Mana bar
     const mpRatio = p.maxMp > 0 ? Math.max(0, Math.min(1, p.mp / p.maxMp)) : 0;
@@ -312,28 +314,33 @@ export function drawChampionNameplate(owner: GameRenderer, ctx: CanvasRenderingC
     ctx.restore();
   }
 
-export function drawUnitBar(owner: GameRenderer, ctx: CanvasRenderingContext2D, centerX: number, y: number, hp: number, maxHp: number, shield: number, w: number, color: string, segmented = false): void {
+export function drawUnitBar(owner: GameRenderer, ctx: CanvasRenderingContext2D, centerX: number, y: number, hp: number, maxHp: number, shield: number, w: number, color: string, segmented = false, magicShield = 0): void {
     const x = Math.round(centerX - w / 2);
     const h = segmented ? 10 : 7;
-    const total = Math.max(maxHp, hp + shield);
-    const hpRatio = total > 0 ? Math.max(0, Math.min(1, hp / total)) : 0;
-    const shRatio = total > 0 ? Math.max(0, Math.min(1, shield / total)) : 0;
+    const layout=healthBarLayout(hp,maxHp,shield,magicShield);
+    const hpEnd=Math.round(w*layout.healthEnd);
+    const ordinaryEnd=Math.round(w*layout.ordinaryEnd);
+    const magicEnd=Math.round(w*layout.magicEnd);
 
     ctx.fillStyle = '#0b1220';
     ctx.fillRect(x - 1, y - 1, w + 2, h + 2);
     ctx.fillStyle = color;
-    ctx.fillRect(x, y, Math.round(w * hpRatio), h);
+    ctx.fillRect(x,y,hpEnd,h);
 
-    if (shield > 0) {
-      ctx.fillStyle = '#f8fafc';
-      ctx.fillRect(x + Math.round(w * hpRatio), y, Math.round(w * shRatio), h);
+    if(ordinaryEnd>hpEnd){
+      ctx.fillStyle=HEALTH_SHIELD_COLOR;
+      ctx.fillRect(x+hpEnd,y,ordinaryEnd-hpEnd,h);
+    }
+    if(magicEnd>ordinaryEnd){
+      ctx.fillStyle=MAGIC_SHIELD_COLOR;
+      ctx.fillRect(x+ordinaryEnd,y,magicEnd-ordinaryEnd,h);
     }
 
     if (segmented && maxHp > 200) {
       ctx.fillStyle = 'rgba(0,0,0,0.5)';
       const step = 250;
       for (let v = step; v < maxHp; v += step) {
-        const sx = x + Math.round((v / total) * w);
+        const sx = x + Math.round((v / layout.capacity) * w);
         ctx.fillRect(sx, y, 1, h);
       }
     }
@@ -368,6 +375,7 @@ function drawUnitMarkBadges(owner:GameRenderer,ctx:CanvasRenderingContext2D,targ
   const state=leeQ2VisualState(owner,owner.getLocalPlayer(),target);
   if(marks.includes('leesin'))drawLeeMarkBadge(ctx,ip.x-xOffset,y,owner.animClock,state?.castable,state?.untargetable);
   if(marks.includes('snowball'))drawSnowballMarkBadge(ctx,ip.x+xOffset,y);
+  drawBraumStackBadge(ctx,ip.x+xOffset,y+18,target.braumStacks,target.braumMaxStacks);
 }
 
 

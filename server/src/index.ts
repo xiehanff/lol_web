@@ -18,14 +18,16 @@ if(production&&!frontendBuilt()){console.error('Production frontend missing; run
 import {isTrainingPeer} from './training.js';
 const devToolsEnabled=process.env.LOL_WEB_TRAINING==='1'&&process.env.NODE_ENV!=='production';
 const logger=new DiagnosticLog(process.env.LOL_WEB_LOG_DIR||undefined);
-const lobby = new LobbyCoordinator(devToolsEnabled,Date.now,logger.log);
+const lobby = new LobbyCoordinator(devToolsEnabled,()=>performance.now(),logger.log);
 const diagnostics=new ServerDiagnostics(lobby,logger.log);
 lobby.start();diagnostics.start();
 
 const server = http.createServer((req, res) => {
-  res.setHeader('Access-Control-Allow-Origin', '*');
-  res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
-  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  if(!production){
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'GET, OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  }
   if (req.method === 'OPTIONS') {
     res.writeHead(204);
     res.end();

@@ -3,10 +3,11 @@ import type {ThemeColorDef} from './protocol';
 import {pixelCanvas,motion,upscale} from './newHeroArt';
 import {missfortune,jinx} from './rosterMarksmenArt';
 import {tryndamere,pantheon,masteryi,leona,akali} from './rosterFightersArt';
+import {braum} from './braumArt';
 import {morgana} from './morganaArt';
 import {syndra,veigar,maokai} from './rosterMagesArt';
 
-export const rosterArtIds=['missfortune','jinx','tryndamere','pantheon','syndra','veigar','akali','masteryi','maokai','leona','morgana'] as const;
+export const rosterArtIds=['missfortune','jinx','tryndamere','pantheon','syndra','veigar','akali','masteryi','maokai','leona','morgana','braum'] as const;
 
 /** Additional death frames are visual only; caller owns corpse lifetime. */
 export function drawRosterHeroArt(id:string,color:ThemeColorDef,pose:HeroPose|'dead'|'death',flip:boolean,scale:number,empowered=false,bladeGlow=0):HTMLCanvasElement{
@@ -23,6 +24,7 @@ export function drawRosterHeroArt(id:string,color:ThemeColorDef,pose:HeroPose|'d
     case 'masteryi':masteryi(pixels,color,state,empowered,bladeGlow);break;
     case 'maokai':maokai(pixels,color,state,empowered);break;
     case 'morgana':morgana(pixels,color,state,empowered);break;
+    case 'braum':braum(pixels,color,state,empowered);break;
     case 'leona':leona(pixels,color,state,empowered);break;
     default:throw new Error('Unsupported roster art: '+id);
   }

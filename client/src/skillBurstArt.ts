@@ -99,6 +99,7 @@ function drawLine(ctx:CanvasRenderingContext2D,v:ActiveVfx,t:number,theme:FxThem
   ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(len,0);ctx.stroke();
   if(v.telegraph)return;
   ctx.lineWidth=1.8;ctx.strokeStyle=theme.edge;ctx.globalAlpha=fade*.95;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(len,0);ctx.stroke();
+  if(v.visual==='lux_r')return; // Native solar particles supplement this authoritative beam.
   const n=Math.min(16,Math.max(5,Math.ceil(len/50))),size=Math.max(2,Math.min(7,r*.25));
   for(let i=0;i<n;i++){
     const x=len*Math.min(.99,(i+.3+t*.7)/n),y=(fract(i*.69)*2-1)*r*.64;

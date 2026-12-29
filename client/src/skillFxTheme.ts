@@ -26,6 +26,7 @@ const themes:Record<string,FxTheme>={
   masteryi:{core:'#79d2b0',edge:'#e6ffe9',motif:'jade'},
   maokai:{core:'#91bb69',edge:'#e0f0a9',motif:'leaf'},
   leona:{core:'#f1c15f',edge:'#fff9c1',motif:'sun'},
+  braum:{core:'#8ddbf5',edge:'#e8fcff',motif:'ice'},
   morgana:{core:'#9b5ac9',edge:'#e4b4ff',motif:'chain'},
 };
 export function fxTheme(visual:string|undefined,color='#d7e8ff'):FxTheme{

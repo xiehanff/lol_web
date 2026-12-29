@@ -1,6 +1,7 @@
 import {drawPantheonThrownSpear,drawJinxTrap} from './signatureSkillArt';
 import type {GameRenderer} from './renderer';
 import type {SnapshotProjectile,SnapshotZone} from './protocol';
+import {drawBraumProjectile,drawBraumZone,drawBraumAura} from './braumEffects';
 import {drawMorganaProjectile,drawMorganaZone} from './morganaEffects';
 import {drawJinxWProjectile,drawJinxWGuide} from './jinxWArt';
 import {drawSyndraThrow} from './syndraCarryArt';
@@ -38,7 +39,7 @@ function sapling(ctx:CanvasRenderingContext2D,r:number){
 export function drawRosterProjectile(ctx:CanvasRenderingContext2D,p:SnapshotProjectile):boolean{
   const v=p.visual??'',r=Math.max(.5,p.radius);
   if(!owns(v))return false;
-  if(drawSyndraThrow(ctx,p)||drawMorganaProjectile(ctx,p)||drawJinxWProjectile(ctx,p)||drawPantheonThrownSpear(ctx,p))return true;
+  if(drawBraumProjectile(ctx,p)||drawSyndraThrow(ctx,p)||drawMorganaProjectile(ctx,p)||drawJinxWProjectile(ctx,p)||drawPantheonThrownSpear(ctx,p))return true;
   ctx.save();
   if(v.startsWith('missfortune_')){
     arrow(ctx,r,v.endsWith('_bounce')?'#ffe7ba':'#ffbb81','#fff4ca','rgba(255,171,96,.42)');
@@ -87,7 +88,7 @@ function zonePalette(v:string):[string,string]{
 /** Precise persistent/telegraphed radius from authoritative zone snapshots. */
 export function drawRosterZone(owner:GameRenderer,ctx:CanvasRenderingContext2D,z:SnapshotZone):boolean{
   if(!owns(z.visual))return false;
-  if(drawMorganaZone(owner,ctx,z)||drawJinxTrap(owner,ctx,z))return true;
+  if(drawBraumZone(owner,ctx,z)||drawMorganaZone(owner,ctx,z)||drawJinxTrap(owner,ctx,z))return true;
   const {x,y,radius:r,visual:v}=z,t=z.duration>0?Math.max(0,Math.min(1,z.remaining/z.duration)):0;
   if(r<=0)return true;
   const [fill,edge]=zonePalette(v),clock=owner.animClock;
@@ -135,6 +136,7 @@ export function drawRosterAuras(owner:GameRenderer,ctx:CanvasRenderingContext2D)
     ctx.save();
     const r=Math.max(1,p.radius);
     drawJinxWGuide(ctx,p,v,owner.animClock);
+    drawBraumAura(ctx,p,v.x,v.y,owner.animClock);
     if(p.championId==='tryndamere'&&skill.R.active){
       circle(ctx,v.x,v.y,r+7,undefined,'#ffad65',3);
       const a=owner.animClock*4;circle(ctx,v.x+Math.cos(a)*(r+7),v.y+Math.sin(a)*(r+7),3,'#ffdb82');

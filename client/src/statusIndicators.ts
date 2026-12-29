@@ -47,6 +47,7 @@ const themes:Record<CombatStatusKind,{label:string;short:string;color:string}>={
   knockback:{label:'击退',short:'退',color:'#f0ad87'},root:{label:'禁锢',short:'缚',color:'#b6a5f8'},
   charm:{label:'魅惑',short:'魅',color:'#ff9dcc'},haste:{label:'加速',short:'速',color:'#8cf0b4'},
   shield:{label:'护盾',short:'盾',color:'#d3e6ff'},magicShield:{label:'魔法盾',short:'魔',color:'#ca9dff'},controlShield:{label:'魔法盾・免控',short:'免控',color:'#b78aff'},
+  resistance:{label:'双抗提升',short:'抗',color:'#b7e7f8'},
   unstoppable:{label:'不可阻挡',short:'霸',color:'#f7d17a'},
   untargetable:{label:'不可选中',short:'隐',color:'#8ee3ee'},undying:{label:'免死',short:'免',color:'#ffad55'},ad_down:{label:'攻击降低',short:'弱',color:'#c1a7f5'},exhaust:{label:'虚弱',short:'虚',color:'#b4a5ff'},
 };
@@ -67,8 +68,9 @@ function glyph(ctx:CanvasRenderingContext2D,kind:CombatStatusKind,x:number,y:num
     const dy=Math.sin(time*8)*1.5;line(-5,-1+dy,0,-6+dy,5,-1+dy);line(-5,4+dy,0,-1+dy,5,4+dy);
   }else if(kind==='haste'||kind==='unstoppable'){
     ctx.beginPath();ctx.moveTo(1,-7);ctx.lineTo(-5,1);ctx.lineTo(-1,1);ctx.lineTo(-3,7);ctx.lineTo(6,-2);ctx.lineTo(2,-2);ctx.closePath();ctx.fill();
-  }else if(kind==='shield'||kind==='magicShield'||kind==='controlShield'){
+  }else if(kind==='shield'||kind==='magicShield'||kind==='controlShield'||kind==='resistance'){
     ctx.beginPath();ctx.moveTo(-6,-5);ctx.lineTo(0,-7);ctx.lineTo(6,-5);ctx.lineTo(5,2);ctx.lineTo(0,7);ctx.lineTo(-5,2);ctx.closePath();ctx.stroke();
+    if(kind==='resistance'){line(-3,0,0,-3,3,0);line(0,-3,0,4);}
     if(kind==='magicShield'||kind==='controlShield'){ctx.beginPath();ctx.moveTo(0,-4);ctx.lineTo(3,0);ctx.lineTo(0,4);ctx.lineTo(-3,0);ctx.closePath();ctx.fill();}
   }else if(kind==='root'){
     ctx.strokeRect(-6,-2,6,5);ctx.strokeRect(0,-2,6,5);line(-2,-6,2,-6,2,-2);

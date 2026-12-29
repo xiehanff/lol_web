@@ -10,7 +10,7 @@ export function drawAim(owner:GameRenderer,ctx:CanvasRenderingContext2D,authorit
   const me={...authority,...(owner.interp.get(authority.id)??{})};
   drawWorldIndicators(ctx,me,owner.snapshot.structures,cursor,owner.attackMoveMode,owner.mouseInCanvas);
   const action=owner.aimedSkill??owner.hoveredSkill;
-  const ally=authority.championId==='leesin'&&action==='W'?owner.findAllyUnitAt(cursor.x,cursor.y):
+  const ally=(authority.championId==='leesin'||authority.championId==='braum')&&action==='W'?owner.findAllyUnitAt(cursor.x,cursor.y):
     (authority.championId==='annie'||authority.championId==='morgana')&&action==='E'?owner.findAllyAt(cursor.x,cursor.y):undefined;
   drawSkillIndicators({map:owner.map,snapshot:owner.snapshot,interp:owner.interp,cursor,
     target:owner.findEnemyAt(cursor.x,cursor.y),ally,mouseInCanvas:owner.mouseInCanvas,
@@ -21,7 +21,7 @@ export function updateCursor(owner: GameRenderer): void {
     if (!owner.mouseInCanvas) return;
     const w=owner.screenToWorld(owner.mouseScreenX,owner.mouseScreenY);
     const r=owner.minimapRect;
-    const minimap=owner.mouseScreenX>=r.x&&owner.mouseScreenX<=r.x+r.w&&owner.mouseScreenY>=r.y&&owner.mouseScreenY<=r.y+r.h;
+    const minimap=r.w>0&&r.h>0&&owner.mouseScreenX>=r.x&&owner.mouseScreenX<=r.x+r.w&&owner.mouseScreenY>=r.y&&owner.mouseScreenY<=r.y+r.h;
     const me=owner.getLocalPlayer();
     const charging=me?.viQCharge?.active||(me?.championId==='pantheon'&&me.alive&&me.skills.Q.active);
     const mode=minimap?'map':(owner.aimedSkill||charging)?'aim':owner.findEnemyAt(w.x,w.y)||owner.attackMoveMode?'attack':'move';

@@ -329,3 +329,69 @@ test('production single-player training is private and authorized while public m
  await until(()=>publicGame.inputs.ack(player.id)>=2,'public command consumed');
  assert.equal(player.level,3);assert.equal(player.devTraining,undefined);assert.ok(![...publicGame.players.values()].some(x=>x.trainingDummy));
 });
+
+test('room-internal config/ready/name changes do not broadcast room_list to lobby visitors (M3)',async t=>{
+ const {client}=await fixture(t);
+ const {c:host,welcome:wh}=await client(),{c:bystander}=await client();
+ const r=(await host.state(host.send({type:'room_create',name:'quiet'})))!;
+ await bystander.next('room_list');
+ const mark=bystander.messages.length;
+ await host.state(host.send({type:'room_config',championId:'braum'}),s=>member(s!,wh.guestId).championId==='braum');
+ await ready(host,wh.guestId);
+ await host.next('guest_updated',host.send({type:'guest_name',username:'renamed'}));
+ await new Promise(res=>setTimeout(res,30));
+ assert.equal(bystander.messages.slice(mark).filter(m=>m.type==='room_list').length,0);
+ const {c:trainee}=await client();
+ const tMark=bystander.messages.length;
+ await trainee.state(trainee.send({type:'room_create',training:true}));
+ await new Promise(res=>setTimeout(res,30));
+ assert.equal(bystander.messages.slice(tMark).filter(m=>m.type==='room_list').length,0);
+});
+
+test('offline late joiners without combat seat expire after grace period (M4)',async t=>{
+ let now=0;const {lobby,client}=await fixture(t,()=>now);
+ const {c:host,welcome:wh}=await client();
+ const room=(await host.state(host.send({type:'room_create'})))!;
+ await ready(host,wh.guestId);
+ const start=host.send({type:'room_start'});await host.next('joined',start);
+ const record=lobby.rooms.get(room.id)!;record.game!.stop();
+ const lateClients=[];
+ for(let i=0;i<9;i++){
+   const {c}=await client();lateClients.push(c);
+   await c.state(c.send({type:'room_join',roomId:room.id}),s=>s?.id===room.id);
+ }
+ assert.equal(record.members.size,10);
+ for(const c of lateClients)await c.close();
+ now=MEMBER_GRACE_MS+1;
+ for(const peer of (lobby as any).peers.values())lobby.pong(peer.ws);
+ lobby.sweep();
+ assert.equal(record.members.size,1);
+ const {c:fresh}=await client();
+ const joined=await fresh.state(fresh.send({type:'room_join',roomId:room.id}),s=>s?.id===room.id);
+ assert.equal(joined?.id,room.id);
+});
+
+test('ended room triggers rematch automatically when disconnect drops required threshold (M5)',async t=>{
+ const {lobby,client}=await fixture(t);
+ const {c:host,welcome:wh}=await client(),{c:a,welcome:wa}=await client(),{c:b,welcome:wb}=await client();
+ const room=(await host.state(host.send({type:'room_create'})))!;
+ for(const c of [a,b])await c.state(c.send({type:'room_join',roomId:room.id}),s=>s?.id===room.id);
+ for(const [c,w] of [[host,wh],[a,wa],[b,wb]] as const)await ready(c,w.guestId);
+ const fromHost=host.messages.length;host.send({type:'room_start'});await host.next('joined',fromHost);
+ const record=lobby.rooms.get(room.id)!,game=record.game!;game.stop();
+ game.matchState='ended';game.winner='blue';lobby.sweep();
+ a.send({type:'rematch'});
+ await until(()=>game.rematchVotes.size===1,'one vote recorded');
+ assert.equal(record.game?.matchState,'ended');
+ const mark=host.messages.length;await b.close();
+ const waiting=(await host.state(mark,s=>s?.status==='waiting'))!;
+ assert.equal(waiting.status,'waiting');assert.equal(record.game,undefined);
+});
+
+test('guest_name strips bidi controls and truncates by Unicode code points (L7)',async t=>{
+ const {client}=await fixture(t);
+ const {c}=await client();
+ const res=await c.next('guest_updated',c.send({type:'guest_name',username:'\u202e\u2066😀'.repeat(20)}));
+ assert.equal(res.username,'😀'.repeat(14));
+ assert.equal([...res.username].length,14);
+});

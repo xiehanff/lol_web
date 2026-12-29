@@ -5,7 +5,7 @@ import { canCastSummoner,isSummonerSlot,needsSummonerAim } from './summonerUi';
 import { summonerCastPayload } from './summonerInput';
 import type { GameRenderer } from './renderer';
 import { ChargeHoldInput } from './chargeHoldInput';
-import {skillForKey,upgradeSkillForKey,upgradeShortcut} from './skillShortcuts';
+import {physicalLetter,skillForKey,summonerSlotForKey,upgradeSkillForKey,upgradeShortcut} from './skillShortcuts';
 import {blockGamePageZoom} from './browserGestures';
 
 export interface InputCallbacks {
@@ -161,7 +161,7 @@ export class InputController {
       this.cb.onCancelTrainingPlacement?.();
       if(this.renderer.aimedSkill){this.renderer.aimedSkill=null;return;}
       const r=this.renderer.minimapRect;
-      if(e.x>=r.x&&e.x<=r.x+r.w&&e.y>=r.y&&e.y<=r.y+r.h)return;
+      if(r.w>0&&r.h>0&&e.x>=r.x&&e.x<=r.x+r.w&&e.y>=r.y&&e.y<=r.y+r.h)return;
       this.issuePointerOrder(w);
     });
 
@@ -215,6 +215,8 @@ export class InputController {
     input.keyboard!.on('keydown',(e:KeyboardEvent)=>{
       if (!this.inGame || !this.net.connected || this.isTyping() || e.isComposing) return;
       const key = e.key.toLowerCase();
+      const letter = physicalLetter(e);
+      const isSpace = e.code === 'Space' || key === ' ';
       if(e.ctrlKey||e.metaKey||e.altKey)return;
 
       if (key === 'tab') {
@@ -223,27 +225,27 @@ export class InputController {
         return;
       }
 
-      if (e.repeat && key !== ' ') return;
-      this.keysDown.add(key);
+      if (e.repeat && !isSpace) return;
+      this.keysDown.add(isSpace ? ' ' : letter);
 
-      if (key === ' ') {
+      if (isSpace) {
         e.preventDefault();
         this.renderer.centerCameraOnPlayer();
         return;
       }
 
-      if (key === 'y') {
+      if (letter === 'y') {
         this.renderer.camLocked = !this.renderer.camLocked;
         this.cb.onCameraLockChange(this.renderer.camLocked);
         return;
       }
 
-      if (key === 's') {
+      if (letter === 's') {
         this.net.send({ type: 'stop' });
         return;
       }
 
-      if (key === 'a') {
+      if (letter === 'a') {
         this.renderer.attackMoveMode = !this.renderer.attackMoveMode;
         return;
       }
@@ -255,10 +257,10 @@ export class InputController {
         return;
       }
 
-      if(key==='d'||key==='f'){
+      const slot=summonerSlotForKey(e);
+      if(slot){
         if(e.ctrlKey||e.metaKey||e.altKey)return;
         e.preventDefault();
-        const slot=key.toUpperCase() as SummonerSlot;
         if(e.shiftKey)this.armSummoner(slot);
         else{this.renderer.aimedSkill=null;this.triggerSummoner(slot);}
         return;
@@ -284,7 +286,8 @@ export class InputController {
 
     input.keyboard!.on('keyup',(e:KeyboardEvent)=>{
       const key = e.key.toLowerCase();
-      this.keysDown.delete(key);
+      const isSpace = e.code === 'Space' || key === ' ';
+      this.keysDown.delete(isSpace ? ' ' : physicalLetter(e));
 
       if (key === 'tab' && this.inGame) {
         e.preventDefault();
@@ -340,8 +343,8 @@ export class InputController {
 
     if(skill==='Q'&&me.championId==='pantheon'&&(this.pantheonQ.holding||me.skills.Q.active))return;
     const enemy = this.renderer.findEnemyAt(w.x, w.y);
-    const shield=(me.championId==='annie'||me.championId==='morgana')&&skill==='E',leeW=me.championId==='leesin'&&skill==='W';
-    const shieldTarget=shield?this.renderer.findAllyAt(w.x,w.y):leeW?this.renderer.findAllyUnitAt(w.x,w.y):undefined;
+    const shield=(me.championId==='annie'||me.championId==='morgana')&&skill==='E',allyW=(me.championId==='leesin'||me.championId==='braum')&&skill==='W';
+    const shieldTarget=shield?this.renderer.findAllyAt(w.x,w.y):allyW?this.renderer.findAllyUnitAt(w.x,w.y):undefined;
     const leeQ=me.championId==='leesin'&&skill==='Q',mark=leeQ?me.skills.Q.markedCast:undefined;
     const akaliR=me.championId==='akali'&&skill==='R',akaliR2=akaliR&&!!me.skills.R.active;
     this.net.send({
@@ -350,7 +353,7 @@ export class InputController {
       ...(me.championId==='syndra'&&skill==='W'?{castPhase:me.skills.W.heldKind?'throw':'pickup'}:leeQ?{castPhase:mark?'lee_q2':'lee_q1'}:akaliR?{castPhase:akaliR2?'akali_r2':'akali_r1'}:{}),
       targetX: w.x,
       targetY: w.y,
-      targetId: akaliR2?undefined:mark?.targetId??(shield||leeW?shieldTarget?.id:enemy?.id),
+      targetId: akaliR2?undefined:mark?.targetId??(shield||allyW?shieldTarget?.id:enemy?.id),
     });
   }
 }

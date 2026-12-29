@@ -120,12 +120,13 @@ function bootBattle(scene:Phaser.Scene){
   });
   lobby=new LobbyManager(hudRoot,defaultWsUrl,msg=>net.send(msg),url=>net.connect(url));
   const focus=()=>net.performance.observeFocus();
-  const visibility=()=>{net.performance.observeVisibility(document.hidden);if(!document.hidden)renderer.resumePlayback();};
+  const visibility=()=>{net.performance.observeVisibility(document.hidden);renderer.fx.setSuspended(document.hidden);if(!document.hidden)renderer.resumePlayback();};
   window.addEventListener('focus',focus);window.addEventListener('blur',focus);
   document.addEventListener('visibilitychange',visibility);
   scene.events.once('shutdown',()=>{
     window.removeEventListener('focus',focus);window.removeEventListener('blur',focus);
-    document.removeEventListener('visibilitychange',visibility);net.disconnect();
+    document.removeEventListener('visibilitychange',visibility);
+    hud.destroy();lobby.destroy();training.destroy();renderer.fx.reset();net.disconnect();
   });
   net.connect(defaultWsUrl);
   return {renderer,input,net};

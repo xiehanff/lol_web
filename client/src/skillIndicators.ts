@@ -1,6 +1,7 @@
+import {drawBraumShieldPlane} from './braumEffects';
 import {drawVineAim} from './vineAim';
 import {drawLeeQ2Range} from './targetMarkArt';
-import { direction,groundLanding,groundSpellPoint,rayCircle,terrainDistance } from './aim';
+import { direction,groundLanding,groundSpellPoint,lineBridgeDistance,rayCircle,terrainDistance } from './aim';
 import { isSummonerSlot } from './summonerUi';
 import type {ActionKey,MapConfig,SnapshotMessage,SnapshotMinion,SnapshotPlayer,SkillGeometry} from './protocol';
 import type {AimPoint} from './aim';
@@ -65,12 +66,13 @@ export function drawSkillIndicators(owner:SkillIndicatorFrame,ctx:CanvasRenderin
       }else if(g.kind==='line'&&g.branchCount&&g.branchRadius){
         drawVineAim(ctx,owner.map,me,aim,g);
       }else if(g.kind==='line'){
-        const len=g.range,half=g.corridorRadius??8;
+        const len=g.wallMargin!==undefined?lineBridgeDistance(owner.map,me.x,me.y,aim.dx,aim.dy,g.range,g.wallMargin):g.range,half=g.corridorRadius??8;
         if(g.closeRadius)drawRangeCircle(ctx,mp.x,mp.y,g.closeRadius,cyan,faint);
         ctx.save();ctx.translate(mp.x,mp.y);ctx.rotate(Math.atan2(aim.dy,aim.dx));
         ctx.fillStyle=pantheonQ?'rgba(244,187,104,.18)':'rgba(79,208,232,.14)';ctx.strokeStyle=pantheonQ?'#ffcf81':cyan;ctx.lineWidth=1.6;
         ctx.fillRect(0,-half,len,half*2);ctx.strokeRect(0,-half,len,half*2);
         ctx.setLineDash([9,8]);ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(len,0);ctx.stroke();ctx.setLineDash([]);
+        if(len<g.range-1){ctx.strokeStyle='#f5b478';ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(len,-half-4);ctx.lineTo(len,half+4);ctx.stroke();}
         if(g.secondaryRange&&g.halfAngle){ctx.fillStyle='rgba(242,204,120,.12)';ctx.strokeStyle='#f2cc87';ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,g.secondaryRange,-g.halfAngle,g.halfAngle);ctx.closePath();ctx.fill();ctx.stroke();}
         ctx.restore();
         if(pantheonQ){
@@ -84,6 +86,7 @@ export function drawSkillIndicators(owner:SkillIndicatorFrame,ctx:CanvasRenderin
       }else if(g.kind==='cone'){
         const ang=Math.atan2(aim.dy,aim.dx),half=g.halfAngle??.4;
         ctx.fillStyle='rgba(79,208,232,.12)';ctx.strokeStyle=cyan;ctx.beginPath();ctx.moveTo(mp.x,mp.y);ctx.arc(mp.x,mp.y,g.range,ang-half,ang+half);ctx.closePath();ctx.fill();ctx.stroke();
+        if(g.shieldOffset!==undefined)drawBraumShieldPlane(ctx,mp.x,mp.y,ang,g,false);
       }else if(g.kind==='ground'){
         drawRangeCircle(ctx,mp.x,mp.y,g.range,cyan,faint);
         const aimPoint=owner.mouseInCanvas?cursor:{x:me.x+aim.dx*g.range,y:me.y+aim.dy*g.range};
@@ -109,9 +112,11 @@ export function drawSkillIndicators(owner:SkillIndicatorFrame,ctx:CanvasRenderin
             if(markedUnit){const pos=owner.interp.get(markedUnit.id)??markedUnit;const inRange=Math.hypot(pos.x-me.x,pos.y-me.y)<=marked.range+markedUnit.radius;drawRangeCircle(ctx,pos.x,pos.y,markedUnit.radius+8,inRange?'#def5ff':'#ff867f','rgba(150,220,255,.12)');}
           }
         }
-        if(g.kind==='target'&&(((me.championId==='annie'||me.championId==='morgana')&&skill==='E')||(me.championId==='leesin'&&skill==='W'))){
+        if(g.kind==='target'&&(((me.championId==='annie'||me.championId==='morgana')&&skill==='E')||((me.championId==='leesin'||me.championId==='braum')&&skill==='W'))){
           const ally=owner.ally??me;const pos=owner.interp.get(ally.id)??ally;
-          drawRangeCircle(ctx,pos.x,pos.y,ally.radius+6,Math.hypot(pos.x-me.x,pos.y-me.y)<=g.range+ally.radius?'#bae6fd':'#ff867f','transparent');
+          const immobilized=!!me.statuses?.some(s=>s.kind==='root'||s.kind==='knockback')||me.ccType==='root'||me.ccType==='knockback';
+          const canDashAlly=skill!=='W'||ally.id===me.id||!immobilized;
+          drawRangeCircle(ctx,pos.x,pos.y,ally.radius+6,canDashAlly&&Math.hypot(pos.x-me.x,pos.y-me.y)<=g.range+ally.radius?'#bae6fd':'#ff867f','transparent');
         }else if(g.kind==='target'&&enemy){
           const valid=(!summoner||summoner.id!=='exhaust'||target?.kind==='player')&&(!summoner?.markedCast||enemy.id===summoner.markedCast.targetId)&&!owner.snapshot.structures.some(s=>s.id===enemy.id)&&(!(['vi','garen','leesin'].includes(me.championId)&&skill==='R'||me.championId==='leona'&&skill==='E')||target?.kind==='player');
           const range=marked?.targetId===enemy.id?marked.range:g.range;

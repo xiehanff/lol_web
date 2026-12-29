@@ -25,11 +25,15 @@ export function render(owner: GameRenderer, dt: number, keysDown: Set<string>): 
       owner.interp.set(me.id,predicted);
     }
     if (owner.camLocked && me) {
-      const mp = owner.interp.get(me.id) ?? me;
-      const targetX = mp.x - w / owner.zoom / 2;
-      const targetY = mp.y - h / owner.zoom / 2 + 65;
-      owner.camX += (targetX - owner.camX) * (1 - Math.exp(-dt * 10));
-      owner.camY += (targetY - owner.camY) * (1 - Math.exp(-dt * 10));
+      if (!owner.cameraInitialized) {
+        owner.centerCameraOnPlayer();
+      } else {
+        const mp = owner.interp.get(me.id) ?? me;
+        const targetX = mp.x - w / owner.zoom / 2;
+        const targetY = mp.y - h / owner.zoom / 2 + 65;
+        owner.camX += (targetX - owner.camX) * (1 - Math.exp(-dt * 10));
+        owner.camY += (targetY - owner.camY) * (1 - Math.exp(-dt * 10));
+      }
     } else if (!owner.camLocked && !keysDown.has(' ') && owner.mouseInCanvas) {
       const edge = 28;
       const mm=owner.minimapRect;
@@ -137,6 +141,8 @@ export function render(owner: GameRenderer, dt: number, keysDown: Set<string>): 
       if(visible(ip.x,ip.y))owner.layers.actor(p.id,ip.x,ip.y,224,240,186,ctx=>owner.drawChampion(ctx,p.id===owner.localPlayerId?owner.localPrediction.pose(p):p,ip));
     }
     owner.layers.finish();
+    owner.fx.update(dt,{left:originX,right:originX+w/owner.zoom,top:originY,bottom:originY+h/owner.zoom},
+      owner.snapshot.projectiles,owner.snapshot.zones??[],owner.interp);
     ctx=owner.layers.foreground.texture.context;
     ctx.save();ctx.scale(owner.zoom,owner.zoom);ctx.translate(owner.renderOriginX,owner.renderOriginY);
 

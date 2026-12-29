@@ -1,3 +1,4 @@
+import type {BattleClientMessage} from './clientMessages';
 import type {MapConfig,PredictionState,SnapshotPlayer,SnapshotStructure} from './protocol';
 import type {Position} from './positionInterpolator';
 type Point={x:number;y:number};
@@ -21,7 +22,7 @@ export class LocalMovementPrediction {
   private lastAuthority?:Point;
   private direction?:number;
   reset():void{this.pending=undefined;this.state=undefined;this.shown=undefined;this.age=0;this.lastAlive=undefined;this.lastAuthority=undefined;this.direction=undefined;}
-  input(data:Record<string,unknown>,seq:number):void{
+  input(data:BattleClientMessage,seq:number):void{
     if(data.type==='move'&&typeof data.x==='number'&&typeof data.y==='number'){
       this.pending={seq,target:{x:data.x,y:data.y},kind:'move',age:0};
     }else if(data.type==='stop')this.pending={seq,target:null,kind:'stop',age:0};

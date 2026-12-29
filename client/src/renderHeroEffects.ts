@@ -46,7 +46,7 @@ export function drawHeroProjectile(owner:GameRenderer,ctx:CanvasRenderingContext
   }
   ctx.translate(p.x,p.y);ctx.rotate(Math.atan2(p.vy,p.vx));
   if(drawVeigarProjectile(ctx,p,owner.animClock))return;
-  drawProjectileDetail(ctx,p,owner.animClock);
+  if(visual!=='morgana_q'&&visual!=='braum_r')drawProjectileDetail(ctx,p,owner.animClock);
   if(drawSummonerProjectile(ctx,p)||drawRosterProjectile(ctx,p)||drawExpandedProjectile(ctx,p))return;
   if(visual==='blitz_hook'){
     ctx.fillStyle='#233345';ctx.fillRect(-r,-r,r*2,r*2);

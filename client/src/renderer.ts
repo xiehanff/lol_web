@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { SoundEngine } from './audio';
 import { BattleLayers } from './battleLayers';
+import {FxSystem} from './fx/fxSystem';
 import { MapRenderer } from './mapRenderer';
 import {LocalMovementPrediction} from './localMovementPrediction';
 import { PositionInterpolator } from './positionInterpolator';
@@ -64,6 +65,7 @@ export class GameRenderer {
   canvas: HTMLCanvasElement;
   private readonly camera:Phaser.Cameras.Scene2D.Camera;
   readonly layers:BattleLayers;
+  readonly fx:FxSystem;
   private readonly scene:Phaser.Scene;
   mapRenderer = new MapRenderer();
   audio: SoundEngine;
@@ -76,6 +78,7 @@ export class GameRenderer {
   public camX = 0;
   public camY = 0;
   public camLocked = true;
+  public cameraInitialized = false;
   public attackMoveMode = false;
   public hoveredSkill: ActionKey | null = null;
   public aimedSkill: ActionKey | null = null;
@@ -85,7 +88,7 @@ export class GameRenderer {
   renderOriginY = 0;
   public mouseScreenX = 0;
   public mouseScreenY = 0;
-  public minimapRect = { x: 0, y: 0, w: 230, h: 66 };
+  public minimapRect = { x: 0, y: 0, w: 0, h: 0 };
 
   interp = new Map<string, InterpPos>();
   positionInterpolator = new PositionInterpolator();
@@ -103,6 +106,7 @@ export class GameRenderer {
     this.scene=scene;this.canvas=scene.game.canvas;this.audio=audio;
     this.camera=scene.cameras.main;this.camera.setZoom(this.zoom).setRoundPixels(false);
     this.layers=new BattleLayers(scene);
+    this.fx=new FxSystem(scene);
     this.applyCamera();
   }
 
@@ -139,13 +143,14 @@ export class GameRenderer {
     const p = this.interp.get(me.id) ?? me;
     this.camX = p.x - this.viewW / this.zoom / 2;
     this.camY = p.y - this.viewH / this.zoom / 2 + 42;
+    this.cameraInitialized = true;
     this.clampCamera();this.applyCamera();
   }
 
   panCameraByMinimap(sx: number, sy: number): boolean {
     if (!this.map) return false;
     const r = this.minimapRect;
-    if (sx < r.x || sx > r.x + r.w || sy < r.y || sy > r.y + r.h) return false;
+    if (r.w <= 0 || r.h <= 0 || sx < r.x || sx > r.x + r.w || sy < r.y || sy > r.y + r.h) return false;
     const rx = (sx - r.x) / r.w;
     const ry = (sy - r.y) / r.h;
     this.camLocked = false;
@@ -166,7 +171,8 @@ export class GameRenderer {
   }
 
   resetSession():void{
-    this.snapshot=null;this.map=null;this.localPlayerId=null;
+    this.snapshot=null;this.map=null;this.localPlayerId=null;this.fx.reset();
+    this.camX=0;this.camY=0;this.cameraInitialized=false;this.minimapRect={x:0,y:0,w:0,h:0};
     this.interp.clear();this.positionInterpolator=new PositionInterpolator();
     this.lastEffectId=0;this.localPrediction.reset();this.activeVfx=[];this.floatingTexts=[];this.ripples=[];
     this.aimedSkill=null;this.hoveredSkill=null;this.hoveredEnemyId=null;this.attackMoveMode=false;
@@ -188,7 +194,7 @@ export class GameRenderer {
   }
 
   onSnapshot(snap: SnapshotMessage): void {
-    if(this.snapshot&&snap.tick<this.snapshot.tick){this.localPrediction.reset();}
+    if(this.snapshot&&snap.tick<this.snapshot.tick){this.localPrediction.reset();this.fx.reset();}
     this.snapshot = snap;
     const me=this.getLocalPlayer();
     if(me)this.localPrediction.observe(snap.prediction,snap.inputAck??0,me);
@@ -222,7 +228,7 @@ export class GameRenderer {
     // Both regular frames and fallback event packets use the same sequence.
     for(const eff of effects){
       if(eff.id<=this.lastEffectId)continue;
-      this.lastEffectId=eff.id;this.handleVfxEvent(eff);
+      this.lastEffectId=eff.id;this.fx.queue(eff);this.handleVfxEvent(eff);
     }
   }
 
@@ -234,7 +240,7 @@ export class GameRenderer {
   }
 
   findAllyAt(wx:number,wy:number):SnapshotPlayer|undefined{
-    return this.snapshot?.players.filter(p=>p.alive&&p.team===this.localTeam).map(p=>{
+    return this.snapshot?.players.filter(p=>p.alive&&p.team===this.localTeam&&!p.untargetable).map(p=>{
       const ip=this.interp.get(p.id)??p;
       return{p,d:Math.hypot(wx-ip.x,wy-(ip.y-35-ip.z))};
     }).filter(t=>t.d<=t.p.radius+25).sort((a,b)=>a.d-b.d)[0]?.p;
@@ -304,8 +310,9 @@ export class GameRenderer {
     shield: number,
     w: number,
     color: string,
-    segmented = false
-  ): void { return renderActors.drawUnitBar(this, ctx, centerX, y, hp, maxHp, shield, w, color, segmented); }
+    segmented = false,
+    magicShield = 0
+  ): void { return renderActors.drawUnitBar(this, ctx, centerX, y, hp, maxHp, shield, w, color, segmented, magicShield); }
 
   drawVfx(ctx: CanvasRenderingContext2D, dt: number): void { return renderEffects.drawVfx(this, ctx, dt); }
 

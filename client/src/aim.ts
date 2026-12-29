@@ -13,6 +13,14 @@ export function rayCircle(x:number,y:number,dx:number,dy:number,cx:number,cy:num
   const discriminant=projection*projection-c;
   return discriminant<0?null:projection-Math.sqrt(discriminant);
 }
+export function lineBridgeDistance(map:Pick<MapConfig,'bridgeLeft'|'bridgeRight'|'bridgeTop'|'bridgeBottom'>,x:number,y:number,dx:number,dy:number,range:number,margin=0):number{
+  let distance=range;
+  if(dx>1e-9)distance=Math.min(distance,(map.bridgeRight-margin-x)/dx);
+  if(dx< -1e-9)distance=Math.min(distance,(map.bridgeLeft+margin-x)/dx);
+  if(dy>1e-9)distance=Math.min(distance,(map.bridgeBottom-margin-y)/dy);
+  if(dy< -1e-9)distance=Math.min(distance,(map.bridgeTop+margin-y)/dy);
+  return Math.max(0,distance);
+}
 export function terrainDistance(map:MapConfig,structures:SnapshotStructure[],p:Pick<SnapshotPlayer,'x'|'y'|'radius'>,dx:number,dy:number,length:number):number {
   const {x,y,radius:r}=p;let end=length;
   if(dx>0)end=Math.min(end,(map.bridgeRight-r-x)/dx);
