@@ -39,7 +39,8 @@ input {
   width: 100vw;
   height: 100vh;
   cursor: crosshair;
-  image-rendering: pixelated;
+  /* Phaser sets an inline pixelated style; keep texture-level filtering, not CSS pixel enlargement. */
+  image-rendering: auto !important;
   touch-action: none;
 }
 

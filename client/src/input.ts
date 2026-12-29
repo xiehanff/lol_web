@@ -110,32 +110,34 @@ export class InputController {
     input.on('gameover',()=>{this.renderer.mouseInCanvas=true;});
     input.on('gameout',()=>{this.renderer.mouseInCanvas=false;this.draggingMinimap=false;});
     input.on('pointermove',(e:Phaser.Input.Pointer)=>{
+      const x=e.x/this.renderer.rasterDensity,y=e.y/this.renderer.rasterDensity;
       this.renderer.mouseInCanvas = true;
-      this.renderer.mouseScreenX = e.x;
-      this.renderer.mouseScreenY = e.y;
+      this.renderer.mouseScreenX = x;
+      this.renderer.mouseScreenY = y;
       if (!this.inGame) return;
 
       if (this.draggingMinimap) {
-        this.renderer.panCameraByMinimap(e.x, e.y);
+        this.renderer.panCameraByMinimap(x, y);
         return;
       }
 
       const me = this.renderer.getLocalPlayer();
       if (me&&(me.championId==='vi'&&(this.viQ.holding||me.viQCharge?.active)||me.championId==='pantheon'&&this.pantheonQ.holding)) {
-        const w = this.renderer.screenToWorld(e.x, e.y);
+        const w = this.renderer.screenToWorld(x, y);
         this.net.send({ type: 'cast_aim', targetX: w.x, targetY: w.y });
       }
     });
 
     input.on('pointerdown',(e:Phaser.Input.Pointer)=>{
+      const x=e.x/this.renderer.rasterDensity,y=e.y/this.renderer.rasterDensity;
       if (!this.inGame||!this.net.connected||(e.button!==0&&e.button!==2)) return;
       this.renderer.mouseInCanvas=true;
-      this.renderer.mouseScreenX=e.x;this.renderer.mouseScreenY=e.y;
-      const w = this.renderer.screenToWorld(e.x, e.y);
+      this.renderer.mouseScreenX=x;this.renderer.mouseScreenY=y;
+      const w = this.renderer.screenToWorld(x, y);
 
       if (e.button === 0) {
         // Minimap click pan
-        if (this.renderer.panCameraByMinimap(e.x, e.y)) {
+        if (this.renderer.panCameraByMinimap(x, y)) {
           this.draggingMinimap = true;
           this.cb.onCameraLockChange(false);
           return;
@@ -161,7 +163,7 @@ export class InputController {
       this.cb.onCancelTrainingPlacement?.();
       if(this.renderer.aimedSkill){this.renderer.aimedSkill=null;return;}
       const r=this.renderer.minimapRect;
-      if(r.w>0&&r.h>0&&e.x>=r.x&&e.x<=r.x+r.w&&e.y>=r.y&&e.y<=r.y+r.h)return;
+      if(r.w>0&&r.h>0&&x>=r.x&&x<=r.x+r.w&&y>=r.y&&y<=r.y+r.h)return;
       this.issuePointerOrder(w);
     });
 

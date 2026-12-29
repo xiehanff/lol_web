@@ -1,7 +1,7 @@
 /// <reference types="vite/client" />
 import Phaser from 'phaser';
 import {loadViV2Art} from './viV2Sprite';
-import {loadHeroV2Art} from './heroV2Sprites';
+import {loadHeroV2Art,syncHeroDetails} from './heroV2Sprites';
 import {ArtLabSession} from './artLab/session';
 import type {ChampionId} from './protocol';
 import { SoundEngine } from './audio';
@@ -12,6 +12,9 @@ import { DevPanel } from './devPanel';
 import { NetworkClient } from './network';
 import { GameRenderer } from './renderer';
 import './style.css';
+import {renderDensity} from './renderResolution';
+// Size for the largest ordinary resize/fullscreen on this display.
+const rasterDensity=renderDensity(Math.max(window.innerWidth,screen.availWidth),Math.max(window.innerHeight,screen.availHeight));
 
 class BattleScene extends Phaser.Scene {
   private battleRenderer!:GameRenderer;
@@ -30,16 +33,16 @@ class BattleScene extends Phaser.Scene {
 
 function bootBattle(scene:Phaser.Scene){
   const hudRoot=document.getElementById('hud-root') as HTMLElement;
-  const audio=new SoundEngine(),renderer=new GameRenderer(scene,audio);
+  const audio=new SoundEngine(),renderer=new GameRenderer(scene,audio,rasterDensity);
   const labParams=import.meta.env.DEV&&import.meta.env.VITE_ART_LAB==='1'?new URLSearchParams(location.search):null;
   const labHero=labParams?.get('artLab') as ChampionId|null|undefined;
   const defaultWsUrl=labHero?`ws://${location.host}/art-lab-ws`:NetworkClient.getDefaultUrl();
   let artLab:ArtLabSession|undefined;
   let input!:InputController,hud!:HudManager,training!:DevPanel,lobby!:LobbyManager;
-  let leavePending=false;
+  let leavePending=false,detailRoster='';
 
   const resetBattle=()=>{
-    leavePending=false;training.reset();input.resetSession();renderer.resetSession();hud.leaveGame();lobby.show();
+    leavePending=false;detailRoster='';void syncHeroDetails([]);training.reset();input.resetSession();renderer.resetSession();hud.leaveGame();lobby.show();
   };
   const net=new NetworkClient({
     onStatus(status){
@@ -98,6 +101,8 @@ function bootBattle(scene:Phaser.Scene){
           if(!input.inGame)return;
           renderer.onSnapshot(msg);input.syncSnapshot(msg.inputAck);
           const me=renderer.getLocalPlayer();
+          const ids=[...new Set([...(me?[me.championId]:[]),...msg.players.filter(p=>!p.trainingDummy).map(p=>p.championId)])];
+          const signature=ids.join(',');if(signature!==detailRoster){detailRoster=signature;void syncHeroDetails(ids);}
           hud.updateGameHud(msg,me);training.update(msg,me);return;
         }
       }}finally{artLab?.receive(msg);}
@@ -147,15 +152,18 @@ function bootBattle(scene:Phaser.Scene){
   return {renderer,input,net};
 }
 
-void Promise.all([loadViV2Art(),loadHeroV2Art()]).then(([ok])=>{
-  if(!ok)console.warn('Vi V2 atlas unavailable; using V1 sprite fallback.');
-  new Phaser.Game({
+void Promise.all([loadViV2Art(),loadHeroV2Art()]).then(([viOk,rosterOk])=>{
+  if(!viOk||!rosterOk)console.warn('Some V2 sprites are unavailable; using temporary missing texture markers.');
+  const game=new Phaser.Game({
   type:Phaser.CANVAS,
   canvas:document.getElementById('game-canvas') as HTMLCanvasElement,
-  width:window.innerWidth,height:window.innerHeight,
+  width:Math.round(window.innerWidth*rasterDensity),height:Math.round(window.innerHeight*rasterDensity),
   backgroundColor:'#071222',
   pixelArt:true,
-  scale:{mode:Phaser.Scale.RESIZE},
+  scale:{mode:Phaser.Scale.NONE,zoom:1/rasterDensity},
   scene:[BattleScene],
 });
+  const resize=()=>game.scale.resize(Math.round(window.innerWidth*rasterDensity),Math.round(window.innerHeight*rasterDensity));
+  game.events.once(Phaser.Core.Events.READY,()=>window.addEventListener('resize',resize));
+  game.events.once(Phaser.Core.Events.DESTROY,()=>window.removeEventListener('resize',resize));
 });

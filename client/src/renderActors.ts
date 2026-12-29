@@ -11,7 +11,7 @@ import {drawMissFortuneV2Aura} from './missFortuneV2Art';
 import {drawPantheonChargeAura} from './pantheonV2Effects';
 import {drawVayneV2Aura,drawVayneSilverStacks} from './vayneV2Art';
 import {drawXinV2Aura} from './xinV2Effects';
-import {directionOf} from './heroArtVersion';
+import {directionOf} from './heroArtFrames';
 import {drawViV2Aura,drawViV2StackBadge} from './viV2Effects';
 import {drawBraumStackBadge} from './braumEffects';
 import {dashPose,drawDashTrail,drawDashSprite} from './dashMotionArt';
@@ -39,7 +39,7 @@ export function drawMinion(owner: GameRenderer, ctx: CanvasRenderingContext2D, m
     const flipX = Math.cos(m.facing) < 0;
     const strike=Math.max(0,1-(m.attackProgress??1));
     const pose:HeroPose=strike>.25?'attack':(['walk1','walk2','walk3','walk4'] as const)[Math.floor(owner.animClock*8)%4];
-    const sprite = m.summon?getTibbersSprite(m.team,pose,flipX,directionOf(m.facing)):getMinionSprite(m.team,m.kind,flipX,2);
+    const sprite = m.summon?getTibbersSprite(m.team,pose,flipX,directionOf(m.facing),owner.rasterDensity):getMinionSprite(m.team,m.kind,flipX,2);
     const size=m.radius*(m.summon?3.05:2.25);
     const reach=m.kind==='melee'?Math.sin(strike*Math.PI*.75)*m.radius*.52:0;
     const dx=Math.cos(m.facing)*reach,dy=Math.sin(m.facing)*reach;
@@ -51,7 +51,7 @@ export function drawMinion(owner: GameRenderer, ctx: CanvasRenderingContext2D, m
     ctx.ellipse(ip.x, ip.y + 8, m.radius*.78, m.radius*.30, 0, 0, Math.PI * 2);
     ctx.fill();
 
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = !!m.summon;ctx.imageSmoothingQuality='high';
     ctx.drawImage(sprite, Math.round(ip.x - size/2+dx), Math.round(ip.y - size/2 - ip.z - 4+dy),Math.round(size),Math.round(size));
     if(m.kind==='melee'&&strike>.25){
       ctx.save();ctx.translate(ip.x,ip.y-5-ip.z);ctx.rotate(m.facing);
@@ -84,7 +84,8 @@ export function drawMinion(owner: GameRenderer, ctx: CanvasRenderingContext2D, m
 
 export function drawChampion(owner: GameRenderer, ctx: CanvasRenderingContext2D, p: SnapshotPlayer, ip: InterpPos): void {
     const isMe = p.id === owner.localPlayerId;
-    if(!p.alive){const fallen=getChampionSprite(p.championId,p.themeColor,'death',Math.cos(p.facing)<0,2.55,false,0,directionOf(p.facing));ctx.drawImage(fallen,ip.x-fallen.width/2,ip.y-fallen.height*.65);return;}
+    const density=p.trainingDummy?1:owner.rasterDensity;
+    if(!p.alive){const fallen=getChampionSprite(p.championId,p.themeColor,'death',Math.cos(p.facing)<0,2.55*density,false,0,directionOf(p.facing));const w=fallen.width/density,h=fallen.height/density;ctx.drawImage(fallen,ip.x-w/2,ip.y-h*.65,w,h);return;}
     const pantheonCharging=p.championId==='pantheon'&&!!p.skills.Q.active;
     const facing=pantheonCharging?p.skills.Q.aimAngle??p.facing:(p.championId==='lucian'||p.championId==='missfortune')&&p.skills.R.active?p.skills.R.aimAngle??p.facing:p.championId==='pantheon'&&p.skills.E.active?p.skills.E.aimAngle??p.facing:p.facing;
     const guardFacing=p.championId==='braum'&&p.skills.E.active?p.skills.E.aimAngle??facing:facing;
@@ -123,7 +124,7 @@ export function drawChampion(owner: GameRenderer, ctx: CanvasRenderingContext2D,
     const bladeGlow=p.championId==='masteryi'&&p.skills.E.active?1+Math.floor(owner.animClock*8)%2:0;
     const empowered=(p.championId==='lucian'&&p.skills.passiveActive)||(p.championId==='jinx'&&!!p.skills.Q.active)||(p.championId==='tryndamere'&&!!p.skills.R.active)||(p.championId==='pantheon'&&!!(p.skills.passiveActive||p.skills.W.active||p.skills.E.active))||(p.championId==='masteryi'&&!!p.skills.E.active)||(p.championId==='leona'&&!!p.skills.Q.active)||(p.championId==='akali'&&p.skills.passiveActive)||(p.championId==='maokai'&&p.skills.passiveActive)||(p.championId==='syndra'&&p.skills.passiveActive)||(p.championId==='veigar'&&p.skills.passiveActive)||(p.championId==='braum'&&!!p.skills.E.active)||(p.championId==='vi'&&!!(p.viEEmpowered||p.viEAttack))||(p.championId==='garen'&&!!p.skills.Q.active)||(p.championId==='morgana'&&!!p.skills.R.active)||(p.championId==='vayne'&&p.vayneQEmpowered)||(p.championId==='xinzhao'&&!!p.skills.Q.active);
     const spriteDirection=directionOf(p.championId==='vi'?viFacing:p.championId==='lucian'||p.championId==='vayne'?p.dashAngle??guardFacing:syndraCast?.facing??veigarCast?.facing??guardFacing);
-    const sprite=p.trainingDummy?getTrainingDummySprite():getChampionSprite(p.championId,p.themeColor,frame,flipX,scale,empowered,bladeGlow,spriteDirection);
+    const sprite=p.trainingDummy?getTrainingDummySprite():getChampionSprite(p.championId,p.themeColor,frame,flipX,scale*density,empowered,bladeGlow,spriteDirection);
 
     ctx.save();
 
@@ -158,13 +159,14 @@ export function drawChampion(owner: GameRenderer, ctx: CanvasRenderingContext2D,
       ctx.globalAlpha = 0.42;
     }
 
-    ctx.imageSmoothingEnabled = false;
+    ctx.imageSmoothingEnabled = !p.trainingDummy;ctx.imageSmoothingQuality='high';
     const rolling=p.dashKind==='vayne_q';
     const meleeAttack=!(p.ranged??p.championId==='vayne')&&p.anim==='attack';
     const lunge=meleeAttack?(frame==='attack'||frame==='castE'?13:frame==='windup'?-5:0):0;
-    const spriteX=Math.round(ip.x - sprite.width / 2+Math.cos(p.facing)*lunge),spriteY=Math.round(ip.y - sprite.height * (rolling?.80:.91) - ip.z + 4+Math.sin(p.facing)*lunge);
-    if(p.dashKind)drawDashSprite(ctx,p,sprite,spriteX,spriteY);
-    else ctx.drawImage(sprite,spriteX,spriteY);
+    const spriteW=sprite.width/density,spriteH=sprite.height/density;
+    const spriteX=ip.x-spriteW/2+Math.cos(p.facing)*lunge,spriteY=ip.y-spriteH*(rolling?.80:.91)-ip.z+4+Math.sin(p.facing)*lunge;
+    if(p.dashKind)drawDashSprite(ctx,p,sprite,spriteX,spriteY,spriteW,spriteH);
+    else ctx.drawImage(sprite,spriteX,spriteY,spriteW,spriteH);
     if(pantheonCharging&&frame==='charge')drawPantheonChargeAura(ctx,ip.x,ip.y,p.skills.Q.aimAngle??p.facing,p.skills.Q.chargeRatio??0,owner.animClock);
     drawSyndraCarry(ctx,p,ip,owner.animClock,flipX);
     // Small ground accents and weapon flashes communicate action without obscuring hitboxes.

@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {directionOf,heroArtVersion,viFrameColumn,ART_DIRECTIONS} from '../src/heroArtVersion.ts';
-test('Vi is the only V2 hero and directions are independent of mirror',()=>{
-  assert.equal(heroArtVersion('vi'),'v2');assert.equal(heroArtVersion('vayne'),'v1');
+import {directionOf,viFrameColumn,ART_DIRECTIONS} from '../src/heroArtFrames.ts';
+test('Hero directions are independent of mirror',()=>{
   assert.deepEqual(ART_DIRECTIONS,['down','right','up','left']);
   assert.deepEqual([0,Math.PI/2,Math.PI,-Math.PI/2].map(directionOf),['right','down','left','up']);
   assert.equal(directionOf(Math.PI*2),'right');assert.equal(directionOf(NaN),'down');

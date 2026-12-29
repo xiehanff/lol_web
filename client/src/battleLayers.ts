@@ -16,7 +16,7 @@ export class BattleLayers {
   readonly foreground:Surface;
   private mapImage:Phaser.GameObjects.Image|null=null;
   private mapCanvas:HTMLCanvasElement|null=null;
-  constructor(private readonly scene:Phaser.Scene){
+  constructor(private readonly scene:Phaser.Scene,private readonly density=1){
     this.ground=this.make('battle-ground',1,1,-1000);
     this.foreground=this.make('battle-foreground',1,1,10000);
   }
@@ -35,26 +35,29 @@ export class BattleLayers {
   begin(x:number,y:number,w:number,h:number,zoom:number):void{
     this.seen.clear();
     for(const s of [this.ground,this.foreground]){
-      if(s.width!==w||s.height!==h){
-        s.texture.setSize(w,h);s.width=w;s.height=h;
+      const density=s===this.foreground?this.density:1;
+      const rw=Math.round(w*density),rh=Math.round(h*density);
+      if(s.width!==rw||s.height!==rh){
+        s.texture.setSize(rw,rh);s.width=rw;s.height=rh;
       }
       s.image.setPosition(x,y).setDisplaySize(w/zoom,h/zoom);
       const ctx=s.texture.context;
-      ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,w,h);
-      ctx.imageSmoothingEnabled=false;
+      ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,rw,rh);
+      ctx.setTransform(density,0,0,density,0,0);ctx.imageSmoothingEnabled=false;
     }
   }
-  actor(id:string,x:number,y:number,width:number,height:number,foot:number,paint:(ctx:CanvasRenderingContext2D)=>void):void{
+  actor(id:string,x:number,y:number,width:number,height:number,foot:number,paint:(ctx:CanvasRenderingContext2D)=>void,smooth=false):void{
     this.seen.add(id);
     const key='battle-actor:'+id;
+    const density=smooth?this.density:1,rw=Math.round(width*density),rh=Math.round(height*density);
     let s=this.actors.get(id);
-    if(s&&(s.width!==width||s.height!==height)){
+    if(s&&(s.width!==rw||s.height!==rh)){
       s.image.destroy();this.scene.textures.remove(key);this.actors.delete(id);s=undefined;
     }
-    if(!s){s=this.make(key,width,height,y);this.actors.set(id,s);}
-    s.image.setPosition(x-width/2,y-foot).setDepth(y).setVisible(true);
+    if(!s){s=this.make(key,rw,rh,y);s.texture.setFilter(smooth?Phaser.Textures.FilterMode.LINEAR:Phaser.Textures.FilterMode.NEAREST);this.actors.set(id,s);}
+    s.image.setPosition(x-width/2,y-foot).setDisplaySize(width,height).setDepth(y).setVisible(true);
     const ctx=s.texture.context;
-    ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,width,height);ctx.imageSmoothingEnabled=false;
+    ctx.setTransform(1,0,0,1,0,0);ctx.clearRect(0,0,rw,rh);ctx.setTransform(density,0,0,density,0,0);ctx.imageSmoothingEnabled=false;
     ctx.translate(width/2-x,foot-y);
     paint(ctx);
     ctx.setTransform(1,0,0,1,0,0);

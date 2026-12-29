@@ -1,4 +1,4 @@
-"""Build four-direction 64px atlas from three supplied image-generated sheets.
+"""Build four-direction 64px logical atlas at 2x density from three supplied image-generated sheets.
 
 Requires Pillow only. Pixel grid, common source scale, and fixed row foot anchors
 are intentional. Connected alpha ownership handles art crossing a grid line.
@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "art-source/vi-v2"
 OUT = ROOT / "client/public/art/vi-v2"
 CELL = 64
+DENSITY = 2
 DIRECTIONS = ("down", "right", "up", "left")
 POSES = (("idle", "legacyWalk1", "legacyWalk3", "attack"), ("charge", "dashQ", "castE", "dashR"), ("walk1", "walk2", "walk3", "walk4"))
 
@@ -60,13 +61,13 @@ def load(name):
         frames.append((frame,(left,top,right,bottom)))
     return im.size, frames
 
-def build():
+def build(density=DENSITY,detail=False):
     loaded = [load(name) for name in ("base","actions","walk")]
     heights = [f.height for f,b in loaded[0][1]]
     scale = 51 / median(heights)
     # Both source sheets share one camera/scale. Fixed root for each row,
     # preserving intentional crouch and uppercut extent rather than filling cell.
-    atlas = Image.new("RGBA",(CELL*12,CELL*4))
+    atlas = Image.new("RGBA",(CELL*12*density,CELL*4*density))
     for group, ((w,h),frames) in enumerate(loaded):
         # Gait sheet may have a different raw pixel scale: preserve one
         # scale for all 16 walk frames, matched to the accepted master height.
@@ -74,16 +75,16 @@ def build():
         row_feet = [median(frames[r*4+c][1][3] for c in range(4)) for r in range(4)]
         for i,(frame,(l,t,r,b)) in enumerate(frames):
             row,col = divmod(i,4)
-            target = frame.resize((round(frame.width*sheet_scale),round(frame.height*sheet_scale)),Image.Resampling.LANCZOS)
-            # Native alpha -> binary sharp pixels; no chroma key or painted shadow.
-            target.putalpha(target.getchannel('A').point(lambda a:255 if a>=128 else 0))
+            width,height = round(frame.width*sheet_scale),round(frame.height*sheet_scale)
+            target = frame.resize((width*density,height*density),Image.Resampling.LANCZOS)
             x = round(32+(l-(col+.5)*w/4)*sheet_scale)
             y = round(59+(t-row_feet[row])*sheet_scale)
-            if x<0 or y<0 or x+target.width>CELL or y+target.height>CELL:
+            if x<0 or y<0 or x+width>CELL or y+height>CELL:
                 raise ValueError(f"{group}/{row}/{col} exceeds fixed canvas: {x},{y},{target.size}")
-            atlas.alpha_composite(target,((group*4+col)*CELL+x,row*CELL+y))
+            atlas.alpha_composite(target,(((group*4+col)*CELL+x)*density,(row*CELL+y)*density))
     OUT.mkdir(parents=True,exist_ok=True)
-    atlas.save(OUT/"atlas.png",optimize=True)
+    if detail: atlas.save(OUT/"detail.webp",lossless=True,method=3)
+    else: atlas.save(OUT/"atlas.png",optimize=True)
     print(f"48 frames | {CELL}px | {atlas.size} | scale={scale:.4f}")
 
 if __name__ == "__main__":

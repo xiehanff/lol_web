@@ -13,9 +13,9 @@ import {drawMorganaProjectile,drawMorganaZone} from './morganaEffects';
 import {drawJinxWProjectile,drawJinxWGuide} from './jinxWArt';
 import {drawAkaliRing,drawAkaliAura} from './akaliEffects';
 import {drawSyndraThrow} from './syndraCarryArt';
-import {rosterArtIds} from './rosterHeroArt';
+const effectHeroIds=['missfortune','jinx','tryndamere','pantheon','syndra','veigar','akali','masteryi','maokai','leona','morgana','braum'] as const;
 
-const owns=(name:string)=>rosterArtIds.some(id=>name.startsWith(id+'_'));
+const owns=(name:string)=>effectHeroIds.some(id=>name.startsWith(id+'_'));
 function circle(ctx:CanvasRenderingContext2D,x:number,y:number,r:number,fill?:string,stroke?:string,width=2){
   if(r<=0)return;
   ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);

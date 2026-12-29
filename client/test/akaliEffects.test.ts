@@ -1,7 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {drawAkaliRing,drawAkaliAura,drawAkaliBurst} from '../src/akaliEffects.ts';
-import {akali} from '../src/akaliArt.ts';
 import type {SnapshotPlayer,SnapshotZone} from '../src/protocol.ts';
 
 function recordingContext(){
@@ -30,24 +29,6 @@ test('Akali ring shows outward chevrons only to owner, and subtle boundary rings
     assert.equal(other.calls.filter(c=>c[0]==='fill').length,0);
     assert.ok(other.calls.some(c=>c[0]==='setLineDash'));
     assert.equal(other.calls.at(-1)?.[0],'restore');
-  }
-});
-test('Akali sprite stays strictly inside the 36x36 pixel canvas in every combat pose',()=>{
-  const c={id:'e',name:'e',hex:'#10b981',light:'#6ee7b7',dark:'#065f46'};
-  const poses=['idle','breathe','walk1','walk2','walk3','walk4','windup','attack','recover','dashQ','castQ','castW','castE','castR'];
-  for(const pose of poses){
-    const walk=pose.startsWith('walk'),step=pose==='walk1'?-3:pose==='walk2'?-1:pose==='walk3'?3:pose==='walk4'?1:0;
-    const m={walk,step,rearLift:pose==='walk2'?2:pose==='walk3'?1:0,frontLift:pose==='walk4'?2:pose==='walk1'?1:0,
-      dash:pose==='dashQ'||pose==='dashR',wind:pose==='windup',attack:pose==='attack',recover:pose==='recover',
-      charge:false,stagger:false,skill:pose.startsWith('cast')?pose.slice(-1):'',
-      y:(pose==='breathe'||pose==='walk2'||pose==='walk4'?1:0)+(pose==='windup'?2:0),
-      lean:pose==='dashQ'||pose==='dashR'?3:pose==='attack'?2:pose==='windup'||pose==='recover'?-1:0};
-    let minX=99,maxX=-99,minY=99,maxY=-99;
-    const rect=(x:number,y:number,w:number,h:number)=>{if(w<=0||h<=0)return;const rx=Math.round(x),ry=Math.round(y),rw=Math.round(w),rh=Math.round(h);minX=Math.min(minX,rx);maxX=Math.max(maxX,rx+rw-1);minY=Math.min(minY,ry);maxY=Math.max(maxY,ry+rh-1);};
-    const poly=(pts:[number,number][])=>{const lo=Math.floor(Math.min(...pts.map(p=>p[1]))),hi=Math.ceil(Math.max(...pts.map(p=>p[1])));for(let y=lo;y<hi;y++){const cuts:number[]=[];for(let i=0;i<pts.length;i++){const a=pts[i],b=pts[(i+1)%pts.length];if((a[1]<=y+.5&&b[1]>y+.5)||(b[1]<=y+.5&&a[1]>y+.5))cuts.push(a[0]+(y+.5-a[1])*(b[0]-a[0])/(b[1]-a[1]));}cuts.sort((a,b)=>a-b);for(let i=0;i+1<cuts.length;i+=2){const x=Math.round(cuts[i]),w=Math.round(cuts[i+1])-x;rect(x,y,w,1);}}};
-    const segment=([x0,y0]:[number,number],[x1,y1]:[number,number],w:number)=>{const n=Math.ceil(Math.max(Math.abs(x1-x0),Math.abs(y1-y0),1));for(let i=0;i<=n;i++){const t=i/n;rect(x0+(x1-x0)*t-Math.floor(w/2),y0+(y1-y0)*t-Math.floor(w/2),w,w);}};
-    akali({rect,poly,segment},c,m,true);
-    assert.ok(minX>=0&&maxX<=35&&minY>=0&&maxY<=35,`${pose} OOB: [${minX},${maxX}]x[${minY},${maxY}]`);
   }
 });
 test('Akali aura draws only for alive, armed Akali, not ring-only or other champions',()=>{

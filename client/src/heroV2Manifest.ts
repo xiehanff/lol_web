@@ -1,5 +1,7 @@
 import type {ChampionId} from './protocol';
 import type {HeroPose} from './heroArt';
+export const HERO_V2_ATLAS_DENSITY=2;
+export function heroV2NativeCell(m:Pick<HeroV2Manifest,'cellSize'>):number{return (m.cellSize??64)*HERO_V2_ATLAS_DENSITY;}
 export interface HeroV2Manifest {
   id:ChampionId;
   columns:number;
@@ -31,5 +33,5 @@ export function heroV2Column(m:HeroV2Manifest,pose:HeroPose,empowered=false,blad
   const special=bladeGlow?m.bladeGlowPoses?.[pose]:undefined;
   const active=empowered?m.empoweredPoses?.[pose]:undefined;
   const alias:Partial<Record<HeroPose,HeroPose>>={breathe:'idle',charge:'windup',dashQ:'castQ',dashR:'castR',stagger:'windup',death:'idle',castWThrust:'castW',roll1:'dashQ',roll2:'dashQ',spin1:'castE',spin2:'castE',spin3:'castE',spin4:'castE'};
-  return special??active??m.poses[pose]??m.poses[alias[pose]??'idle']??m.poses.idle??0;
+  return special??active??m.poses[pose]??(pose.startsWith('demon')?m.poses.demonIdle:undefined)??m.poses[alias[pose]??'idle']??m.poses.idle??0;
 }

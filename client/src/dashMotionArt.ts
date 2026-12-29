@@ -45,13 +45,13 @@ export function drawDashTrail(ctx:CanvasRenderingContext2D,p:SnapshotPlayer,ip:I
 
 /** Phase-dependent squash/lean is visual only. The feet anchor to the same
  * interpolated world position and the ground ring never changes size. */
-export function drawDashSprite(ctx:CanvasRenderingContext2D,p:SnapshotPlayer,sprite:HTMLCanvasElement,x:number,y:number){
+export function drawDashSprite(ctx:CanvasRenderingContext2D,p:SnapshotPlayer,sprite:HTMLCanvasElement,x:number,y:number,logicalWidth=sprite.width,logicalHeight=sprite.height){
   const t=progress(p),alpha=ctx.globalAlpha;
   const forced=p.dashKind==='knockback',rolling=p.dashKind==='vayne_q';
   const middle=Math.sin(Math.PI*t);
   const sx=forced?1:1+.13*middle,sy=forced?1:1-(rolling? .23:.17)*middle;
-  const width=Math.round(sprite.width*sx),height=Math.round(sprite.height*sy);
-  const px=Math.round(x+(sprite.width-width)/2),py=Math.round(y+sprite.height-height);
+  const width=Math.round(logicalWidth*sx),height=Math.round(logicalHeight*sy);
+  const px=Math.round(x+(logicalWidth-width)/2),py=Math.round(y+logicalHeight-height);
   if(!forced&&middle>.2){
     const a=angle(p),distance=14+middle*12;
     ctx.globalAlpha=alpha*.20*middle;

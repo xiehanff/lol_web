@@ -1,6 +1,7 @@
 import Phaser from 'phaser';
 import { SoundEngine } from './audio';
 import { BattleLayers } from './battleLayers';
+import {cameraScroll} from './renderResolution';
 import {FxSystem} from './fx/fxSystem';
 import { MapRenderer } from './mapRenderer';
 import {LocalMovementPrediction} from './localMovementPrediction';
@@ -102,29 +103,29 @@ export class GameRenderer {
   shakeTimer = 0;
   shakeAmp = 0;
 
-  constructor(scene:Phaser.Scene,audio:SoundEngine){
+  constructor(scene:Phaser.Scene,audio:SoundEngine,readonly rasterDensity=1){
     this.scene=scene;this.canvas=scene.game.canvas;this.audio=audio;
-    this.camera=scene.cameras.main;this.camera.setZoom(this.zoom).setRoundPixels(false);
-    this.layers=new BattleLayers(scene);
+    this.camera=scene.cameras.main;this.camera.setZoom(this.zoom*rasterDensity).setRoundPixels(false);
+    this.layers=new BattleLayers(scene,rasterDensity);
     this.fx=new FxSystem(scene);
     this.applyCamera();
   }
 
-  get viewW():number{return this.scene.scale.width;}
-  get viewH():number{return this.scene.scale.height;}
+  get viewW():number{return this.scene.scale.width/this.rasterDensity;}
+  get viewH():number{return this.scene.scale.height/this.rasterDensity;}
 
   applyCamera(shakeX=0,shakeY=0):void{
     // Phaser uses a centered zoom pivot; convert the desired upper-left
     // world coordinate into the engine's scroll coordinate.
-    this.camera.setScroll(this.camX-shakeX+this.viewW/(2*this.zoom)-this.viewW/2,
-      this.camY-shakeY+this.viewH/(2*this.zoom)-this.viewH/2);
+    this.camera.setScroll(cameraScroll(this.camX-shakeX,this.viewW,this.zoom,this.rasterDensity),
+      cameraScroll(this.camY-shakeY,this.viewH,this.zoom,this.rasterDensity));
     this.camera.preRender();
     const topLeft=this.camera.getWorldPoint(0,0);
     this.renderOriginX=-topLeft.x;this.renderOriginY=-topLeft.y;
   }
 
   screenToWorld(sx:number,sy:number):{x:number;y:number}{
-    return this.camera.getWorldPoint(sx,sy);
+    return this.camera.getWorldPoint(sx*this.rasterDensity,sy*this.rasterDensity);
   }
 
   addRipple(wx: number, wy: number, kind: 'move' | 'attack'): void {

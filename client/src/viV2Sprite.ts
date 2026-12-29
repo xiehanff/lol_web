@@ -1,8 +1,10 @@
 import type {HeroPose} from './heroArt';
 import type {ThemeColorDef} from './protocol';
-import {ART_DIRECTIONS,viFrameColumn,type ArtDirection} from './heroArtVersion';
-const CELL=64;
-const atlasUrl='/art/vi-v2/atlas.png?rev=walk-1';
+import {ART_DIRECTIONS,viFrameColumn,type ArtDirection} from './heroArtFrames';
+import {heroDetailAtlas,DETAIL_DENSITY} from './heroDetailAtlas';
+import {HERO_V2_ATLAS_DENSITY} from './heroV2Manifest';
+const LOGICAL_CELL=64,CELL=LOGICAL_CELL*HERO_V2_ATLAS_DENSITY;
+const atlasUrl='/art/vi-v2/atlas.png?rev=walk-1&density='+HERO_V2_ATLAS_DENSITY;
 let atlas:HTMLImageElement|undefined,pending:Promise<boolean>|undefined;
 export function viV2Ready():boolean{return !!atlas;}
 export function loadViV2Art():Promise<boolean>{
@@ -10,7 +12,7 @@ export function loadViV2Art():Promise<boolean>{
   if(pending)return pending;
   pending=new Promise<boolean>(resolve=>{
     const im=new Image();
-    im.onload=()=>{if(im.naturalWidth===768&&im.naturalHeight===256)atlas=im;resolve(!!atlas);};
+    im.onload=()=>{if(im.naturalWidth===12*CELL&&im.naturalHeight===4*CELL)atlas=im;resolve(!!atlas);};
     im.onerror=()=>resolve(false);
     im.src=atlasUrl;
   }).then(ok=>{if(!ok)pending=undefined;return ok;});
@@ -21,7 +23,8 @@ function rgb(hex:string):[number,number,number]{
   return [(n>>16)&255,(n>>8)&255,n&255];
 }
 function tintEnergy(ctx:CanvasRenderingContext2D,color:ThemeColorDef,empowered:boolean){
-  const image=ctx.getImageData(0,0,CELL,CELL),p=image.data;
+  const size=ctx.canvas.width;
+  const image=ctx.getImageData(0,0,size,size),p=image.data;
   const tint=rgb(color.light);
   // Only cyan gauntlet seams are recolored; hair, face and bronze stay intact.
   for(let i=0;i<p.length;i+=4){
@@ -35,16 +38,18 @@ function tintEnergy(ctx:CanvasRenderingContext2D,color:ThemeColorDef,empowered:b
   }
   ctx.putImageData(image,0,0);
 }
-export function drawViV2Sprite(color:ThemeColorDef,pose:HeroPose,direction:ArtDirection,scale:number,empowered:boolean):HTMLCanvasElement|null{
-  if(!atlas)return null;
-  const frame=document.createElement('canvas');frame.width=frame.height=CELL;
+export function drawViV2Sprite(color:ThemeColorDef,pose:HeroPose,direction:ArtDirection,scale:number,empowered:boolean,detail=false):HTMLCanvasElement|null{
+  const high=detail?heroDetailAtlas('vi'):undefined,source=high??atlas;
+  if(!source)return null;
+  const cell=high?LOGICAL_CELL*DETAIL_DENSITY:CELL;
+  const frame=document.createElement('canvas');frame.width=frame.height=cell;
   const f=frame.getContext('2d')!;
   f.imageSmoothingEnabled=false;
-  f.drawImage(atlas,viFrameColumn(pose)*CELL,ART_DIRECTIONS.indexOf(direction)*CELL,CELL,CELL,0,0,CELL,CELL);
+  f.drawImage(source,viFrameColumn(pose)*cell,ART_DIRECTIONS.indexOf(direction)*cell,cell,cell,0,0,cell,cell);
   tintEnergy(f,color,empowered);
   const c=document.createElement('canvas');c.width=c.height=Math.round(36*scale);
-  const g=c.getContext('2d')!;g.imageSmoothingEnabled=false;
-  const size=c.width,pixel=size/CELL;
+  const g=c.getContext('2d')!;g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high';
+  const size=c.width,pixel=size/LOGICAL_CELL;
   if(pose==='death'){
     g.translate(size*.50,size*.68);g.rotate(direction==='left'?-Math.PI/2:Math.PI/2);
     g.drawImage(frame,-size*.5,-size*.5,size,size);return c;

@@ -1,10 +1,10 @@
-import {drawTibbersArt} from './newHeroArt';
 import type { ChampionId, Team, ThemeColorDef, MinionKind } from './protocol';
 
-import { drawHeroArt, type HeroPose } from './heroArt';
-import {heroArtVersion,type ArtDirection,type ArtVersion} from './heroArtVersion';
+import type {HeroPose} from './heroArt';
+import type {ArtDirection} from './heroArtFrames';
 import {drawViV2Sprite,viV2Ready} from './viV2Sprite';
 import {drawHeroV2Sprite,heroV2Ready} from './heroV2Sprites';
+import {heroDetailAtlas} from './heroDetailAtlas';
 
 const MINION_MELEE: string[] = [
   '................',
@@ -79,6 +79,17 @@ const BASE_PALETTE: Record<string, string> = {
 };
 
 const cache = new Map<string, HTMLCanvasElement>();
+// Bound only detailed raster variants; standard sprites retain their existing cache.
+const detailCache=new Map<string,HTMLCanvasElement>();
+let detailBytes=0;
+const DETAIL_CACHE_BYTES=48*1024*1024;
+function rememberDetail(key:string,canvas:HTMLCanvasElement){
+  detailCache.set(key,canvas);detailBytes+=canvas.width*canvas.height*4;
+  while(detailBytes>DETAIL_CACHE_BYTES&&detailCache.size>1){
+    const oldest=detailCache.keys().next().value!;const value=detailCache.get(oldest)!;
+    detailBytes-=value.width*value.height*4;detailCache.delete(oldest);
+  }
+}
 
 function renderMatrix(
   matrix: string[],
@@ -109,29 +120,39 @@ function renderMatrix(
   return c;
 }
 
+/** A temporary missing texture marker, not a second character art implementation. */
+function missingHeroSprite(color:ThemeColorDef,scale:number):HTMLCanvasElement{
+  const size=Math.max(1,Math.round(36*scale)),c=document.createElement('canvas');c.width=c.height=size;
+  const g=c.getContext('2d')!;g.fillStyle='#182633';g.strokeStyle=color.light;g.lineWidth=Math.max(1,size/24);
+  g.beginPath();g.arc(size/2,size*.58,size*.27,0,2*Math.PI);g.fill();g.stroke();
+  g.font=`bold ${Math.round(size*.30)}px sans-serif`;g.textAlign='center';g.textBaseline='middle';g.fillStyle=color.light;g.fillText('?',size/2,size*.58);
+  return c;
+}
+
 export function getChampionSprite(
   championId: ChampionId,
   themeColor: ThemeColorDef,
   frame: HeroPose,
   flipX: boolean,
-  scale = 2,empowered=false,bladeGlow=0,direction:ArtDirection=flipX?'left':'right',artVersion:ArtVersion=heroArtVersion(championId)
+  scale = 2,empowered=false,bladeGlow=0,direction:ArtDirection=flipX?'left':'right'
 ): HTMLCanvasElement {
-  const v2=artVersion==='v2'&&(championId==='vi'?viV2Ready():heroV2Ready(championId));
-  const key = `c:${v2?'v2:'+direction:'v1'}:${championId}:${themeColor.hex}:${frame}:${flipX ? 1 : 0}:${scale}:${empowered?1:0}:${bladeGlow}`;
-  const hit = cache.get(key);
-  if (hit) return hit;
+  const ready=championId==='vi'?viV2Ready():heroV2Ready(championId);
+  const detail=!!heroDetailAtlas(championId)&&(scale>=2.5||!ready);
+  const key = `c:${detail?'detail:':ready?'v2:':'missing:'}${direction}:${championId}:${themeColor.hex}:${frame}:${flipX ? 1 : 0}:${scale}:${empowered?1:0}:${bladeGlow}`;
+  const hit = (detail?detailCache:cache).get(key);
+  if (hit){if(detail){detailCache.delete(key);detailCache.set(key,hit);}return hit;}
 
-  const canvas = (v2?(championId==='vi'?drawViV2Sprite(themeColor,frame,direction,scale,empowered):drawHeroV2Sprite(championId,themeColor,frame,direction,scale,empowered,bladeGlow)):null)??drawHeroArt(championId, themeColor, frame, flipX, scale,empowered,bladeGlow);
-  cache.set(key, canvas);
+  const canvas = (championId==='vi'?drawViV2Sprite(themeColor,frame,direction,scale,empowered,detail):drawHeroV2Sprite(championId,themeColor,frame,direction,scale,empowered,bladeGlow,detail))??missingHeroSprite(themeColor,scale);
+  if(detail)rememberDetail(key,canvas);else cache.set(key, canvas);
   return canvas;
 }
 
-export function getTibbersSprite(team:Team,pose:HeroPose,flip:boolean,direction:ArtDirection=flip?'left':'right'):HTMLCanvasElement{
-  const v2=heroV2Ready('annie');
-  const key=`tibbers:${v2?direction:'v1'}:${team}:${pose}:${flip}`;const hit=cache.get(key);if(hit)return hit;
+export function getTibbersSprite(team:Team,pose:HeroPose,flip:boolean,direction:ArtDirection=flip?'left':'right',density=1):HTMLCanvasElement{
+  const ready=heroV2Ready('annie'),detail=!!heroDetailAtlas('annie');
+  const key=`tibbers:${detail?'detail:':ready?'v2:':'missing:'}${direction}:${team}:${pose}:${flip}:${density}`;const hit=(detail?detailCache:cache).get(key);if(hit)return hit;
   const color:ThemeColorDef=team==='blue'?{id:'blue',name:'blue',hex:'#3b82f6',light:'#93c5fd',dark:'#1e3a8a'}:{id:'red',name:'red',hex:'#ef4444',light:'#fca5a5',dark:'#7f1d1d'};
   const bearPose=(pose==='attack'?'demonAttack':pose.startsWith('walk')?'demonW'+pose.slice(1):'demonIdle') as HeroPose;
-  const canvas=(v2?drawHeroV2Sprite('annie',color,bearPose,direction,3,false,0):null)??drawTibbersArt(color,pose,flip,3);cache.set(key,canvas);return canvas;
+  const canvas=drawHeroV2Sprite('annie',color,bearPose,direction,3*density,false,0,detail)??missingHeroSprite(color,3*density);if(detail)rememberDetail(key,canvas);else cache.set(key,canvas);return canvas;
 }
 
 export function getMinionSprite(

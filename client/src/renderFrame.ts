@@ -5,7 +5,6 @@ import {
   drawPixelTurret
 } from './sprites';
 
-import {rosterArtIds} from './rosterHeroArt';
 import {drawHeroProjectile,drawHeroZones} from './renderHeroEffects';
 import {drawBraumAura} from './braumEffects';
 import type { GameRenderer } from './renderer';
@@ -137,11 +136,11 @@ export function render(owner: GameRenderer, dt: number, keysDown: Set<string>): 
       });
     }
     for(const m of owner.snapshot.minions){
-      const ip=owner.interp.get(m.id)??m;if(visible(ip.x,ip.y))owner.layers.actor(m.id,ip.x,ip.y,144,160,110,ctx=>owner.drawMinion(ctx,m,ip));
+      const ip=owner.interp.get(m.id)??m;if(visible(ip.x,ip.y))owner.layers.actor(m.id,ip.x,ip.y,144,160,110,ctx=>owner.drawMinion(ctx,m,ip),!!m.summon);
     }
     for(const p of owner.snapshot.players){
-      if(!p.alive&&(!p.deathVisual||!(rosterArtIds as readonly string[]).includes(p.championId)))continue;const ip=owner.interp.get(p.id)??p;
-      if(visible(ip.x,ip.y))owner.layers.actor(p.id,ip.x,ip.y,224,240,186,ctx=>owner.drawChampion(ctx,p.id===owner.localPlayerId?owner.localPrediction.pose(p):p,ip));
+      if(!p.alive&&!p.deathVisual)continue;const ip=owner.interp.get(p.id)??p;
+      if(visible(ip.x,ip.y))owner.layers.actor(p.id,ip.x,ip.y,224,240,186,ctx=>owner.drawChampion(ctx,p.id===owner.localPlayerId?owner.localPrediction.pose(p):p,ip),!p.trainingDummy);
     }
     owner.layers.finish();
     owner.fx.update(dt,{left:originX,right:originX+w/owner.zoom,top:originY,bottom:originY+h/owner.zoom},

@@ -1,12 +1,7 @@
-import type {ChampionId} from './protocol';
 import type {HeroPose} from './heroArt';
 
-export type ArtVersion='v1'|'v2';
 export type ArtDirection='down'|'right'|'up'|'left';
 export const ART_DIRECTIONS=['down','right','up','left'] as const;
-const V2_HEROES=new Set<ChampionId>(['vi']);
-export function registerHeroV2(id:ChampionId):void{V2_HEROES.add(id);}
-export function heroArtVersion(id:ChampionId):ArtVersion{return V2_HEROES.has(id)?'v2':'v1';}
 export function directionOf(angle:number):ArtDirection{
   if(!Number.isFinite(angle))return 'down';
   if(Math.abs(Math.cos(angle))>=Math.abs(Math.sin(angle)))return Math.cos(angle)<0?'left':'right';
