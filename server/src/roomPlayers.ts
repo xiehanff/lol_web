@@ -383,6 +383,8 @@ export function firePlayerAutoAttack(ctx: GameRoom, p: PlayerEntity, target: Com
     }
 
     if(p.championId==='vi'){
+      // Preserve the actual consumed empowerment for the strike's visual phase.
+      p.aaEmpoweredSnapshot=p.viEEmpowered&&p.ranks.E>0;
       const hit=basicAttackDamage(p,target,p.stats.ad);
       applyDamage(ctx,p,target,hit.damage,'physical','aa',hit.critical);
       if(!p.alive)return;

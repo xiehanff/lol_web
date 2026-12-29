@@ -3,7 +3,7 @@ import {spawn} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
 import {createServer} from 'node:net';
 const root=fileURLToPath(new URL('../',import.meta.url));
-const host='127.0.0.1',webPort=5180,serverPort=3303;
+const host='127.0.0.1',webPort=Number(process.env.ART_LAB_WEB_PORT??5180),serverPort=Number(process.env.ART_LAB_SERVER_PORT??3303);
 const children=[];
 let stopping=false;
 function stop(code=0){
@@ -24,7 +24,7 @@ function run(dir,entry,args,env){
   child.once('exit',code=>{if(!stopping)stop(code??1);});
 }
 try{await checkPort(webPort);await checkPort(serverPort);}catch{
-  console.error('美术验收环境端口 5180 / 3303 已占用；未启动或修改任何现有服务。');process.exit(1);
+  console.error('美术验收环境端口 '+webPort+' / '+serverPort+' 已占用；未启动或修改任何现有服务。');process.exit(1);
 }
 process.on('SIGINT',()=>stop());process.on('SIGTERM',()=>stop());
 run('server','node_modules/tsx/dist/cli.mjs',['watch','src/index.ts'],{

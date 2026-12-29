@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import type {SnapshotProjectile,SnapshotZone,VfxEvent} from '../protocol';
 import {createFxTexture} from './fxAtlas';
-import {FX_PRESETS,PARTICLE_BUDGET,TrailCadence,frostBurst,isSolarImpact,isVisibleFx,projectileTrail,solarBurst,
+import {FX_PRESETS,PARTICLE_BUDGET,TrailCadence,frostBurst,isParticleImpact,isVisibleFx,projectileTrail,impactBurst,
   type FxBounds,type FxEmission,type FxPreset,type FxQuality} from './fxPresets';
 
 type Pool={emitter:Phaser.GameObjects.Particles.ParticleEmitter;angle:number;texture:string};
@@ -56,7 +56,7 @@ export class FxSystem{
     pool.emitter.emitParticleAt(e.x,e.y,count);
   }
   queue(e:VfxEvent):void{
-    if(this.suspended||this.destroyed||!isSolarImpact(e))return;
+    if(this.suspended||this.destroyed||!isParticleImpact(e))return;
     if(this.pending.length===MAX_PENDING_EVENTS)this.pending.shift();
     this.pending.push(e);
   }
@@ -81,7 +81,7 @@ export class FxSystem{
       for(const e of frostBurst(z))this.emit(e,bounds);
     }
     for(const id of this.zoneIds)if(!currentZones.has(id))this.zoneIds.delete(id);
-    for(const e of this.pending)for(const emission of solarBurst(e))this.emit(emission,bounds);
+    for(const e of this.pending)for(const emission of impactBurst(e))this.emit(emission,bounds);
     this.pending.length=0;
   }
   reset():void{

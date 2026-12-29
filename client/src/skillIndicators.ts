@@ -6,6 +6,7 @@ import { isSummonerSlot } from './summonerUi';
 import type {ActionKey,MapConfig,SnapshotMessage,SnapshotMinion,SnapshotPlayer,SkillGeometry} from './protocol';
 import type {AimPoint} from './aim';
 import {drawRangeCircle} from './indicatorPrimitives';
+import {drawViDashAim,drawViEmpowerAim,drawViLockRange,drawViTargetLock} from './viV2Indicators';
 
 export interface SkillIndicatorFrame {
   map:MapConfig;
@@ -45,9 +46,12 @@ export function drawSkillIndicators(owner:SkillIndicatorFrame,ctx:CanvasRenderin
         if(me.championId==='vi'&&skill==='Q'&&g.corridorRadius!==undefined){
           for(const p of owner.snapshot.players){if(!p.alive||p.team===me.team)continue;const radius=me.radius+p.radius+g.corridorRadius;const pos=owner.interp.get(p.id)??p;const d=Math.hypot(pos.x-me.x,pos.y-me.y)<=radius?0:rayCircle(me.x,me.y,aim.dx,aim.dy,pos.x,pos.y,radius);if(d!==null)len=Math.min(len,d);}
         }
+        const half=g.corridorRadius!==undefined?g.corridorRadius+(me.championId==='vi'&&skill==='Q'?me.radius:0):me.radius;
+        if(me.championId==='vi'&&skill==='Q'){
+          drawViDashAim(ctx,{origin:mp,angle:Math.atan2(aim.dy,aim.dx),max,requested,length:len,halfWidth:half,charge:me.viQCharge?.active?me.viQCharge.ratio:undefined});
+        }else{
         if(!me.viQCharge?.active)drawRangeCircle(ctx,mp.x,mp.y,max,cyan,faint);
         ctx.save();ctx.translate(mp.x,mp.y);ctx.rotate(Math.atan2(aim.dy,aim.dx));
-        const half=g.corridorRadius!==undefined?g.corridorRadius+(me.championId==='vi'&&skill==='Q'?me.radius:0):me.radius;
         const head=Math.min(len/2,24), shaft=Math.max(0,len-head);
         const gradient=ctx.createLinearGradient(0,0,Math.max(1,len),0);
         gradient.addColorStop(0,'rgba(97,221,244,.04)');gradient.addColorStop(1,'rgba(97,221,244,.28)');
@@ -58,10 +62,6 @@ export function drawSkillIndicators(owner:SkillIndicatorFrame,ctx:CanvasRenderin
         ctx.fillStyle='#d6f9ff';ctx.beginPath();ctx.moveTo(len,0);ctx.lineTo(Math.max(0,len-17),-11);ctx.lineTo(Math.max(0,len-17),11);ctx.closePath();ctx.fill();
         if(len<requested-1){ctx.strokeStyle='#f5b478';ctx.setLineDash([5,7]);ctx.beginPath();ctx.moveTo(len,0);ctx.lineTo(requested,0);ctx.stroke();ctx.setLineDash([]);ctx.lineWidth=3;ctx.beginPath();ctx.moveTo(len,-half-6);ctx.lineTo(len,half+6);ctx.stroke();}
         ctx.restore();
-        if(me.viQCharge?.active){
-          ctx.fillStyle='#0e1c2d';ctx.fillRect(mp.x-52,mp.y+23,104,18);ctx.fillStyle=me.viQCharge.ratio>=.99?'#f9dc88':cyan;
-          ctx.fillRect(mp.x-50,mp.y+39,100*me.viQCharge.ratio,3);ctx.font='bold 12px sans-serif';ctx.textAlign='center';
-          ctx.fillText(`${Math.round(me.viQCharge.ratio*100)}% · ${Math.round(len)}/${Math.round(max)}`,mp.x,mp.y+36);
         }
       }else if(g.kind==='line'&&g.branchCount&&g.branchRadius){
         drawVineAim(ctx,owner.map,me,aim,g);
@@ -98,12 +98,19 @@ export function drawSkillIndicators(owner:SkillIndicatorFrame,ctx:CanvasRenderin
         ctx.setLineDash([8,7]);ctx.strokeStyle=cyan;ctx.beginPath();ctx.moveTo(mp.x,mp.y);ctx.lineTo(landing.x,landing.y);ctx.stroke();ctx.setLineDash([]);
       }else if(g.kind==='empower'){
         const aaRange=me.stats.range+((me.viEEmpowered||me.malphiteWActive||skill&&me.skills[skill].active)?0:g.bonusRange??0);
-        drawRangeCircle(ctx,mp.x,mp.y,aaRange,cyan,faint);
-        const origin=me.championId==='vi'?(enemy??{x:me.x+aim.dx*aaRange,y:me.y+aim.dy*aaRange}):mp;
-        const ang=Math.atan2(aim.dy,aim.dx),half=g.halfAngle??0;
-        if(half>0){ctx.strokeStyle='#f2cc87';ctx.fillStyle='rgba(241,189,104,.10)';ctx.beginPath();ctx.moveTo(origin.x,origin.y);ctx.arc(origin.x,origin.y,g.range,ang-half,ang+half);ctx.closePath();ctx.fill();ctx.stroke();}
+        const half=g.halfAngle??0;
+        if(me.championId==='vi'&&skill==='E'){
+          const origin=enemy??{x:me.x+aim.dx*aaRange,y:me.y+aim.dy*aaRange};
+          const a=direction(me,origin,me.facing);
+          drawViEmpowerAim(ctx,{caster:mp,origin,angle:Math.atan2(a.dy,a.dx),attackRange:aaRange,range:g.range,halfAngle:half});
+        }else{
+          drawRangeCircle(ctx,mp.x,mp.y,aaRange,cyan,faint);
+          const ang=Math.atan2(aim.dy,aim.dx);
+          if(half>0){ctx.strokeStyle='#f2cc87';ctx.fillStyle='rgba(241,189,104,.10)';ctx.beginPath();ctx.moveTo(mp.x,mp.y);ctx.arc(mp.x,mp.y,g.range,ang-half,ang+half);ctx.closePath();ctx.fill();ctx.stroke();}
+        }
       }else{
-        drawRangeCircle(ctx,mp.x,mp.y,g.range,cyan,faint);
+        if(me.championId==='vi'&&skill==='R')drawViLockRange(ctx,mp.x,mp.y,g.range);
+        else drawRangeCircle(ctx,mp.x,mp.y,g.range,cyan,faint);
         const marked=summoner?.markedCast??(skill?me.skills[skill].markedCast:undefined);
         if(marked&&(owner.snapshot.players.some(p=>p.id===marked.targetId&&p.alive)||owner.snapshot.minions.some(m=>m.id===marked.targetId))){
           ctx.save();ctx.setLineDash([7,6]);ctx.strokeStyle='#f4d38c';ctx.lineWidth=2;
@@ -122,7 +129,9 @@ export function drawSkillIndicators(owner:SkillIndicatorFrame,ctx:CanvasRenderin
           const valid=(!summoner||summoner.id!=='exhaust'||target?.kind==='player')&&(!summoner?.markedCast||enemy.id===summoner.markedCast.targetId)&&!owner.snapshot.structures.some(s=>s.id===enemy.id)&&(!(['vi','garen','leesin'].includes(me.championId)&&skill==='R'||me.championId==='leona'&&skill==='E')||target?.kind==='player');
           const range=marked?.targetId===enemy.id?marked.range:g.range;
           const inRange=valid&&Math.hypot(enemy.x-me.x,enemy.y-me.y)<=range+enemy.radius;
-          const ep=owner.interp.get(enemy.id)??enemy;drawRangeCircle(ctx,ep.x,ep.y,enemy.radius+5,inRange?'#c5fabc':'#ff867f','rgba(0,0,0,0)');
+          const ep=owner.interp.get(enemy.id)??enemy;
+          if(me.championId==='vi'&&skill==='R')drawViTargetLock(ctx,{caster:mp,target:ep,radius:enemy.radius+5,inRange,valid});
+          else drawRangeCircle(ctx,ep.x,ep.y,enemy.radius+5,inRange?'#c5fabc':'#ff867f','rgba(0,0,0,0)');
           if(valid&&g.secondaryRange&&g.corridorRadius){
             const a=direction(me,enemy,me.facing);
             ctx.save();ctx.translate(mp.x,mp.y);ctx.rotate(Math.atan2(a.dy,a.dx));

@@ -71,3 +71,9 @@ main{grid-template-columns:1fr;padding:12px}
 #battle-frame{height:560px}
 }
 
+
+/* Versioned comparison uses the same pose, direction, color and frame index. */
+.pose-comparison{display:flex;justify-content:center;align-items:center;gap:8px;width:100%;padding:10px}
+.pose-comparison>div{min-width:0;max-width:360px;text-align:center;flex:1}
+.pose-comparison>div[hidden],#compare-option[hidden]{display:none}
+.pose-comparison small{display:block;color:var(--accent);font-size:12px;font-weight:600}

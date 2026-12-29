@@ -202,3 +202,19 @@ test('Vi interrupted Q cannot resurrect an earlier chase after control expires',
   assert.equal(p.attackTargetId,null,mode);assert.equal(p.aaWindup,0,mode);
  }
 });
+
+test('Vi V2 E impact retains an authoritative visual cue after empowerment is consumed, then clears on ordinary attack',()=>{
+  const room=new GameRoom(),p=join(room,'vi','blue',3000),target=join(room,'vayne','red',3055);
+  const seen:{phase?:string;cue?:boolean;armed:boolean}[]=[];
+  p.ws.send=((raw:string)=>{
+    const data=JSON.parse(raw);
+    if(data.type!=='snapshot')return;
+    const s=data.players.find((x:{id:string})=>x.id===p.id);
+    if(s)seen.push({phase:s.attackPhase,cue:s.viEAttack,armed:s.viEEmpowered});
+  }) as typeof p.ws.send;
+  send(room,p,{type:'cast',skill:'E'});send(room,p,{type:'attack',targetId:target.id});
+  until(room,()=>!p.viEEmpowered,'E never consumed');
+  for(let i=0;i<35;i++)room.step(DT);
+  assert.ok(seen.some(s=>s.phase==='attack'&&s.cue&&!s.armed),'E attack pose disappears on actual hit');
+  assert.ok(seen.some(s=>s.phase==='attack'&&!s.cue&&!s.armed),'next normal AA retained E visual cue');
+});

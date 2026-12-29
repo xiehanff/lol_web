@@ -3,6 +3,7 @@ import type {InterpPos} from './renderer';
 import type {HeroPose} from './heroArt';
 import {fxTheme} from './skillFxTheme';
 import {particle} from './skillFxParticle';
+import {drawViV2DashTrail} from './viV2Effects';
 
 const clamp=(x:number)=>Math.max(0,Math.min(1,x));
 function progress(p:SnapshotPlayer){return clamp(p.dashProgress??.5);}
@@ -21,7 +22,7 @@ export function dashPose(p:SnapshotPlayer):HeroPose{
 /** Short themed wake behind the last authoritative position. It stays inside
  * the actor texture and never marks a gameplay hitbox. */
 export function drawDashTrail(ctx:CanvasRenderingContext2D,p:SnapshotPlayer,ip:InterpPos,clock:number){
-  if(!p.dashKind)return;
+  if(!p.dashKind||drawViV2DashTrail(ctx,p,ip,clock))return;
   const t=progress(p),energy=Math.sin(Math.PI*t),forced=p.dashKind==='knockback';
   const theme=forced?fxTheme(undefined,'#b1bcc7'):fxTheme(p.championId,p.themeColor.hex);
   ctx.save();ctx.translate(ip.x,ip.y-10-ip.z);ctx.rotate(angle(p));

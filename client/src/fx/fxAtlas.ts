@@ -11,6 +11,8 @@ const palettes:Record<FxPreset,readonly [string,string,string]> = {
   shadowSpark:['#4c236a','#b568df','#efd2ff'],
   solar:['#cc8c36','#ffe58a','#fffce8'],
   solarDust:['#d9a84c','#ffedac','#ffffe9'],
+  hexSpark:['#27617b','#75e9ef','#f2ffff'],
+  hexDebris:['#613746','#e69a72','#ffebc8'],
 };
 export function createFxTexture(scene:Phaser.Scene,preset:FxPreset):string{
   const key='fx-pixel-'+preset;
@@ -26,6 +28,14 @@ export function createFxTexture(scene:Phaser.Scene,preset:FxPreset):string{
   }else if(preset==='shadow'){
     r(4,1,4,2,shadow);r(2,3,8,5,shadow);r(4,8,4,2,shadow);
     r(4,3,4,4,mid);r(5,4,2,2,light);r(2,7,3,2,mid);
+  }else if(preset==='hexSpark'){
+    // Angular electric bolt, readable at low resolution.
+    r(6,1,4,2,shadow);r(4,3,5,2,mid);r(2,5,8,2,shadow);r(5,5,4,2,light);r(4,7,4,2,mid);r(3,9,3,2,shadow);
+    r(6,3,2,2,light);r(3,9,2,1,light);
+  }else if(preset==='hexDebris'){
+    // Heavy copper chip with distinct facets, not a generic star.
+    r(3,2,6,2,shadow);r(2,4,8,4,shadow);r(3,8,6,2,shadow);
+    r(3,3,5,4,mid);r(4,4,3,2,light);r(4,8,4,1,mid);
   }else{
     // Sparse glints, distinct from the actual damaging body/beam.
     r(5,1,2,10,shadow);r(1,5,10,2,shadow);r(4,3,4,6,mid);r(3,4,6,4,mid);

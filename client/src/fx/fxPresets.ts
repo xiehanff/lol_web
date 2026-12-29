@@ -10,6 +10,8 @@ export const FX_PRESETS={
   shadowSpark:{life:[160,310],speed:[40,92],scale:[.4,.85],alpha:.95,spread:39,gravity:0},
   solar:{life:[180,400],speed:[68,136],scale:[.48,1.15],alpha:1,spread:24,gravity:0},
   solarDust:{life:[140,290],speed:[32,78],scale:[.35,.8],alpha:.85,spread:32,gravity:0},
+  hexSpark:{life:[140,300],speed:[56,112],scale:[.35,.94],alpha:1,spread:33,gravity:0},
+  hexDebris:{life:[220,440],speed:[45,90],scale:[.5,1.1],alpha:.90,spread:38,gravity:110},
 } as const;
 export type FxPreset=keyof typeof FX_PRESETS;
 export type FxPoint={x:number;y:number};
@@ -63,6 +65,34 @@ export function solarBurst(e:VfxEvent):FxEmission[]{
     return [emit('solar',p,heading+side*75,2),emit('solarDust',p,heading-side*58,1)];
   }).flat();
 }
+
+const viKinds=new Set<VfxEvent['kind']>(['vi_q_hit','vi_q_blocked','vi_w_proc','vi_e_cone','vi_r_slam','vi_shield']);
+export function isViImpact(e:VfxEvent):boolean{
+  return viKinds.has(e.kind)&&!e.telegraph&&Number.isFinite(e.x)&&Number.isFinite(e.y)&&Number.isFinite(e.radius)&&e.radius!>0;
+}
+/** Finite burst budget, source points drawn from the authoritative event.
+ * Particle drift is decorative only; the existing Canvas geometry remains. */
+export function viBurst(e:VfxEvent):FxEmission[]{
+  if(!isViImpact(e))return [];
+  const r=e.radius!;
+  if(e.kind==='vi_e_cone'){
+    const half=e.halfAngle??0,heading=e.angle??0;
+    if(!(half>0)||!Number.isFinite(heading))return [];
+    return Array.from({length:5},(_,i)=>{
+      const angle=heading+(i/4*2-1)*half*.8;
+      const p={x:e.x+Math.cos(angle)*r*.12,y:e.y+Math.sin(angle)*r*.12};
+      return emit('hexSpark',p,deg(angle),3);
+    });
+  }
+  const n=e.kind==='vi_r_slam'?8:e.kind==='vi_w_proc'?3:6;
+  return Array.from({length:n},(_,i)=>{
+    const angle=i*TAU/n;
+    const p={x:e.x+Math.cos(angle)*r*.22,y:e.y+Math.sin(angle)*r*.22};
+    return [emit('hexSpark',p,deg(angle),2),...(e.kind==='vi_shield'?[]:[emit('hexDebris',p,deg(angle),e.kind==='vi_r_slam'?2:1)])];
+  }).flat();
+}
+export function isParticleImpact(e:VfxEvent):boolean{return isSolarImpact(e)||isViImpact(e);}
+export function impactBurst(e:VfxEvent):FxEmission[]{return isViImpact(e)?viBurst(e):solarBurst(e);}
 
 /** Monotonic time cadence, one emission per visible projectile per interval;
  * no catch-up after frame stalls, no history for vanished/reused IDs. */

@@ -285,6 +285,7 @@ export function broadcastSnapshots(ctx: GameRoom): void {
           viPassiveShieldActive: hasViShield(p),
           viECharges: p.viECharges,
           viEEmpowered: p.viEEmpowered,
+          viEAttack: p.championId==='vi'&&p.anim==='attack'&&p.animTimer>0&&p.aaEmpoweredSnapshot||undefined,
           viWAsBuff: Number(p.viWAsBuffTimer.toFixed(1)),
           armorShredded: Number(p.armorShredRemaining.toFixed(1)),
           slowed: Number(p.slowRemaining.toFixed(1)),

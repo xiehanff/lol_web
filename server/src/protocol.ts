@@ -161,6 +161,8 @@ export interface SnapshotPlayer {
   viPassiveShieldActive: boolean;
   viECharges: number;
   viEEmpowered: boolean;
+  /** Authority attack-animation cue, survives E consumption on hit. */
+  viEAttack?: boolean;
   viWAsBuff: number;
   armorShredded: number;
   slowed: number;
