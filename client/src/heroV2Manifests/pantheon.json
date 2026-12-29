@@ -2,6 +2,7 @@
   "id": "pantheon",
   "columns": 12,
   "cellSize": 96,
+  "displayScale": 1.13,
   "revision": "1",
   "poses": {
     "idle": 0,

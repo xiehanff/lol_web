@@ -22,5 +22,6 @@
   "empoweredPoses": {
     "windup": 8
   },
-  "cellSize": 96
+  "cellSize": 96,
+  "displayScale": 1.2
 }

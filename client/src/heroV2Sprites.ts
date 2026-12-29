@@ -2,7 +2,7 @@
 import type {ChampionId,ThemeColorDef} from './protocol';
 import type {HeroPose} from './heroArt';
 import {ART_DIRECTIONS,registerHeroV2,type ArtDirection} from './heroArtVersion';
-import {validHeroV2Manifest,heroV2Column,type HeroV2Manifest} from './heroV2Manifest';
+import {validHeroV2Manifest,heroV2Column,heroV2SpriteSize,type HeroV2Manifest} from './heroV2Manifest';
 const DEFAULT_CELL=64;
 const manifests=new Map<ChampionId,HeroV2Manifest>();
 const atlases=new Map<ChampionId,HTMLImageElement>();
@@ -31,7 +31,7 @@ export function drawHeroV2Sprite(id:ChampionId,color:ThemeColorDef,pose:HeroPose
   // renderer rather than silently showing an incorrect base pose.
   if(pose.startsWith('demon')&&m.poses[pose]===undefined)return null;
   const cell=m.cellSize??DEFAULT_CELL;
-  const c=document.createElement('canvas');c.width=c.height=Math.round(36*scale*cell/DEFAULT_CELL);
+  const c=document.createElement('canvas');c.width=c.height=heroV2SpriteSize(m,scale);
   const g=c.getContext('2d')!;g.imageSmoothingEnabled=false;
   const size=c.width,col=heroV2Column(m,pose,empowered,bladeGlow);
   const turn=id==='garen'&&pose.startsWith('spin')?Number(pose.slice(-1))-1:0;
