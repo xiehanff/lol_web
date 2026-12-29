@@ -34,3 +34,39 @@ test('jitter increases remote interpolation buffer and stable arrival reduces it
  for(let i=30;i<100;i++){now+=1000/30;buf.push(i,frame(i*8),now);}
  assert.ok(buf.targetDelayTicks<2.05);
 });
+
+
+test('540ms burst bounds positional lag while new 30Hz frames continue to arrive',()=>{
+ const buf=new PositionInterpolator(),out=new Map();
+ for(let tick=0;tick<12;tick++){buf.push(tick,frame(tick*8),tick*1000/30);buf.advance(1/60,out);buf.advance(1/60,out);}
+ for(let i=0;i<32;i++)buf.advance(1/60,out);
+ let previous=out.get('p').x;
+ for(let tick=12;tick<28;tick++)buf.push(tick,frame(tick*8),900);
+ buf.advance(1/60,out);
+ let next=out.get('p').x;
+ assert.ok(next>=previous&&next-previous<=32.1,'excess history skip should be bounded: '+(next-previous));
+ assert.ok(27-next/8<=12.001);
+ previous=next;
+ for(let tick=28;tick<62;tick++){
+  buf.push(tick,frame(tick*8),900+(tick-27)*1000/30);
+  for(let i=0;i<2;i++){
+   buf.advance(1/60,out);next=out.get('p').x;
+   assert.ok(next>=previous-1e-8,'remote playback rewound');
+   assert.ok(next-previous<=8.01,'ordinary catch-up jumped more than one server tick: '+(next-previous));
+   assert.ok(tick-next/8<=12.001);
+   previous=next;
+  }
+ }
+ assert.ok(61-previous/8<=buf.targetDelayTicks+1);
+});
+test('severe gaps and visibility resume discard stale positional history',()=>{
+ for(const resume of [false,true]){
+  const buf=new PositionInterpolator(),out=new Map();
+  for(let tick=0;tick<20;tick++){buf.push(tick,frame(tick*3),tick*1000/30);buf.advance(1/60,out);buf.advance(1/60,out);}
+  for(let tick=20;tick<70;tick++)buf.push(tick,frame(tick*3),tick*1000/30);
+  if(resume)buf.resume();
+  buf.advance(1/60,out);
+  assert.ok(69-out.get('p').x/3<=4.001);
+  if(resume)assert.equal(out.get('p').x,69*3);
+ }
+});

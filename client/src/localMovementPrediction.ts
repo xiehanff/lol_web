@@ -2,8 +2,12 @@ import type {MapConfig,PredictionState,SnapshotPlayer,SnapshotStructure} from '.
 import type {Position} from './positionInterpolator';
 type Point={x:number;y:number};
 type Pending={seq:number;target:Point|null;kind:'move'|'stop'|'other';age:number};
-const MAX_LEAD=.12;
+const UNCONFIRMED_LEAD=.12;
+const CONFIRMED_LEAD=.25;
 const AUTHORITY_SNAP=90;
+const MAX_PREVIEW_DISTANCE=80;
+const INPUT_TIMEOUT=.25;
+const PATH_TOLERANCE=4;
 const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
 
 /** Cosmetic prediction only for ordinary player-issued walking on clear ground.
@@ -30,7 +34,7 @@ export class LocalMovementPrediction {
     if(this.pending&&this.pending.seq<=ack)this.pending=undefined;
     const teleported=this.lastAuthority&&Math.hypot(me.x-this.lastAuthority.x,me.y-this.lastAuthority.y)>AUTHORITY_SNAP;
     const forced=forcedMotion(me);
-    if(!me.alive||me.alive!==this.lastAlive||teleported||forced)this.shown=position(me);
+    if(!me.alive||me.alive!==this.lastAlive||teleported||forced){this.shown=position(me);}
     if(!me.alive||teleported||forced||!state?.allowed)this.pending=undefined;
     this.lastAlive=me.alive;this.lastAuthority={x:me.x,y:me.y};
   }
@@ -41,43 +45,63 @@ export class LocalMovementPrediction {
     // Local presentation never falls back to the remote interpolation buffer.
     // Forced displacements, respawns and teleports use the new authoritative position.
     if(!me.alive||forcedMotion(me)){this.shown=position(me);return {...this.shown};}
-    if(!state||!state.allowed||this.age>.25||this.pending?.kind==='other'||this.pending&&this.pending.age>.25){
+    if(!state||!state.allowed||this.pending?.kind==='other'){
       return this.settle(dt,me,structures);
     }
-    if(this.pending?.kind==='stop'){
-      this.shown??=position(me);return {...this.shown};
+    if(this.pending?.kind==='stop'||this.pending&&this.pending.age>INPUT_TIMEOUT){
+      // A short pending stop feels immediate; when only the input ack is
+      // late, follow fresh authority instead of freezing at the old preview.
+      // With stale authority, retain a safe preview rather than rewind it.
+      const old=this.shown??position(me);
+      const safe=Math.hypot(old.x-me.x,old.y-me.y)<=MAX_PREVIEW_DISTANCE+.5&&clearPath(me,old,structures,me.radius);
+      const shortStop=this.pending.kind==='stop'&&this.pending.age<=INPUT_TIMEOUT;
+      if(safe&&(shortStop||this.age>INPUT_TIMEOUT)){
+        this.shown=old;return {...old};
+      }
+      return this.settle(dt,me,structures);
     }
     const target=this.pending?.target??state.target;
     if(!target)return this.settle(dt,me,structures);
     const dest={x:clamp(target.x,map.bridgeLeft+me.radius,map.bridgeRight-me.radius),
       y:clamp(target.y,map.bridgeTop+me.radius,map.bridgeBottom-me.radius)};
     const dx=dest.x-me.x,dy=dest.y-me.y,dist=Math.hypot(dx,dy);
-    // Acknowledge frame is at most one tick behind normal playback. During a
-    // packet gap, never advance beyond a 120ms bounded prediction horizon.
-    const lead=Math.min(MAX_LEAD,this.pending?this.pending.age:this.age+1/30);
-    const travel=Math.min(dist,me.stats.ms*lead);
+    // Extend only an already confirmed ordinary walk during a packet stall.
+    // Unconfirmed inputs keep the original 120ms horizon; authority, geometry
+    // and a cap of 250ms always bound the visual offset.
+    const lead=Math.min(this.pending?UNCONFIRMED_LEAD:CONFIRMED_LEAD,this.pending?this.pending.age:this.age+1/30);
+    const travel=Math.min(dist,me.stats.ms*lead,MAX_PREVIEW_DISTANCE);
     const projected=dist<=6?{x:me.x,y:me.y,z:me.z}:{x:me.x+dx/dist*travel,y:me.y+dy/dist*travel,z:me.z};
-    if(structures.some(s=>s.alive&&segmentDistance(me,projected,s)<s.radius+me.radius+6)){
+    if(!clearPath(me,projected,structures,me.radius+6)){
       return this.settle(dt,me,structures);
     }
     const old=this.shown??position(me);
-    const error=Math.hypot(old.x-projected.x,old.y-projected.y);
-    const t=error>AUTHORITY_SNAP?1:1-Math.exp(-dt*28);
-    this.shown={x:old.x+(projected.x-old.x)*t,y:old.y+(projected.y-old.y)*t,z:me.z};
+    const along=dist>0?((old.x-me.x)*dx+(old.y-me.y)*dy)/dist:0;
+    const lateral=dist>0?Math.abs((old.x-me.x)*dy-(old.y-me.y)*dx)/dist:Infinity;
+    const oldIsSafe=along>travel&&along<=Math.min(dist,me.stats.ms*CONFIRMED_LEAD,MAX_PREVIEW_DISTANCE)+.5&&lateral<PATH_TOLERANCE&&
+      clearPath(me,old,structures,me.radius+6);
+    // Burst delivery resets snapshot age repeatedly. Holding the last safe
+    // position on the same straight path avoids forward/back rubber-banding.
+    const goal=oldIsSafe?old:projected;
+    // Retargeting may turn sharply around a tower. Never interpolate a
+    // shortcut from the old preview through the obstacle to the new preview.
+    if(!clearPath(old,goal,structures,me.radius))return this.settle(dt,me,structures);
+    const error=Math.hypot(old.x-goal.x,old.y-goal.y);
+    const t=correctionFraction(error,dt,me.stats.ms,28);
+    this.shown={x:old.x+(goal.x-old.x)*t,y:old.y+(goal.y-old.y)*t,z:me.z};
     if(dist>6&&Math.hypot(this.shown.x-old.x,this.shown.y-old.y)>.025)this.direction=Math.atan2(dy,dx);
     return {...this.shown};
   }
   private settle(dt:number,me:SnapshotPlayer,structures:SnapshotStructure[]):Position{
     const old=this.shown??position(me),error=Math.hypot(me.x-old.x,me.y-old.y);
     // Do not interpolate a corrective path through a solid structure.
-    const blocked=structures.some(s=>s.alive&&segmentDistance(old,me,s)<s.radius+me.radius);
-    const t=error<.5||error>AUTHORITY_SNAP||blocked?1:1-Math.exp(-dt*22);
+    const blocked=!clearPath(old,me,structures,me.radius);
+    const t=blocked?1:correctionFraction(error,dt,me.stats.ms,22);
     this.shown={x:old.x+(me.x-old.x)*t,y:old.y+(me.y-old.y)*t,z:me.z};
     return {...this.shown};
   }
   pose(me:SnapshotPlayer):SnapshotPlayer{
     if(this.direction!==undefined)return {...me,anim:'walk',facing:this.direction};
-    if(this.pending?.kind==='stop'&&this.shown)return {...me,anim:'idle'};
+    if(this.pending?.kind==='stop'&&this.shown&&(this.pending.age<=INPUT_TIMEOUT||this.age>INPUT_TIMEOUT))return {...me,anim:'idle'};
     return me;
   }
 }
@@ -89,4 +113,11 @@ function segmentDistance(a:Point,b:Point,p:Point):number{
   const dx=b.x-a.x,dy=b.y-a.y,denom=dx*dx+dy*dy;
   const t=denom?clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/denom,0,1):0;
   return Math.hypot(a.x+dx*t-p.x,a.y+dy*t-p.y);
+}
+
+function correctionFraction(error:number,dt:number,speed:number,smooth:number):number{
+  return error<.5?1:Math.min(1-Math.exp(-dt*smooth),Math.max(120,speed*2)*dt/error);
+}
+function clearPath(a:Point,b:Point,structures:SnapshotStructure[],radius:number):boolean{
+  return !structures.some(s=>s.alive&&segmentDistance(a,b,s)<s.radius+radius-.01);
 }

@@ -1,4 +1,5 @@
 import {upgradeShortcutLabel} from './skillShortcuts.ts';
+import {quickStartGuideMarkup} from './quickStartGuide.ts';
 import type {ChampionId,ChampionMeta,RoomMember,RoomState,RoomSummary,Team,ThemeColorDef} from './protocol';
 import {summonSelectionMarkup,SUMMONER_CHOICES,spellIcon} from './summonerUi.ts';
 import {joinableRoom,roomActions,roomStatusLabels} from './roomLobbyState.ts';
@@ -7,6 +8,7 @@ export interface LobbyViewModel {
   connStatus:'connected'|'connecting'|'disconnected';
   pingMs:number;
   serverVersion?:string;
+  guideOpen?:boolean;
   reconnectNotice:boolean;
   guestId:string|null;
   username:string;
@@ -31,6 +33,7 @@ const controlsDisabled=(v:boolean)=>v?'disabled':'';
 function listMarkup(v:LobbyViewModel):string {
   const blocked=v.connStatus!=='connected'||!!v.pending;
   return `<section class="room-browser" aria-label="房间列表">
+    ${quickStartGuideMarkup(!!v.guideOpen)}
     <div class="training-entry"><div><strong>单人训练模式</strong><small>自由升级、无冷却、放置假人，不加入公开房间。</small></div><button class="pixel-btn gold" type="button" data-action="training" ${controlsDisabled(blocked)}>进入训练</button></div>
     <div class="room-list-heading"><div><h2>战斗房间 <span>${v.rooms.length}</span></h2><p>选择等待中的房间一起准备，或加入正在对战的房间。</p></div>
       <button class="pixel-btn secondary" data-action="refresh" type="button" ${controlsDisabled(blocked)}>刷新</button></div>

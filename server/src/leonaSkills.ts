@@ -1,9 +1,8 @@
 import leona from './config/leona.json' with { type:'json' };
 import {applyCC,applyDamage,computeStats,resetBasicAttack} from './combat.js';
 import type {HeroKit} from './heroKit.js';
-import {addZone,beginCast,dashToTarget,direction,enemiesInRadius,findZone,groundPoint,launchLine} from './heroRuntime.js';
+import {addZone,beginCast,dashToTarget,direction,enemiesInRadius,enemyTarget,findZone,groundPoint} from './heroRuntime.js';
 import type {CombatUnit,GameRoomContext,PlayerEntity} from './types.js';
-import {noteSkillHit} from './skillFollow.js';
 
 const {P:{params:P},Q:{params:Q},W:{params:W},E:{params:E},R:{params:R}}=leona.skills;
 const GOLD='#f8cb5a';
@@ -33,33 +32,24 @@ function eclipse(room:GameRoomContext,p:PlayerEntity,rank:number):boolean{
   });
   return true;
 }
-function blade(room:GameRoomContext,p:PlayerEntity,tx:number,ty:number,rank:number):boolean{
-  if(!beginCast(p,'E',E.mana,E.cd[rank],E.castSeconds))return false;
+function blade(room:GameRoomContext,p:PlayerEntity,targetId:string|undefined,rank:number):boolean{
+  if(p.cooldowns.E>0||p.mp<E.mana)return false;
+  const selected=targetId?room.getUnit(targetId):null;
+  // Only enemy heroes can be locked; a minion or empty ground never consumes E.
+  if(selected?.kind!=='player')return false;
+  const target=enemyTarget(room,p,targetId,E.range,'E');
+  if(!target||!beginCast(p,'E',E.mana,E.cd[rank],E.castSeconds))return false;
   resetBasicAttack(p);
-  p.facing=direction(p,tx,ty).angle;
-  let last:string|undefined;
-  const initialState=p.heroState;
-  launchLine(room,p,{
-    tx,ty,range:E.range,radius:E.corridorRadius,speed:E.speed,visual:'leona_e',cancelWhenOwnerReset:true,
-    onHit:t=>{
-      hit(room,p,t,E.damage[rank]);
-      if(t.kind==='player'&&t.alive)last=t.id;
-    },
-    onEnd:()=>{
-      if(!p.alive||p.heroState!==initialState||!last)return;
-      const t=room.getUnit(last);
-      if(!t?.alive||t.kind!=='player'||t.team===p.team)return;
-      applyCC(room,t,'root',E.rootDuration,0,p.id);
-      if(!p.dash&&p.rootRemaining<=0&&p.ccHardRemaining<=0&&!p.charm){
-        const follow=noteSkillHit(room,p,t,true);
-        const orders={moveTarget:p.moveTarget,attackTargetId:p.attackTargetId,attackMoveTarget:p.attackMoveTarget,
-          pendingCast:p.pendingCast,resumeAttackOnlyInRange:p.resumeAttackOnlyInRange};
-        dashToTarget(room,p,t,E.dashSpeed,()=>{});
-        // E still completes its committed dash but must not replace a newer user order.
-        if(!follow)Object.assign(p,orders);
-      }
-    },
-  });
+  p.facing=direction(p,target.x,target.y).angle;
+  // Sword flash is visual only: the selected target receives the hit directly.
+  room.emitEffect({kind:'hero_line',visual:'leona_e',x:p.x,y:p.y,x2:target.x,y2:target.y,radius:E.visualRadius,color:GOLD});
+  hit(room,p,target,E.damage[rank]);
+  if(target.alive){
+    applyCC(room,target,'root',E.rootDuration,0,p.id);
+    if(p.alive&&!p.dash&&p.rootRemaining<=0&&p.ccHardRemaining<=0&&!p.charm){
+      dashToTarget(room,p,target,E.dashSpeed,()=>{});
+    }
+  }
   return true;
 }
 function flare(room:GameRoomContext,p:PlayerEntity,tx:number,ty:number,rank:number):boolean{
@@ -82,14 +72,14 @@ function flare(room:GameRoomContext,p:PlayerEntity,tx:number,ty:number,rank:numb
   return true;
 }
 export const leonaKit:HeroKit={
-  cast(room,p,skill,tx,ty,rank){
+  cast(room,p,skill,tx,ty,rank,targetId){
     switch(skill){
       case 'Q':
         if(!beginCast(p,'Q',Q.mana,Q.cd[rank]))return false;
         p.heroState.qEmpower=Q.duration;p.heroState.qRank=rank;
         resetBasicAttack(p);computeStats(p,room);return true;
       case 'W':return eclipse(room,p,rank);
-      case 'E':return blade(room,p,tx,ty,rank);
+      case 'E':return blade(room,p,targetId,rank);
       case 'R':return flare(room,p,tx,ty,rank);
       default:return false;
     }

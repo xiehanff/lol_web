@@ -1,6 +1,6 @@
 {
   "shared": {
-    "moveSpeedMultiplier": 0.75,
+    "moveSpeedMultiplier": 0.5625,
     "minMoveSpeed": 82.5,
     "minAttackSpeed": 0.25,
     "maxAttackSpeed": 2.5,

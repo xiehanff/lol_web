@@ -97,3 +97,10 @@ test('training is directly accessible from the foyer and needs no ready step',()
  const html=lobbyMarkup(model(training));
  assert.match(html,/开始训练/);assert.doesNotMatch(html,/data-action="ready"/);
 });
+
+test('homepage quick guide is concise by default and has current controls when open',()=>{
+ const guest=model();
+ const closed=lobbyMarkup(guest);assert.match(closed,/新手指南/);assert.doesNotMatch(closed,/无装备成长/);
+ const open=lobbyMarkup({...guest,guideOpen:true});assert.match(open,/1\/2\/3\/4/);assert.match(open,/无装备成长/);assert.match(open,/单人训练/);
+ assert.doesNotMatch(open,/Ctrl \+ Q/);
+});

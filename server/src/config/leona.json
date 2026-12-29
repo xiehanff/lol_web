@@ -113,7 +113,7 @@
       }
     },
     "E": {
-      "geometryKind": "line",
+      "geometryKind": "target",
       "params": {
         "mana": 55,
         "cd": [
@@ -124,8 +124,7 @@
           8
         ],
         "range": 345,
-        "corridorRadius": 18,
-        "speed": 1450,
+        "visualRadius": 18,
         "dashSpeed": 1500,
         "damage": [
           55,
@@ -139,10 +138,10 @@
       },
       "display": {
         "name": "天顶之刃",
-        "shortDesc": "重置普攻，直线穿透并向最后一个敌方英雄突进",
-        "details": "成功施放重置普攻冷却；剑芒沿直线造成伤害，末端命中的最后一个敌方英雄被禁锢，随后向其突进；自身受位移禁止时仅伤害，不突进。",
+        "shortDesc": "锁定敌方英雄，禁锢并突进，重置普攻",
+        "details": "鼠标选中敌方英雄施放，超出射程时走近再施法。成功释放时重置普攻，直接对锁定目标造成魔法伤害、禁锢并突进；自身受位移禁止时仅伤害，不突进。不会命中沿途其他单位。",
         "stats": "射程 {range} | CD {cd}s | 伤害 {damage} | 禁锢 {rootDuration}s",
-        "castType": "direction"
+        "castType": "target"
       }
     },
     "R": {

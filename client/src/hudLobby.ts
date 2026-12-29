@@ -12,6 +12,7 @@ export class LobbyManager implements LobbyViewModel{
   connStatus:'connected'|'connecting'|'disconnected'='disconnected';
   pingMs=0;
   serverVersion?:string;
+  guideOpen=false;
   reconnectNotice=false;
   guestId:string|null=null;
   username='';
@@ -169,6 +170,7 @@ export class LobbyManager implements LobbyViewModel{
     if(action==='rename'){this.rename();return;}
     if(action==='refresh'){this.command({type:'room_list_request'});return;}
     if(action==='create'){this.create();return;}
+    if(action==='guide'){this.guideOpen=!this.guideOpen;this.render();return;}
     if(action==='training'){if(!this.room)this.command({type:'room_create',training:true},true);return;}
     if(action==='join'){
       const room=this.rooms.find(r=>r.id===button.dataset.roomId);

@@ -113,7 +113,7 @@ export function drawSkillIndicators(owner:SkillIndicatorFrame,ctx:CanvasRenderin
           const ally=owner.ally??me;const pos=owner.interp.get(ally.id)??ally;
           drawRangeCircle(ctx,pos.x,pos.y,ally.radius+6,Math.hypot(pos.x-me.x,pos.y-me.y)<=g.range+ally.radius?'#bae6fd':'#ff867f','transparent');
         }else if(g.kind==='target'&&enemy){
-          const valid=(!summoner||summoner.id!=='exhaust'||target?.kind==='player')&&(!summoner?.markedCast||enemy.id===summoner.markedCast.targetId)&&!owner.snapshot.structures.some(s=>s.id===enemy.id)&&(!['vi','garen','leesin'].includes(me.championId)||skill!=='R'||owner.snapshot.players.some(p=>p.id===enemy.id));
+          const valid=(!summoner||summoner.id!=='exhaust'||target?.kind==='player')&&(!summoner?.markedCast||enemy.id===summoner.markedCast.targetId)&&!owner.snapshot.structures.some(s=>s.id===enemy.id)&&(!(['vi','garen','leesin'].includes(me.championId)&&skill==='R'||me.championId==='leona'&&skill==='E')||target?.kind==='player');
           const range=marked?.targetId===enemy.id?marked.range:g.range;
           const inRange=valid&&Math.hypot(enemy.x-me.x,enemy.y-me.y)<=range+enemy.radius;
           const ep=owner.interp.get(enemy.id)??enemy;drawRangeCircle(ctx,ep.x,ep.y,enemy.radius+5,inRange?'#c5fabc':'#ff867f','rgba(0,0,0,0)');

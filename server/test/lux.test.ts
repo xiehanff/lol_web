@@ -120,7 +120,7 @@ test('Lux E automatically detonates at expiry and R damages only after telegraph
 
 test('Lux W follows moving caster and grants allies one shield each way across a changing return path', () => {
   const room=new GameRoom(),p=player(room,'lux','blue',3000);
-  const ally=player(room,'vayne','blue',3180);
+  const ally=player(room,'vayne','blue',3100);
   const returnOnly=player(room,'vayne','blue',3150,660);
   const total=(u:PlayerEntity)=>u.shields.reduce((a,b)=>a+b.amount,0);
   const shield=lux.skills.W.params.shield[0];
@@ -132,7 +132,9 @@ test('Lux W follows moving caster and grants allies one shield each way across a
   assert.equal(total(ally),shield);
   assert.equal(total(p),shield);
   step(room,1.0);
-  assert.ok(p.y>780);
+  // Outgoing-only ally stays near the original caster; the returning
+  // path crosses the other ally even at the configured lower walk speed.
+  assert.ok(p.y>560+p.stats.ms*.8);
   assert.equal(total(p),shield*2);
   assert.equal(total(ally),shield);
   assert.equal(total(returnOnly),shield);

@@ -145,7 +145,7 @@ test('Swain R drains from current position at tick intervals, heals, then recast
   assert.ok(first.hp<hp1);assert.ok(p.hp>ownHp);
   assert.equal(second.hp,hp2);
   room.handleMessage(p.id,JSON.stringify({type:'move',x:3320,y:560}));
-  step(room,1.5);
+  step(room,320/p.stats.ms+.1);
   assert.ok(p.x>3300,'Swain actually moved while ascension remained active');
   const zone=findZone(room,p,'swain_r');
   assert.equal(zone?.x,p.x);assert.ok(second.hp<hp2);

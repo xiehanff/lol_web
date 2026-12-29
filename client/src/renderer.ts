@@ -180,6 +180,13 @@ export class GameRenderer {
     return this.snapshot.players.find((p) => p.id === this.localPlayerId) ?? null;
   }
 
+  resumePlayback():void{
+    this.positionInterpolator.resume();
+    this.localPrediction.reset();
+    const me=this.getLocalPlayer();
+    if(me&&this.snapshot)this.localPrediction.observe(this.snapshot.prediction,this.snapshot.inputAck??0,me);
+  }
+
   onSnapshot(snap: SnapshotMessage): void {
     if(this.snapshot&&snap.tick<this.snapshot.tick){this.localPrediction.reset();}
     this.snapshot = snap;

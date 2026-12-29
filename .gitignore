@@ -12,3 +12,6 @@ coverage/
 output/playwright/
 
 /logs/
+
+# Root has no dependencies; client/server lockfiles remain tracked.
+/pnpm-lock.yaml

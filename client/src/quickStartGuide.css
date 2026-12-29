@@ -1,0 +1,22 @@
+.quick-guide {
+  background:#192c40;
+  border:1px solid #526d85;
+  padding:10px 12px;
+}
+.quick-guide-heading {display:flex;align-items:center;justify-content:space-between;gap:12px;}
+.quick-guide-heading strong {color:#cdeeff;font-size:14px;}
+.quick-guide-heading small {display:block;color:#b8ccdc;margin-top:4px;font-size:11px;}
+.quick-guide-grid {display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:12px;}
+.guide-card {border:1px solid #3b536b;background:#112234;padding:11px;color:#c8d8e8;font-size:12px;line-height:1.6;}
+.guide-card h3 {font-size:14px;margin:0 0 7px;color:#fff0bd;}
+.guide-card h3 span {color:#91c4db;font-size:11px;margin-right:5px;}
+.guide-card p {margin:6px 0;}
+.guide-card ul {margin:4px 0 0;padding-left:18px;}
+.guide-controls {display:grid;grid-template-columns:minmax(80px,140px) minmax(0,1fr);gap:5px 8px;margin:0;}
+.guide-controls dt {font-weight:700;color:#d6f3ff;overflow-wrap:anywhere;}
+.guide-controls dd {margin:0;}
+@media(max-width:980px){.quick-guide-grid{grid-template-columns:1fr;}}
+@media(max-width:740px) {
+  .guide-controls{grid-template-columns:1fr;gap:2px;}
+  .guide-controls dd{margin-bottom:5px;}
+}

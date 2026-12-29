@@ -2,14 +2,15 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import type {WebSocket} from 'ws';
 import {GameRoom} from '../src/gameRoom.js';
-import {type ChampionId} from '../src/champions.js';
+import {getSkillGeometry,type ChampionId} from '../src/champions.js';
 import {DT} from '../src/constants.js';
 import {applyDamage,computeStats} from '../src/combat.js';
 import {abilitySnapshot} from '../src/heroRuntime.js';
+import {spawnMinionWave} from '../src/roomWorld.js';
 import {executeCast} from '../src/skills.js';
 import type {PlayerEntity} from '../src/types.js';
 import config from '../src/config/leona.json' with {type:'json'};
-const {P:{params:P},Q:{params:Q},W:{params:W},R:{params:R}}=config.skills;
+const {P:{params:P},Q:{params:Q},W:{params:W},E:{params:E},R:{params:R}}=config.skills;
 function player(room:GameRoom,id:ChampionId,team:'blue'|'red',x:number,y=780):PlayerEntity{
   const pid=room.handleConnect({readyState:1,send(){}} as unknown as WebSocket);
   room.handleMessage(pid,JSON.stringify({type:'join',username:id,championId:id,team}));
@@ -50,14 +51,52 @@ test('Leona W increases both resistances, follows movement, bursts and extends o
   step(room,W.extendDuration+.1);assert.equal(p.heroState.wBuff,0);
   assert.equal(p.stats.armor,armor);
 });
-test('Leona E hits all enemies on line, roots and dashes only to last champion',()=>{
+test('Leona E locks the selected champion, ignores aim coordinates and intervening enemies',()=>{
   const room=new GameRoom(),p=player(room,'leona','blue',3000);
   const near=player(room,'vayne','red',3120),far=player(room,'ashe','red',3300),side=player(room,'vi','red',3250,900);
-  assert.ok(executeCast(room,p,'E',3500,780));
-  step(room,.16);assert.ok(near.hp<near.stats.maxHp);assert.equal(near.rootRemaining,0);
-  step(room,.4);assert.ok(far.hp<far.stats.maxHp);assert.ok(far.rootRemaining>0);
-  assert.equal(near.rootRemaining,0);assert.ok(p.x>3200);assert.equal(side.hp,side.stats.maxHp);
-  assert.equal(p.attackTargetId,far.id);
+  assert.deepEqual(getSkillGeometry('leona','E')?.kind,'target');
+  assert.equal(getSkillGeometry('leona','E')?.range,E.range);
+  assert.equal(getSkillGeometry('leona','E')?.corridorRadius,undefined);
+  assert.ok(executeCast(room,p,'E',2700,1000,far.id));
+  assert.ok(far.hp<far.stats.maxHp);assert.ok(far.rootRemaining>0);
+  assert.equal(near.hp,near.stats.maxHp);assert.equal(side.hp,side.stats.maxHp);
+  assert.ok(p.heroMarks.has(far.id));assert.equal(p.dash?.targetId,far.id);
+  step(room,.3);assert.ok(p.x>3200);assert.equal(p.attackTargetId,far.id);
+});
+test('Leona E rejects empty ground, allies, minions and dead targets without spending mana or resetting AA',()=>{
+  const room=new GameRoom(),p=player(room,'leona','blue',3000);
+  const ally=player(room,'lux','blue',3100),dead=player(room,'ashe','red',3200);
+  dead.alive=false;
+  spawnMinionWave(room);const minion=[...room.minions.values()].find(m=>m.team==='red')!;
+  minion.x=3150;minion.y=p.y;
+  const mp=p.mp;p.aaCooldown=1;
+  for(const id of [undefined,ally.id,dead.id,minion.id]){
+    assert.equal(executeCast(room,p,'E',3100,780,id),false);
+    assert.equal(p.mp,mp);assert.equal(p.cooldowns.E,0);assert.equal(p.aaCooldown,1);assert.equal(p.pendingCast,null);
+  }
+});
+test('Leona E walks into range before spending mana and locks a moving hero, not the old cursor point',()=>{
+  const room=new GameRoom(),p=player(room,'leona','blue',3000),enemy=player(room,'ashe','red',3500);
+  const mana=p.mp;
+  room.handleMessage(p.id,JSON.stringify({type:'cast',skill:'E',targetX:enemy.x,targetY:enemy.y,targetId:enemy.id}));
+  assert.equal(p.pendingCast?.targetId,enemy.id);assert.equal(p.mp,mana);assert.equal(p.cooldowns.E,0);
+  enemy.y-=70;
+  step(room,.3);
+  assert.equal(enemy.hp,enemy.stats.maxHp);
+  step(room,1.1);
+  assert.ok(enemy.hp<enemy.stats.maxHp);assert.ok(p.cooldowns.E>0);assert.equal(p.pendingCast,null);
+  assert.equal(p.attackTargetId,enemy.id);
+});
+test('Leona E pending target is cancelled if the player orders a move or loses visibility',()=>{
+  for(const loss of ['move','invisible'] as const){
+    const room=new GameRoom(),p=player(room,'leona','blue',3000),enemy=player(room,'ashe','red',3500);
+    assert.equal(executeCast(room,p,'E',enemy.x,enemy.y,enemy.id),false);
+    assert.equal(p.pendingCast?.targetId,enemy.id);
+    if(loss==='move')room.handleMessage(p.id,JSON.stringify({type:'move',x:2800,y:780}));
+    else enemy.invisibleRemaining=10;
+    step(room,1.5);
+    assert.equal(p.pendingCast,null);assert.equal(p.cooldowns.E,0);assert.equal(enemy.hp,enemy.stats.maxHp);
+  }
 });
 test('Leona R telegraph delays damage, center stuns while edge only slows',()=>{
   const room=new GameRoom(),p=player(room,'leona','blue',3000);
@@ -85,7 +124,7 @@ test('Leona W miss does not extend resistance and expired passive mark cannot be
   const room=new GameRoom(),p=player(room,'leona','blue',3000);
   const enemy=player(room,'vayne','red',3200),ally=player(room,'lux','blue',3100,950);
   const armor=p.stats.armor;
-  assert.ok(executeCast(room,p,'E',3400,780));step(room,.6);
+  assert.ok(executeCast(room,p,'E',3400,780,enemy.id));step(room,.6);
   assert.ok(p.heroMarks.has(enemy.id));
   room.handleMessage(p.id,JSON.stringify({type:'move',x:2750,y:780}));
   step(room,1.5);
@@ -97,30 +136,25 @@ test('Leona W miss does not extend resistance and expired passive mark cannot be
 });
 
 
-test('Leona E delayed dash preserves newer explicit move and attack orders',()=>{
+test('Leona E dash preserves newer explicit move and attack orders',()=>{
   for(const input of ['move','attack'] as const){
     const room=new GameRoom(),p=player(room,'leona','blue',3000);
-    const near=player(room,'vayne','red',3120),far=player(room,'ashe','red',3300);
-    const selected=player(room,'vi','red',3200,900);
-    assert.ok(executeCast(room,p,'E',3500,780));step(room,.13);
-    assert.ok(near.hp<near.stats.maxHp);
+    const enemy=player(room,'ashe','red',3300),selected=player(room,'vi','red',3200,900);
+    assert.ok(executeCast(room,p,'E',enemy.x,enemy.y,enemy.id));
+    assert.ok(enemy.rootRemaining>0);step(room,.07);
     room.handleMessage(p.id,JSON.stringify(input==='move'?{type:'move',x:2750,y:780}:{type:'attack',targetId:selected.id}));
-    if(input==='attack')assert.equal(p.attackTargetId,selected.id);
-    step(room,.45);
-    assert.ok(far.rootRemaining>0);
-    // Skill still delivers its committed dash, then resumes the newly selected order.
+    step(room,.3);
     assert.ok(p.x>3100);
     if(input==='move'){assert.equal(p.attackTargetId,null);assert.equal(p.moveTarget?.x,2750);}
     else assert.equal(p.attackTargetId,selected.id);
   }
 });
-
 test('Leona E resets AA only after a valid cast; Q also remains a reset',()=>{
  const room=new GameRoom(),p=player(room,'leona','blue',3000),enemy=player(room,'vayne','red',3280);
  p.aaCooldown=1;p.aaWindup=.1;p.aaWindupTargetId=enemy.id;
- p.cooldowns.E=1;assert.equal(executeCast(room,p,'E',enemy.x,enemy.y),false);
+ p.cooldowns.E=1;assert.equal(executeCast(room,p,'E',enemy.x,enemy.y,enemy.id),false);
  assert.equal(p.aaCooldown,1);assert.equal(p.aaWindup,.1);
- p.cooldowns.E=0;assert.ok(executeCast(room,p,'E',enemy.x,enemy.y));
+ p.cooldowns.E=0;assert.ok(executeCast(room,p,'E',enemy.x,enemy.y,enemy.id));
  assert.equal(p.aaCooldown,0);assert.equal(p.aaWindup,0);assert.equal(p.aaWindupTargetId,null);
  step(room,.7);p.aaCooldown=1;p.cooldowns.Q=0;assert.ok(executeCast(room,p,'Q'));assert.equal(p.aaCooldown,0);
 });

@@ -1,5 +1,5 @@
 import {remainingSkillFraction,skillDurationBorder} from './skillDurationIndicator.ts';
-import {upgradeShortcutLabel} from './skillShortcuts.ts';
+import {upgradeKeyForSkill,upgradeShortcutLabel} from './skillShortcuts.ts';
 import {renderKillFeed} from './killFeed';
 import {annieCharge,statusChips,stackReadyLabel} from './statusIndicators';
 import { updateHudDom } from './hudDom';
@@ -215,7 +215,7 @@ export class HudManager {
                   const charging=sk==='Q'&&localPlayer.championId==='pantheon'&&st.active&&st.chargeRatio!==undefined;
                   return `
                     <div class="skill-slot ${locked ? 'locked' : ''} ${noMana ? 'nomana' : ''} ${glow} ${duration!==undefined?'timed-active':''}" data-skill="${sk}" data-tip="${sk}">
-                      <button class="lvl-up-btn" data-lvl="${sk}" aria-label="升级 ${sk}" aria-disabled="${!st.canLevelUp}" type="button" ${st.canLevelUp ? '' : 'disabled'}>＋</button>
+                      <button class="lvl-up-btn" data-lvl="${sk}" aria-label="升级 ${sk}" title="升级 ${sk}（数字键 ${upgradeKeyForSkill(sk)}）" aria-disabled="${!st.canLevelUp}" type="button" ${st.canLevelUp ? '' : 'disabled'}>＋</button>
                       <div class="skill-key">${sk}</div>
                       ${skillIcon(localPlayer.championId, sk)}
                       <div class="skill-name-mini">${this.escapeHtml(String(sm.name.slice(0, 2)))}</div>

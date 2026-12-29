@@ -46,7 +46,7 @@
 - 诊断模块：`diagnosticLog.ts` 管理结构化异步日志和轮转；`serverDiagnostics.ts` 周期采样主机及房间；`socketDelivery.ts` / `battleInputs.ts` 采集连接与输入队列；`clientPerformance.ts` 收集浏览器性能；`clientPerfProtocol.ts` 白名单校验。禁止在逐帧热路径写磁盘、打印原始包、记录凭据或个人数据。修改性能逻辑须提供可重复测试及日志指标。
 - 服务端：`gameRoom.ts` 仅协调生命周期、房间循环和公共入口；`roomLifecycle.ts` 初始化、`roomMessages.ts` 消息与大厅、`roomPlayers.ts` 英雄行为与普攻、`roomWorld.ts` 小兵/塔/投射物/符文、`roomSnapshots.ts` 协议快照。
 - 战斗：`combatStats.ts` 数值计算和普攻重置、`combat.ts` 伤害/控制/死亡；`skillCasts.ts` 技能总入口，各英雄 `*Skills.ts`、`skillDashes.ts`、`skillEffects.ts` 各自负责技能、位移和效果。
-- 客户端：`renderer.ts` 渲染协调与视口状态；`renderFrame.ts` 场景帧、`renderActors.ts` 角色与血条、`renderAim.ts` 指示器协调、`skillIndicators.ts` 技能预瞄、`worldIndicators.ts` 塔与普攻提示、`indicatorPrimitives.ts` 可复用绘制、`renderMinimap.ts` 小地图、`skillDurationIndicator.ts` 技能持续时长边框、`renderEffects.ts` 特效、`hudLobby.ts` 大厅；CSS 按大厅、战斗 HUD 与浮层拆分。
+- 客户端：`renderer.ts` 渲染协调与视口状态；`renderFrame.ts` 场景帧、`renderActors.ts` 角色与血条、`renderAim.ts` 指示器协调、`skillIndicators.ts` 技能预瞄、`worldIndicators.ts` 塔与普攻提示、`indicatorPrimitives.ts` 可复用绘制、`renderMinimap.ts` 小地图、`skillDurationIndicator.ts` 技能持续时长边框、`renderEffects.ts` 特效、`hudLobby.ts` 大厅、`quickStartGuide.ts` 快速指南（复用当前操作标签）；CSS 按大厅、战斗 HUD 与浮层拆分。
 
 - 新英雄新增独立 JSON、独立 `*Skills.ts`（实现 `HeroKit`）、专项测试；优先复用 `heroRuntime.ts` 的弹道、控制、范围及召唤物，与服务器快照和前端技能几何同步。
 

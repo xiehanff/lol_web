@@ -24,7 +24,7 @@ test('immediate local walking before ack, capped prediction horizon and authorit
  for(let i=0;i<12;i++)last=predictor.advance(1/60,{...moved,anim:'idle'},map,[]);
  assert.ok(Math.abs(last.x-110)<1);
 });
-test('never predicts through structures, crowd control, stale frames or teleport',()=>{
+test('never predicts through structures, crowd control, expired unconfirmed input or teleport',()=>{
  const predictor=new LocalMovementPrediction();
  predictor.observe({allowed:true,target:null},0,p);
  predictor.input({type:'move',x:900,y:100},1);
@@ -41,7 +41,7 @@ test('never predicts through structures, crowd control, stale frames or teleport
 
 test('leaving prediction settles toward latest authority instead of jumping back to remote history',()=>{
  const me={...p,x:200,stats:{...p.stats,ms:260},anim:'walk' as const};
- for(const trigger of ['attack','cast','structure','stun','stale']){
+ for(const trigger of ['attack','cast','stun']){
   const predictor=new LocalMovementPrediction();
   predictor.observe({allowed:true,target:{x:900,y:100}},0,me);
   let shown=point;
@@ -49,10 +49,7 @@ test('leaving prediction settles toward latest authority instead of jumping back
   const before=shown.x;
   if(trigger==='attack'||trigger==='cast')predictor.input({type:trigger},1);
   if(trigger==='stun')predictor.observe({allowed:false,target:null},0,{...me,anim:'idle',statuses:[{kind:'stun'}]});
-  if(trigger==='stale')predictor.advance(.05,me,map,[]);
-  const buildings=trigger==='structure'?[{x:273,y:100,radius:20,alive:true} as SnapshotStructure]:[];
-  const dt=trigger==='stale'?.02:1/60;
-  shown=predictor.advance(dt,me,map,buildings);
+  shown=predictor.advance(1/60,me,map,[]);
   assert.ok(shown.x>=me.x&&shown.x<before,trigger+': '+shown.x);
   assert.ok(before-shown.x<15,trigger+': '+(before-shown.x));
  }
@@ -68,4 +65,110 @@ test('authoritative dash, death and respawn bypass cosmetic corrections',()=>{
  assert.equal(predictor.advance(1/60,dead,map,[]).x,155);
  const revived={...p,x:800};predictor.observe({allowed:true,target:null},1,revived);
  assert.equal(predictor.advance(1/60,revived,map,[]).x,800);
+});
+
+
+test('confirmed walking remains monotonic during a 540ms delivery stall and old snapshots catching up',()=>{
+ const predictor=new LocalMovementPrediction(),target={x:900,y:100};
+ let authority={...p,anim:'walk' as const};
+ predictor.observe({allowed:true,target},0,authority);
+ let previous=authority.x;
+ // A real logged delay was 540.9ms. No new packets during this interval.
+ for(let i=0;i<33;i++){
+  const pos=predictor.advance(1/60,authority,map,[]);
+  assert.ok(pos.x>=previous-1e-8,'stale movement rewound '+(previous-pos.x));
+  assert.ok(pos.x<=authority.x+authority.stats.ms*.25+1e-8);
+  previous=pos.x;
+ }
+ const held=previous;
+ assert.ok(held-authority.x>60,'confirmed walk should cover a bounded larger gap');
+ // TCP delivers the delayed snapshots in order, but burst timing is uneven.
+ for(let i=1;i<=16;i++){
+  authority={...authority,x:100+i*10};
+  predictor.observe({allowed:true,target},0,authority);
+  const pos=predictor.advance(1/240,authority,map,[]);
+  assert.ok(pos.x>=previous-1e-8,'old queued frame dragged local hero backward');
+  previous=pos.x;
+ }
+ assert.ok(previous>held);
+});
+test('new direction, authoritative stop and collision still win over cosmetic walking',()=>{
+ const predictor=new LocalMovementPrediction(),target={x:900,y:100};
+ predictor.observe({allowed:true,target},0,p);
+ let previous=100;
+ for(let i=0;i<20;i++)previous=predictor.advance(1/60,p,map,[]).x;
+ const turn={...p,x:110};
+ predictor.observe({allowed:true,target:{x:0,y:100}},0,turn);
+ const moved=predictor.advance(1/60,turn,map,[]);
+ assert.ok(moved.x<previous);
+ predictor.observe({allowed:false,target:null},0,turn);
+ for(let i=0;i<20;i++)predictor.advance(1/60,turn,map,[]);
+ assert.ok(Math.abs(predictor.advance(1/60,turn,map,[]).x-turn.x)<1);
+ const obstacle={x:145,y:100,radius:20,alive:true} as SnapshotStructure;
+ predictor.observe({allowed:true,target},0,turn);
+ assert.ok(predictor.advance(.1,turn,map,[obstacle]).x<=turn.x+.5);
+});
+
+test('repeated nearby forward destinations preserve the safe confirmed preview',()=>{
+ const g=new LocalMovementPrediction(),target={x:900,y:100};
+ g.observe({allowed:true,target},0,p);
+ let previous=p.x;for(let i=0;i<33;i++)previous=g.advance(1/60,p,map,[]).x;
+ for(let i=1;i<=6;i++){
+  g.input({type:'move',x:900+i,y:100+i},i);
+  const next=g.advance(1/60,p,map,[]);
+  assert.ok(next.x>=previous-1e-8,'same-direction click rewound the hero');
+  assert.ok(next.x-p.x<=80.01);
+  previous=next.x;
+ }
+ // A deliberate reversal must still work.
+ g.input({type:'move',x:20,y:100},7);
+ assert.ok(g.advance(1/60,p,map,[]).x<previous);
+});
+test('fast walking is spatially bounded and ordinary stop reconciles without a hard snap',()=>{
+ const g=new LocalMovementPrediction(),me={...p,stats:{ms:500}};
+ g.observe({allowed:true,target:{x:900,y:100}},0,me);
+ let old=me.x;for(let i=0;i<33;i++)old=g.advance(1/60,me,map,[]).x;
+ assert.ok(old-me.x<=80.01&&old-me.x>70);
+ g.input({type:'stop'},1);g.observe({allowed:true,target:null},1,me);
+ const first=g.advance(1/60,me,map,[]);
+ assert.ok(first.x>me.x&&old-first.x<=500*2/60+.01);
+ for(let i=0;i<35;i++)g.advance(1/60,me,map,[]);
+ assert.ok(Math.abs(g.advance(1/60,me,map,[]).x-me.x)<.5);
+});
+test('late input acknowledgement does not freeze fresh authoritative movement',()=>{
+ const g=new LocalMovementPrediction(),target={x:900,y:100};
+ g.observe({allowed:true,target},0,p);
+ g.input({type:'move',x:800,y:100},1);
+ let pos={x:100,y:100,z:0};
+ for(let tick=1;tick<=45;tick++){
+  const me={...p,x:100+tick*10,anim:'walk' as const};
+  g.observe({allowed:true,target},0,me); // seq 1 is still pending
+  for(let i=0;i<2;i++)pos=g.advance(1/60,me,map,[]);
+ }
+ assert.ok(pos.x>530&&pos.x<550.1,'fresh authority drift: '+pos.x);
+ // Stop also cannot freeze indefinitely when its ack is delayed.
+ g.input({type:'stop'},2);
+ for(let tick=46;tick<=60;tick++){
+  const me={...p,x:100+tick*10,anim:'walk' as const};
+  g.observe({allowed:true,target},0,me);
+  for(let i=0;i<2;i++)pos=g.advance(1/60,me,map,[]);
+ }
+ assert.ok(pos.x>680&&pos.x<=700.1,'expired stop drift: '+pos.x);
+});
+test('a near-tower prediction converges smoothly on the legal side, without crossing its hull',()=>{
+ const g=new LocalMovementPrediction(),me={...p,x:200,stats:{ms:300}};
+ const tower={x:290,y:100,radius:20,alive:true} as SnapshotStructure;
+ g.observe({allowed:true,target:{x:900,y:100}},0,me);
+ let previous=me.x;
+ for(let i=0;i<12;i++){
+  const next=g.advance(1/60,me,map,[tower]);
+  assert.ok(next.x<=tower.x-tower.radius-me.radius);
+  assert.ok(Math.abs(next.x-previous)<=300*2/60+.01);
+  previous=next.x;
+ }
+ g.observe({allowed:true,target:null},0,me);
+ const first=g.advance(1/60,me,map,[tower]);
+ assert.ok(Math.abs(first.x-previous)<=300*2/60+.01);
+ for(let i=0;i<30;i++)g.advance(1/60,me,map,[tower]);
+ assert.ok(Math.abs(g.advance(1/60,me,map,[tower]).x-me.x)<.5);
 });

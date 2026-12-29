@@ -5,7 +5,7 @@ import { canCastSummoner,isSummonerSlot,needsSummonerAim } from './summonerUi';
 import { summonerCastPayload } from './summonerInput';
 import type { GameRenderer } from './renderer';
 import { ChargeHoldInput } from './chargeHoldInput';
-import {skillForKey,upgradeShortcut} from './skillShortcuts';
+import {skillForKey,upgradeSkillForKey,upgradeShortcut} from './skillShortcuts';
 import {blockGamePageZoom} from './browserGestures';
 
 export interface InputCallbacks {
@@ -185,12 +185,12 @@ export class InputController {
       }
     };
     const shortcutUp=(e:KeyboardEvent)=>{
-      const skill=skillForKey(e);if(!skill)return;
-      if(skill==='Q'&&this.viQ.source==='keyboard'){
-        this.upgradeKeys.delete(skill);this.releaseViQ('keyboard');
+      if(skillForKey(e)==='Q'&&this.viQ.source==='keyboard'){
+        this.releaseViQ('keyboard');
         e.preventDefault();e.stopImmediatePropagation();return;
       }
-      if(!this.upgradeKeys.delete(skill))return;
+      const skill=upgradeSkillForKey(e);
+      if(!skill||!this.upgradeKeys.delete(skill))return;
       e.preventDefault();e.stopImmediatePropagation();
     };
     window.addEventListener('keydown',shortcutDown,true);
