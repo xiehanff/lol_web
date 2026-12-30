@@ -65,11 +65,11 @@
         "missileSpeed": 1100,
         "maxHits": 2,
         "damage": [
-          75,
-          115,
-          155,
-          195,
-          235
+          66,
+          101.2,
+          136.4,
+          171.6,
+          206.8
         ],
         "rootDuration": 1.5,
         "castSeconds": 0.18
@@ -93,16 +93,16 @@
           11.5,
           11
         ],
-        "range": 380,
+        "range": 532,
         "corridorRadius": 22,
         "missileSpeed": 850,
         "returnSpeed": 1100,
         "shield": [
-          55,
-          80,
-          105,
-          130,
-          155
+          66,
+          96,
+          126,
+          156,
+          186
         ],
         "shieldDuration": 2.5,
         "castSeconds": 0.16,
@@ -143,13 +143,13 @@
           0.4,
           0.45
         ],
-        "slowRefreshSeconds": 0.2,
+        "slowRefreshSeconds": 1.2,
         "damage": [
-          70,
-          115,
-          160,
-          205,
-          250
+          61.6,
+          101.2,
+          140.8,
+          180.4,
+          220
         ],
         "castSeconds": 0.18,
         "missileSpeed": 600,
@@ -158,7 +158,7 @@
       "display": {
         "name": "透光奇点",
         "shortDesc": "投出光球，抵达后可再次施放引爆",
-        "details": "向指定地点投出光球，抵达后布置半径{radius}的减速区域；抵达前不能引爆，抵达后再次释放E或{duration}s后爆炸并标记敌人。",
+        "details": "向指定地点投出光球，抵达后布置半径{radius}的减速区域，离开后最多保留{slowRefreshSeconds}s减速；抵达前不能引爆，抵达后再次释放E或{duration}s后爆炸并标记敌人。",
         "stats": "射程 {range} | 耗蓝 {mana} | CD {cd}s | 减速 {pct:slowPct} | 伤害 {damage}",
         "castType": "ground"
       }

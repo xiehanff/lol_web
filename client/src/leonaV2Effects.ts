@@ -1,7 +1,7 @@
 import {softDisc} from './skillVisualField';
-import type {SnapshotPlayer,SnapshotZone} from './protocol';
+import {muzzleArtLead} from '../../server/src/projectilePlane';
+import type {SnapshotPlayer,SnapshotProjectile,SnapshotZone} from './protocol';
 import type {ActiveVfx,InterpPos} from './renderer';
-import type {AimPoint} from './aim';
 const TAU=Math.PI*2,GOLD='#ffc760',LIGHT='#fff1b2',BRONZE='#a87939';
 function arc(ctx:CanvasRenderingContext2D,x:number,y:number,r:number,start=0,end=TAU){
  if(r<=0)return;ctx.beginPath();ctx.arc(x,y,r,start,end);ctx.stroke();
@@ -20,12 +20,23 @@ export function drawLeonaSunAim(ctx:CanvasRenderingContext2D,x:number,y:number,r
  if(inner&&inner>0){ctx.fillStyle='rgba(255,234,149,.14)';ctx.beginPath();ctx.arc(0,0,inner,0,TAU);ctx.fill();ctx.strokeStyle=LIGHT;ctx.lineWidth=2;arc(ctx,0,0,inner);rays(ctx,inner,Math.min(8,inner*.2),8);}
  ctx.restore();
 }
-export function drawLeonaTargetAim(ctx:CanvasRenderingContext2D,caster:AimPoint,target:AimPoint,r:number,valid:boolean,inRange:boolean){
- ctx.save();ctx.strokeStyle=inRange?LIGHT:'#ea9183';ctx.lineWidth=1.4;
- if(valid){ctx.setLineDash([4,7]);ctx.beginPath();ctx.moveTo(caster.x,caster.y);ctx.lineTo(target.x,target.y);ctx.stroke();ctx.setLineDash([]);}
- ctx.translate(target.x,target.y);arc(ctx,0,0,r);rays(ctx,r+2,7,8);
- ctx.fillStyle=ctx.strokeStyle;ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillText(valid?(inRange?'E · 锁定':'E · 超出射程'):'E · 仅英雄',0,r+15);
- ctx.restore();
+/** Travelling sword light, not a solid range indicator. The tail cannot
+ * extend behind the authored sword tip during the first flight frames. */
+export function drawLeonaV2Projectile(ctx:CanvasRenderingContext2D,p:SnapshotProjectile):boolean{
+ if(p.visual!=='leona_e')return false;
+ const r=p.radius;if(!(r>0))return true;
+ const a=p.launch?.facing??Math.atan2(p.vy,p.vx);
+ const lead=(p.launch?.aimDistance??Infinity)<80?0:muzzleArtLead('leona_e',a,a,p.launch?.aimDistance);
+ const distance=p.launch?Math.max(0,(p.x-p.launch.x)*Math.cos(a)+(p.y-p.launch.y+(p.visualHeight??40))*Math.sin(a)-lead):r*2.8;
+ const tail=Math.min(r*2.8,distance);
+ ctx.save();
+ for(const [scale,color,alpha] of [[.84,'#e6a23e',.35],[.53,GOLD,.85],[.19,LIGHT,1]] as const){
+  const h=r*scale,head=r*.65;
+  ctx.globalAlpha=alpha;ctx.fillStyle=color;ctx.beginPath();
+  ctx.moveTo(-tail,0);ctx.quadraticCurveTo(-tail*.28,-h*1.55,head,0);
+  ctx.quadraticCurveTo(-tail*.28,h*1.55,-tail,0);ctx.closePath();ctx.fill();
+ }
+ ctx.restore();return true;
 }
 export function drawLeonaV2Zone(ctx:CanvasRenderingContext2D,z:SnapshotZone,clock:number):boolean{
  if(!['leona_w','leona_r','leona_r_center'].includes(z.visual))return false;
@@ -56,19 +67,12 @@ export function drawLeonaPMark(ctx:CanvasRenderingContext2D,x:number,y:number,r:
 }
 export function drawLeonaV2Burst(ctx:CanvasRenderingContext2D,v:ActiveVfx,t:number):boolean{
  const kind=v.visual??'';
- if(!['leona_p','leona_q','leona_w','leona_e','leona_r'].includes(kind))return false;
+ if(!['leona_p','leona_q','leona_w','leona_r'].includes(kind))return false;
  const r=v.radius;if(r<=0)return true;
  const fade=Math.max(0,1-t);ctx.save();ctx.translate(v.x,v.y);
- if(kind==='leona_e'&&v.x2!==undefined&&v.y2!==undefined){
-  const len=Math.hypot(v.x2-v.x,v.y2-v.y);ctx.rotate(Math.atan2(v.y2-v.y,v.x2-v.x));
-  ctx.strokeStyle=GOLD;ctx.globalAlpha=.7*fade;ctx.lineWidth=Math.min(r*2,12);ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(len,0);ctx.stroke();
-  ctx.strokeStyle=LIGHT;ctx.globalAlpha=fade;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(len,0);ctx.stroke();
-  ctx.translate(len,0);sun(ctx,Math.min(13,r*.8));
- }else{
-  ctx.fillStyle='rgba(244,187,82,.095)';ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.fill();
-  ctx.strokeStyle=GOLD;ctx.globalAlpha=fade;ctx.lineWidth=2.5;arc(ctx,0,0,r*(.25+.68*t));
-  ctx.strokeStyle=LIGHT;ctx.lineWidth=1.3;rays(ctx,r,Math.min(13,r*.28),kind==='leona_r'?16:8);
-  sun(ctx,Math.min(r*.65,kind==='leona_r'?31:18));
- }
+ ctx.fillStyle='rgba(244,187,82,.095)';ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.fill();
+ ctx.strokeStyle=GOLD;ctx.globalAlpha=fade;ctx.lineWidth=2.5;arc(ctx,0,0,r*(.25+.68*t));
+ ctx.strokeStyle=LIGHT;ctx.lineWidth=1.3;rays(ctx,r,Math.min(13,r*.28),kind==='leona_r'?16:8);
+ sun(ctx,Math.min(r*.65,kind==='leona_r'?31:18));
  ctx.restore();return true;
 }

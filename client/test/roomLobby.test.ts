@@ -130,3 +130,17 @@ test('room offers fixed faction identity and no player color selector',()=>{
  assert.doesNotMatch(html,/data-action="color"|color-palette|主题色/);
  assert.match(html,/#3b82f6/);assert.match(html,/#ef4444/);
 });
+
+test('homepage shows online guest names and count without exposing stale names or unsafe HTML',()=>{
+  const guest={...model(),onlinePlayers:[{guestId:'host',username:'玩家甲'},{guestId:'friend',username:'<img src=x>'}]};
+  const html=lobbyMarkup(guest);
+  assert.match(html,/在线玩家 <span>2 人/);
+  assert.match(html,/玩家甲（我）/);
+  assert.match(html,/&lt;img src=x&gt;/);
+  assert.doesNotMatch(html,/<img src=x>/);
+  const offline=lobbyMarkup({...guest,connStatus:'disconnected'});
+  assert.match(offline,/尚未连接服务器/);
+  assert.doesNotMatch(offline,/玩家甲/);
+  assert.match(lobbyMarkup({...guest,onlinePlayers:undefined}),/等待服务器同步/);
+  assert.doesNotMatch(lobbyMarkup({...guest,room:room('waiting',[member('host')])}),/online-roster/);
+});

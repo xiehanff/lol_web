@@ -1,0 +1,53 @@
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {mkdir,writeFile} from 'node:fs/promises';
+const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE??'playwright');
+const mode=process.env.QA_RENDERER??'webgl',root=process.env.QA_URL??'http://127.0.0.1:5306',out=process.env.QA_OUTPUT??'/tmp/jinx-qa';
+const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-gpu']});
+const reports=[];await mkdir(out,{recursive:true});
+const page=await browser.newPage({viewport:{width:1440,height:900},deviceScaleFactor:mode==='webgl'?2:1});
+await page.addInitScript(()=>{window.__aimTrace=[];window.__jinxActors=[];window.__jinxGuides=[]});
+let latest;const casts=[],errors=[];
+page.on('pageerror',e=>errors.push(String(e)));page.on('websocket',ws=>{ws.on('framereceived',f=>{try{let m=JSON.parse(f.payload);if(m.type==='snapshot')latest=m;}catch{}});ws.on('framesent',f=>{try{let m=JSON.parse(f.payload);if(m.type==='cast')casts.push(m);}catch{}})});
+const me=()=>latest?.players.find(p=>p.championId==='jinx'&&!p.trainingDummy);
+const until=async(fn,label)=>{for(let i=0;i<250;i++){if(await fn())return;await page.waitForTimeout(20);}throw Error(label)};
+const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+try{
+await page.goto(root+'/?artLab=jinx&renderer='+mode);
+await until(()=>me()?.level===18&&latest?.training?.dummies===3,'ready');
+assert.equal(await page.locator('#game-canvas').evaluate(c=>c.getContext('webgl2')||c.getContext('webgl')?'webgl':c.getContext('2d')?'canvas':'unknown'),mode);
+const clear=async()=>{await page.locator('#dev-toggle').click();await page.locator('#dev-clear').click();await page.locator('#dev-toggle').click();await until(()=>latest?.training?.dummies===0,'clear')};
+await clear();
+for(let i=0;i<8;i++){
+ await page.waitForTimeout(550);
+ const f=await page.evaluate(()=>window.__aimTrace.at(-1)),rect=await page.locator('#game-canvas').boundingBox();
+ const angle=i*Math.PI/4,dx=Math.cos(angle)*180,dy=Math.sin(angle)*180,point={x:f.me.x+dx*f.zoom,y:f.me.y+dy*f.zoom};
+ const expected={x:me().x+dx,y:me().y+dy};
+ await page.locator('#dev-toggle').click();await page.locator('#dev-place').click();await page.mouse.click(rect.x+point.x,rect.y+point.y+40*f.zoom);await page.locator('#dev-toggle').click();
+ await until(()=>latest?.training?.dummies===1,'dummy');
+ const dummy=latest.players.find(p=>p.trainingDummy); const before=dummy.hp,startTick=latest.tick;
+ await page.mouse.move(rect.x+point.x,rect.y+point.y);await page.waitForTimeout(80);
+ await page.evaluate(()=>{window.__aimTrace.length=0;window.__jinxActors.length=0;window.__jinxGuides.length=0});
+ await page.keyboard.press('w');
+ await until(()=>page.evaluate(()=>window.__jinxGuides.length>0),'guide');
+ await page.screenshot({path:out+'/'+i+'-windup.png'});
+ await until(()=>page.evaluate(t=>window.__aimTrace.some(f=>f.projectiles.some(p=>p.visual==='jinx_w'&&p.launch?.tick>=t-1)),startTick),'shot');
+ await page.screenshot({path:out+'/'+i+'-release.png'});
+ await page.waitForTimeout(500);
+ const {trace,actors,guides}=await page.evaluate(()=>({trace:window.__aimTrace,actors:window.__jinxActors,guides:window.__jinxGuides}));
+ const shots=trace.flatMap(f=>f.projectiles.filter(p=>p.visual==='jinx_w'&&p.launch?.tick>=startTick-1).map(p=>({...p,time:f.time,tick:f.tick})));
+ const first=shots[0],last=shots.at(-1),guide=guides[0],cast=casts.at(-1),cursor={x:cast.targetX,y:cast.targetY-40};
+ const pointToRay=(q)=>Math.abs((q.x-guide.start.x)*(guide.end.y-guide.start.y)-(q.y-guide.start.y)*(guide.end.x-guide.start.x))/distance(guide.end,guide.start);
+ const guideError=Math.max(...shots.map(p=>pointToRay(p.world)));
+ const release=actors.find(a=>a.frame==='castW'&&a.tick>=first.launch.tick&&Math.abs(a.time-first.time)<100);
+ const launchPoint={x:first.launch.x,y:first.launch.y-40};
+ const report={mode,i,expected,cursor,guide,launchPoint,guideStartError:distance(launchPoint,guide.start),guideError,cursorError:distance(cursor,expected),cursorToRay:pointToRay(cursor),duration:guide.remaining,guideFrames:guides.length,projectileFrames:shots.length,release,damage:before-(latest.players.find(p=>p.id===dummy.id)?.hp??before),actorPose:actors.find(a=>a.frame==='castW'),errors};
+ reports.push(report);console.log(JSON.stringify(report));
+ await writeFile(out+'/'+i+'.json',JSON.stringify({report,shots,actors,guides},null,2));
+ assert.ok(report.damage>0,'real dummy did not receive damage');
+ assert.ok(report.guideStartError<1&&report.guideError<1&&report.cursorError<1&&report.cursorToRay<.5,'geometry mismatch');
+ assert.ok(report.duration>.25&&report.duration<=.4&&report.guideFrames>1&&shots.length>1,'delayed guide missing');
+ assert.ok(release,'release pose missing');
+ await clear();
+}
+}finally{await browser.close();await writeFile(out+'/report.json',JSON.stringify(reports,null,2))}

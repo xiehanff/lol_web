@@ -2,7 +2,7 @@
   "id": "tryndamere",
   "columns": 12,
   "cellSize": 96,
-  "revision": "1",
+  "revision": "walk-2",
   "poses": {
     "idle": 0,
     "windup": 1,

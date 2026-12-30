@@ -11,6 +11,7 @@ import {
 } from './sprites';
 
 import {drawHeroZone,drawHeroAura} from './renderHeroEffects';
+import {drawJinxWGuide} from './jinxWArt';
 import {drawBraumAura} from './braumEffects';
 import type { GameRenderer } from './renderer';
 import {pointInView,segmentInView,type WorldViewport} from './worldViewport';
@@ -145,7 +146,8 @@ export function render(owner: GameRenderer, dt: number, keysDown: Set<string>): 
     }
 
     const heroes=new Map(snapshot.players.map(p=>[p.id,p]));
-    const displayedProjectiles=owner.projectilePlayback.sample(owner.positionInterpolator.playbackTick).map(p=>{const hero=heroes.get(p.ownerId??'');return projectileVisualPoint(p,hero?.championId,p.visual==='lux_w_return'?hero:undefined);});
+    const projectedProjectiles=owner.projectilePlayback.sample(owner.positionInterpolator.playbackTick).map(p=>{const hero=heroes.get(p.ownerId??'');return projectileVisualPoint(p,hero?.championId,p.visual==='lux_w_return'?hero:undefined);});
+    const displayedProjectiles=projectedProjectiles.filter(p=>!p.visualHidden);
     owner.fx.update(dt,view,
       displayedProjectiles,snapshot.zones??[],owner.interp);
     const nativeBadges=new Set<string>();
@@ -164,13 +166,20 @@ export function render(owner: GameRenderer, dt: number, keysDown: Set<string>): 
       const ip=owner.interp.get(p.id)??p;
       if(visible(ip.x,ip.y))foreground(around(ip.x,ip.y,180),ctx=>drawBraumAura(ctx,p,ip.x,ip.y,owner.animClock));
     }
+    for(const p of snapshot.players){
+      if(p.championId!=='jinx'||!p.alive||!p.skills.W.active)continue;
+      const ip=owner.interp.get(p.id)??p,range=p.skills.W.geometry?.range??0;
+      if(pointInView(view,ip.x,ip.y,range+80))foreground(around(ip.x,ip.y,range+80),ctx=>drawJinxWGuide(ctx,p,ip,owner.animClock));
+    }
     for(const pr of displayedProjectiles){
+      if(owner.fx.pixels.hasProjectile(pr.id))continue;
       const margin=Math.max(180,pr.radius*8);
       if(pr.visual!=='blitz_hook'&&!pointInView(view,pr.x,pr.y,margin))continue;
       const caster=pr.visual==='blitz_hook'&&pr.ownerId?owner.interp.get(pr.ownerId):undefined;
       foreground(caster?line(caster.x,caster.y,pr.x,pr.y,margin):around(pr.x,pr.y,margin),ctx=>drawArenaProjectile(owner,ctx,pr));
     }
     for(const v of [...owner.activeVfx].reverse()){
+      if(owner.fx.pixels.hasEvent(v.eventId))continue;
       const margin=vfxRenderMargin(v);
       if(!segmentInView(view,v.x,v.y,v.x2??v.x,v.y2??v.y,margin))continue;
       foreground(line(v.x,v.y,v.x2??v.x,v.y2??v.y,margin),ctx=>drawOneVfx(ctx,v));

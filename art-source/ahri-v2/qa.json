@@ -1,1 +1,6 @@
-{"hero":"ahri","status":"ready","testCounts":{"server":402,"client":96},"verifiedSkillStates":["Q outgoing and returning projectiles","W actual foxfire projectile","E charm status","R impact and recast charge consumption","P healing verified by actual server minion/kill/assist tests","4 directions x4 unique actual walking frames"],"warnings":["No passive heal browser playback because art lab has no minion waves; server passive assertions cover actual healing and VFX."],"notes":"48 painted frames; no root correction. Browser zero errors; all code checks pass; no gameplay values changed."}
+{
+  "hero":"ahri",
+  "status":"candidate",
+  "revision":"2-coherent",
+  "notes":"48 regenerated authored poses all from a single visual design; Q and E vertical outlet aligned to the visible orb and palms, W ambient FX external; all four R directions authored. Actual integrated QA pending."
+}

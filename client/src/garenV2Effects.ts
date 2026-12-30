@@ -1,4 +1,3 @@
-import {softDisc} from './skillVisualField';
 import type {ActiveVfx} from './renderer';
 import type {SnapshotPlayer} from './protocol';
 const GOLD='#f0c470',WHITE='#fff5ce',BLUE='#9bdce8',TAU=Math.PI*2;
@@ -21,7 +20,9 @@ export function drawGarenV2Burst(ctx:CanvasRenderingContext2D,v:ActiveVfx,progre
     ctx.save();ctx.translate(0,-Math.max(0,1-t*2)*85);ctx.rotate(Math.PI);sword(ctx,100,r*.7);ctx.restore();
     arc(ctx,r*(.5+t*.5),0,TAU,WHITE,3);arc(ctx,r*(.25+t*.6),0,TAU,GOLD,4);
   }else if(v.visual==='garen_e'){
-    ctx.rotate(t*TAU);for(let i=0;i<3;i++){const a=i*TAU/3;arc(ctx,r*(.82+i*.07),a,a+.85,GOLD,7-i*2);arc(ctx,r*(.82+i*.07),a,a+.85,WHITE,1.5);}
+    // Damage ticks add scattered sparks, while the actor carries the blade
+    // sweep. No separate stationary circle remains after moving away.
+    ctx.fillStyle=WHITE;for(let i=0;i<5;i++){const a=i*TAU/5+t,radius=r*(.55+t*.25),x=Math.cos(a)*radius,y=Math.sin(a)*radius*.6-20;ctx.fillRect(x-2,y-1,4,2);}
   }else if(v.visual==='garen_w'){
     // Courage's reduction flash is bronze; the shared purple shell is reserved
     // for the confirmed magic-shield amount, and remains independently drawn.
@@ -34,13 +35,6 @@ export function drawGarenV2Burst(ctx:CanvasRenderingContext2D,v:ActiveVfx,progre
 export function drawGarenV2Aura(ctx:CanvasRenderingContext2D,p:SnapshotPlayer,x:number,y:number,clock:number){
   if(p.championId!=='garen'||!p.alive)return;
   ctx.save();ctx.translate(x,y);
-  if(p.skills.E.active){
-    const r=p.skills.E.geometry?.range??0;
-    if(r>0){
-      softDisc(ctx,0,0,r,GOLD,.15);
-      for(let i=0;i<4;i++){const a=clock*14+i*TAU/4;arc(ctx,r-4,a,a+.55,GOLD,5);arc(ctx,r-5,a,a+.48,WHITE,1.2);}
-    }
-  }
   if(p.skills.W.active){for(let i=0;i<4;i++){const a=i*TAU/4+clock*.7;arc(ctx,p.radius+14,a,a+.55,GOLD,2);}}
   if(p.skills.Q.active){arc(ctx,p.radius+8,clock*7,clock*7+Math.PI,WHITE,3);}
   if(p.skills.passiveActive&&p.hp<p.maxHp){for(let i=0;i<3;i++){const a=clock*1.8+i*TAU/3;ctx.fillStyle='#a3dda4';ctx.fillRect(Math.cos(a)*(p.radius+5),Math.sin(a)*(p.radius+5),3,3);}}

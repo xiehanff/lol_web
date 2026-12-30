@@ -1,3 +1,4 @@
+import {radialContact} from './projectileRayFixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { WebSocket } from 'ws';
@@ -5,7 +6,7 @@ import config from '../src/config/ashe.json' with { type: 'json' };
 import { asheKit } from '../src/asheSkills.js';
 import { GameRoom } from '../src/gameRoom.js';
 import { spawnMinionWave } from '../src/roomWorld.js';
-import { hasScoutVision, updateAbilityRuntime } from '../src/heroRuntime.js';
+import { abilitySnapshot, hasScoutVision, updateAbilityRuntime } from '../src/heroRuntime.js';
 import { BUSHES, DT } from '../src/constants.js';
 import type { ChampionId } from '../src/champions.js';
 import type { PlayerEntity } from '../src/types.js';
@@ -140,8 +141,9 @@ test('Ashe R ignores minions, hits the first champion, scales stun by travel and
   const minionHp = minion.hp;
   const behindHp = behind.hp;
   assert.ok(asheKit.cast(room, p, 'R', p.x + R.range, p.y, 0));
+  const shot=abilitySnapshot(room,p.team).projectiles.find(q=>q.visual==='ashe_r')!;
+  const travel=radialContact(shot,p,first);
   drain(room, R.range / R.missileSpeed + .1);
-  const travel = first.x - p.x - first.radius - R.corridorRadius;
   near(first.ccHardRemaining, R.minStun + (R.maxStun - R.minStun) * travel/R.range);
   assert.equal(first.ccHardType, 'stun');
   near(first.hp, hp - R.damage[0] * (1+p.stats.skillAmpPct) * 100/(100 + first.stats.mr));

@@ -20,8 +20,8 @@
   },
   "basicAttack": {
     "range": 315,
-    "ad": 62,
-    "adPerLv": 2.85,
+    "ad": 53.5,
+    "adPerLv": 3.35,
     "as": 0.804,
     "asPerLvPct": 0.055,
     "windupMax": 0.15,
@@ -184,11 +184,11 @@
           24
         ],
         "damage": [
-          18,
-          24,
-          30
+          20.7,
+          27.6,
+          34.5
         ],
-        "adRatio": 0.18
+        "adRatio": 0.207
       },
       "display": {
         "name": "圣枪洗礼",

@@ -1,8 +1,0 @@
-{
- "hero":"braum",
- "status":"ready",
- "testCounts":{"client":98,"server":402,"total":500},
- "verifiedSkillStates":["P actual stack proc event","Q actual frost projectile","W self resistance cast","E active aim-angle and guard movement","R actual projectile and visible knockup damage"],
- "warnings":["W allied-target dash and E interception of an opposing projectile not independently replayed in single-player lab; existing server tests passed"],
- "notes":"64 generated keyframes; four distinct regular walk and four separate E guard walk frames in each of four directions; live P/Q/W/E/R verified, dummy HP 8404, no page errors. Both typechecks, line guard, and diff check passed; no server or balance changes. Candidate awaits user."
-}

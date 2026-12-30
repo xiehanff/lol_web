@@ -16,10 +16,10 @@ function join(room:GameRoom,championId:'lucian'|'lux'|'ahri'|'swain'='lucian',te
 test('line samples include launch and exact range terminal with no simulated extra distance',()=>{
  const room=new GameRoom(),p=join(room);room.tick=10;
  launchLine(room,p,{tx:p.x+320,ty:p.y,range:320,radius:8,speed:1000,visual:'lucian_r'});
- const launch=abilitySnapshot(room,p.team).projectiles[0];assert.equal(launch.launch?.x,p.x);assert.ok(launch.launch?.fromCaster);
- updateAbilityRuntime(room,.2);assert.equal(abilitySnapshot(room,p.team).projectiles[0].x,p.x+200);
+ const launch=abilitySnapshot(room,p.team).projectiles[0];assert.equal(launch.launch?.x,launch.x);assert.ok(launch.launch?.fromCaster);assert.equal(launch.visualHeight,40);
+ updateAbilityRuntime(room,.2);assert.ok(Math.abs(abilitySnapshot(room,p.team).projectiles[0].x-launch.x-launch.vx*.2)<1e-7);
  room.tick++;updateAbilityRuntime(room,.2);assert.equal(abilitySnapshot(room,p.team).projectiles.length,0);
- const end=projectileEnds(room)[0];assert.equal(end.x,p.x+320);assert.equal(end.y,p.y);assert.equal(end.endedAtTick,room.tick);
+ const end=projectileEnds(room)[0];assert.ok(Math.abs(Math.hypot(end.x-p.x,end.y-p.y)-320)<1e-7);assert.equal(end.endedAtTick,room.tick);
  assert.equal(projectileEnds(room).length,1);room.tick+=15;assert.equal(projectileEnds(room).length,0);clearProjectileTimeline(room);
 });
 
@@ -43,7 +43,7 @@ test('hidden bush caster launch origin is redacted from enemy active snapshots a
  room.step(DT);
  const blueShot=blueSnaps.at(-1)!.projectiles.find(pr=>pr.visual==='lux_q')!;
  const redShot=redSnaps.at(-1)!.projectiles.find(pr=>pr.visual==='lux_q')!;
- assert.ok(blueShot.launch&&Math.abs(blueShot.launch.x-lux.x)<1e-6);
+ assert.ok(blueShot.launch&&blueShot.launch.fromCaster);assert.equal(blueShot.visualHeight,40);assert.equal(redShot.visualHeight,40);
  assert.equal(redShot.launch,undefined);
  assert.ok(!redSnaps.at(-1)!.players.some(p=>p.id===lux.id));
  for(let i=0;i<60;i++)room.step(DT);
@@ -78,8 +78,8 @@ test('fixed line exposes the actual cursor distance without changing the authori
  const room=new GameRoom(),p=join(room);
  launchLine(room,p,{tx:p.x+230,ty:p.y,range:400,radius:8,speed:1000,visual:'lucian_w'});
  const launch=abilitySnapshot(room,'blue').projectiles[0].launch!;
- assert.equal(launch.aimDistance,230);assert.equal(launch.distance,400);
- updateAbilityRuntime(room,.4);assert.equal(projectileEnds(room)[0].x,p.x+400);
+ assert.equal(launch.aimDistance,230);assert.equal(launch.distance,400);assert.equal(launch.x,p.x);assert.equal(launch.y,p.y);
+ updateAbilityRuntime(room,.4);const end=projectileEnds(room)[0];assert.ok(Math.abs(Math.hypot(end.x-p.x,end.y-p.y)-400)<1e-7);
 });
 
 test('return preserves relative outbound aim geometry and does not reveal a hidden launch',()=>{
@@ -88,9 +88,10 @@ test('return preserves relative outbound aim geometry and does not reveal a hidd
  room.isEnemyVisibleToTeam=()=>false;
  launchLine(room,p,{tx:p.x+240,ty:p.y,range:400,radius:8,speed:1000,visual:'lux_w',
   onEnd(x,y,source){launchLine(room,p,{startX:x,startY:y,tx:p.x,ty:p.y,range:400,radius:8,speed:1000,visual:'lux_w_return',returnFrom:source});}});
+ const outgoing=abilitySnapshot(room,'blue').projectiles[0].launch!;
  updateAbilityRuntime(room,.4);
  const returned=abilitySnapshot(room,'blue').projectiles.find(pr=>pr.visual==='lux_w_return')!;
- assert.deepEqual(returned.launch?.returnOrigin,{visual:'lux_w',facing:0,distance:400,aimDistance:240,traveled:400});
+ assert.deepEqual(returned.launch?.returnOrigin,{visual:'lux_w',facing:0,distance:outgoing.distance!,aimDistance:240,traveled:outgoing.distance!});
  assert.equal(abilitySnapshot(room,'red').projectiles.find(pr=>pr.visual==='lux_w_return')?.launch,undefined);
 });
 
@@ -103,6 +104,6 @@ test('Lux home return records actual return distance and hides metadata if caste
  }});
  updateAbilityRuntime(room,.38);
  const returned=abilitySnapshot(room,'blue').projectiles.find(pr=>pr.visual==='lux_w_return')!;
- assert.equal(returned.launch?.distance,3300);assert.equal(returned.launch?.aimDistance,380);
+ assert.equal(returned.launch?.distance,3300);assert.ok(Math.abs(returned.launch!.aimDistance!-380)<1e-7);
  assert.equal(abilitySnapshot(room,'red').projectiles.find(pr=>pr.visual==='lux_w_return')?.launch,undefined);
 });

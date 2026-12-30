@@ -38,3 +38,8 @@ export class ActorNameplates {
   }
   clear():void{this.signature='';this.warmup.replace([]);this.cache.clear();}
 }
+
+/** Body-relative clearance shared by Canvas and WebGL nameplates. */
+export function championNameplateHeight(p:Pick<SnapshotPlayer,'championId'|'skills'>):number{
+  return p.championId==='swain'&&p.skills.R.active?125:p.championId==='malphite'?100:91;
+}

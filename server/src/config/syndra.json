@@ -121,7 +121,7 @@
         ],
         "holdDuration": 3,
         "delay": 0.45,
-        "slowDuration": 1.25,
+        "slowDuration": 2.25,
         "slowPct": [
           0.25,
           0.3,
@@ -168,7 +168,7 @@
       "display": {
         "name": "弱者退散",
         "shortDesc": "锥形击退，暗球弹射眩晕",
-        "details": "击退锥形范围敌人，发射锥形范围内的暗球额外延伸{sphereRange}并眩晕。同一敌人同次施法只承受一次伤害。",
+        "details": "击退锥形范围敌人，推射锥形范围内的暗球（包括正在生成的 Q 暗球）额外延伸{sphereRange}；飞球实际命中才眩晕，同次 E 只造成一次伤害。",
         "stats": "近距 {range} | 暗球延伸 {sphereRange} | 眩晕 {stunDuration}s",
         "castType": "direction"
       }

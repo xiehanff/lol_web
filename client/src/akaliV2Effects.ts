@@ -3,9 +3,20 @@ import type {ActiveVfx} from './renderer';
 import type {SnapshotProjectile,SnapshotZone} from './protocol';
 import {particle} from './skillFxParticle';
 import {fxTheme} from './skillFxTheme';
+import {directionOf,type ArtDirection} from './heroArtFrames';
 const tau=Math.PI*2;
 const jade='#7fe6b5',white='#e5fff0',teal='#2b8b78';
 const clamp=(n:number)=>Math.max(0,Math.min(1,n));
+// The 256px registered crouched cast-Q cell is displayed at 92 world
+// units with the same foot pivot (.91 + 4) as renderActors.
+const qBladeTips:Record<ArtDirection,readonly [number,number]>={
+  down:[150,177],right:[250,139],up:[123,6],left:[14,147],
+};
+export function akaliQBladeTip(angle:number):{x:number;y:number}{
+  const [x,y]=qBladeTips[directionOf(angle)];
+  return {x:(x/256-.5)*92,y:(y/256-.91)*92+4};
+}
+
 function arc(ctx:CanvasRenderingContext2D,r:number,a=0,b=tau){ctx.beginPath();ctx.arc(0,0,r,a,b);}
 
 export function drawAkaliV2Smoke(ctx:CanvasRenderingContext2D,z:SnapshotZone,clock:number):boolean{
@@ -47,11 +58,16 @@ export function drawAkaliV2Cast(ctx:CanvasRenderingContext2D,v:ActiveVfx,t0:numb
   ctx.save();ctx.translate(v.x,v.y);
   if(v.visual==='akali_q'&&v.kind==='hero_cone'){
     const half=v.halfAngle??0;
-    ctx.rotate(v.angle??0);ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,r,-half,half);ctx.closePath();
+    const angle=v.angle??0,tip=akaliQBladeTip(angle);
+    // Render the authoritative fan at the weapon plane; neither direction
+    // nor its reach are recomputed from a ground target.
+    const lead=Math.max(0,Math.min(r*.3,tip.x*Math.cos(angle)+(tip.y+40)*Math.sin(angle)));
+    ctx.translate(0,-40);ctx.rotate(angle);ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,r,-half,half);ctx.closePath();
     ctx.clip();ctx.globalAlpha=fade;
     for(let i=0;i<5;i++){
-      const a=(-1+i/2)*half*.88,d=r*(.3+.64*t);
-      ctx.strokeStyle=teal;ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(Math.cos(a)*d*.3,Math.sin(a)*d*.3);ctx.lineTo(Math.cos(a)*d,Math.sin(a)*d);ctx.stroke();
+      const a=(-1+i/2)*half*.88,d=lead+(r-lead)*(.08+.86*t);
+      const trailStart=t<.38?lead:Math.max(lead,d-r*.40);
+      ctx.strokeStyle=teal;ctx.lineWidth=2.5;ctx.beginPath();ctx.moveTo(Math.cos(a)*trailStart,Math.sin(a)*trailStart);ctx.lineTo(Math.cos(a)*d,Math.sin(a)*d);ctx.stroke();
       ctx.strokeStyle=white;ctx.lineWidth=1;ctx.beginPath();ctx.moveTo(Math.cos(a)*d*.7,Math.sin(a)*d*.7);ctx.lineTo(Math.cos(a)*d,Math.sin(a)*d);ctx.stroke();
       particle(ctx,fxTheme('akali_q'),Math.cos(a)*d,Math.sin(a)*d,Math.min(9,r*.04),a);
     }

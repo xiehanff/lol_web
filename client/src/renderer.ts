@@ -43,6 +43,8 @@ export interface FloatingText {
 }
 
 export interface ActiveVfx {
+  aimDistance?:number;
+  eventId?:number;
   visual?:string;
   kind: VfxEvent['kind'];
   x: number;

@@ -1,5 +1,9 @@
+import {muzzleArtLead} from '../../server/src/projectilePlane';
+import {rapidFireDrop} from './rapidFireDropArt';
 import {softDisc} from './skillVisualField';
 import {muzzleAnchor} from './projectileMuzzle';
+import {directionOf} from './heroArtFrames';
+import {rapidFireMuzzle} from './rapidFireMuzzles';
 import {fxTheme} from './skillFxTheme';
 import type {SnapshotPlayer,SnapshotProjectile} from './protocol';
 import type {ActiveVfx,InterpPos} from './renderer';
@@ -10,13 +14,19 @@ function spark(ctx:CanvasRenderingContext2D,x:number,y:number,r:number,color=pal
   ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(x+r,y);ctx.lineTo(x,y-r);ctx.lineTo(x-r,y);ctx.lineTo(x,y+r);ctx.closePath();ctx.fill();
 }
 
-/** The simulation sends a line from the feet for collision. Project only its
- * visual endpoints, using the authored cast-Q pose and a chest-height end. */
-export function lucianQVisualLine(v:Pick<ActiveVfx,'x'|'y'|'x2'|'y2'>):{start:Point;end:Point}|undefined{
-  const x2=v.x2??v.x,y2=v.y2??v.y,dx=x2-v.x,dy=y2-v.y;
-  if(Math.hypot(dx,dy)<1)return;
-  const anchor=muzzleAnchor('lucian',dx,dy,'lucian_q',false,'lucian_q');
-  return {start:{x:v.x+anchor.x,y:v.y+anchor.y},end:{x:x2,y:y2-40}};
+/** Q is a targeted piercing beam, not a free-aim missile. The target
+ * and every downstream champion share the authority chest axis. Shift
+ * the beam's start only along this axis; render its actual muzzle as a
+ * compact ignition glow instead of diagonalizing the entire beam. */
+export function lucianQVisualLine(v:Pick<ActiveVfx,'x'|'y'|'x2'|'y2'>):{start:Point;end:Point;muzzle:Point;muzzles:Point[]}|undefined{
+  const x2=v.x2??v.x,y2=v.y2??v.y,dx=x2-v.x,dy=y2-v.y,length=Math.hypot(dx,dy);
+  if(length<1)return;
+  const angle=Math.atan2(dy,dx),dir=directionOf(angle);
+  const tips=[muzzleAnchor('lucian',dx,dy,'lucian_q',false,'lucian_q')];
+  const muzzles=tips.map(a=>({x:v.x+a.x,y:v.y+a.y}));
+  const muzzle={x:muzzles.reduce((sum,p)=>sum+p.x,0)/muzzles.length,y:muzzles.reduce((sum,p)=>sum+p.y,0)/muzzles.length},base={x:v.x,y:v.y-40};
+  const ux=dx/length,uy=dy/length,along=Math.max(0,Math.min(length-1,(muzzle.x-base.x)*ux+(muzzle.y-base.y)*uy));
+  return {start:{x:base.x+ux*along,y:base.y+uy*along},end:{x:x2,y:y2-40},muzzle,muzzles};
 }
 
 export function drawLucianV2Aura(ctx:CanvasRenderingContext2D,p:SnapshotPlayer,ip:InterpPos,clock:number){
@@ -29,7 +39,9 @@ export function drawLucianV2Aura(ctx:CanvasRenderingContext2D,p:SnapshotPlayer,i
     ctx.globalAlpha=.55+.3*Math.sin(clock*48)**2;spark(ctx,flash.x,flash.y,3.5,cyan);spark(ctx,flash.x,flash.y,1.6);
   }else if(p.skills.passiveActive){
     for(const hand of [0,1]){
-      const a=muzzleAnchor('lucian',Math.cos(angle),Math.sin(angle),'shot_'+hand,true,'lucian_p');
+      const hands={down:[[100,146],[220,147]],right:[[110,138],[218,138]],up:[[100,139],[220,139]],left:[[98,139],[198,139]]};
+      const [x,y]=hands[directionOf(angle)][hand];
+      const a=p.anim==='attack'?muzzleAnchor('lucian',Math.cos(angle),Math.sin(angle),'shot_'+hand,true,'lucian_p'):{x:(x/320-.5)*92,y:(y/320-.91)*92+4};
       ctx.globalAlpha=.6+.2*Math.sin(clock*8);spark(ctx,a.x,a.y,4,cyan);spark(ctx,a.x,a.y,1.8);
     }
   }
@@ -40,33 +52,22 @@ export function drawLucianV2Aura(ctx:CanvasRenderingContext2D,p:SnapshotPlayer,i
   ctx.restore();
 }
 
-/** Small, forward-pointing drop with a smooth body and tapered tail.
- * Extra droplets are decorative only, never extra projectiles/hits. */
-function drop(ctx:CanvasRenderingContext2D,x:number,y:number,len:number,r:number,highlight:boolean){
-  ctx.beginPath();ctx.moveTo(x-len,y);
-  // A compact faceted teardrop suits the pixel sprites and avoids per-bullet curve tessellation.
-  ctx.lineTo(x-r*1.4,y-r*.75);ctx.lineTo(x-r*.12,y-r);
-  ctx.lineTo(x+r*.82,y-r*.68);ctx.lineTo(x+r*1.35,y);
-  ctx.lineTo(x+r*.82,y+r*.68);ctx.lineTo(x-r*.12,y+r);
-  ctx.lineTo(x-r*1.4,y+r*.75);
-  ctx.closePath();ctx.fillStyle=highlight?cyan:deep;ctx.fill();
-  if(highlight){ctx.beginPath();ctx.ellipse(x,y,r*.66,r*.48,0,0,tau);ctx.fillStyle=pale;ctx.fill();}
-}
 function drawLucianRain(ctx:CanvasRenderingContext2D,p:SnapshotProjectile):void{
   // Visual size is intentionally independent of the much wider damage corridor.
-  const r=Math.max(2.2,Math.min(3.8,p.radius*.14)),len=r*3.5;
+  const r=Math.max(3.6,Math.min(5.6,p.radius*.23)),len=r*3.1;
   const parity=Number(p.id.split('_').at(-1))%2===1?-1:1;
   const launch=p.launch,angle=launch?.facing??Math.atan2(p.vy,p.vx),a=muzzleAnchor('lucian',Math.cos(angle),Math.sin(angle),p.id,true,'lucian_r');
-  const distance=launch?Math.max(0,(p.x-launch.x-a.x)*Math.cos(angle)+(p.y-launch.y-a.y)*Math.sin(angle)):Infinity;
+  const lead=(launch?.aimDistance??Infinity)<80?0:muzzleArtLead('lucian_r',angle,angle,launch?.aimDistance,Number(p.id.split('_').at(-1))%2);
+  const distance=launch?p.visualHeight===undefined?Math.hypot(p.x-launch.x-a.x,p.y-launch.y-a.y):Math.max(0,Math.hypot(p.x-launch.x,p.y-launch.y+p.visualHeight)-lead):Infinity;
   ctx.save();
-  drop(ctx,0,0,len,r,true);
+  rapidFireDrop(ctx,0,0,len,r,'#30eff4','#e8ffff');
   // Four staggered, compact drops fill the gaps between the real bullets.
   // Never draw the wake behind the original gun muzzle on the first frames.
   for(let i=1;i<=4;i++){
-    const lag=len*(1.5*i+.22),side=(i%2===1?parity:-parity)*r*(1.45+(i%3)*.32);
+    const lag=Math.min(13,len)*(1.5*i+.22),side=(i%2===1?parity:-parity)*r*(1.45+(i%3)*.32);
     if(distance<lag)continue;
-    ctx.globalAlpha=.82-i*.11;
-    drop(ctx,-lag,side,len*(.82-i*.075),r*(.78-i*.06),i%2===0);
+    ctx.globalAlpha=.96-i*.10;
+    rapidFireDrop(ctx,-lag,side,len*(.82-i*.075),r*(.85-i*.047),'#17c6d9',i%2===0?'#dcffff':'#75fbff');
   }
   ctx.restore();
 }
@@ -79,7 +80,7 @@ export function drawLucianV2Projectile(ctx:CanvasRenderingContext2D,p:SnapshotPr
     ctx.strokeStyle='rgba(54,203,208,.50)';ctx.lineWidth=r*.48;ctx.beginPath();ctx.moveTo(-len,0);ctx.lineTo(0,0);ctx.stroke();
     ctx.fillStyle=deep;ctx.beginPath();ctx.moveTo(r,0);ctx.lineTo(0,-r);ctx.lineTo(-r,0);ctx.lineTo(0,r);ctx.closePath();ctx.fill();spark(ctx,0,0,r*.72);
   }else{
-    drop(ctx,0,0,len,r*.65,true);
+    rapidFireDrop(ctx,0,0,len,r*.65,cyan,pale,true);
   }
   for(let i=0;i<2;i++){const t=(clock*5+i*.5)%1;ctx.globalAlpha=(1-t)*.5;spark(ctx,-r*(1+t*2),Math.sin(i*2.3)*r*.45,Math.max(.7,r*.15),cyan);}
   ctx.restore();return true;
@@ -92,6 +93,8 @@ export function drawLucianV2Burst(ctx:CanvasRenderingContext2D,v:ActiveVfx,t:num
     const line=lucianQVisualLine(v);
     if(line){
       const dx=line.end.x-line.start.x,dy=line.end.y-line.start.y,l=Math.hypot(dx,dy);
+      // The muzzle can flash, but never connect to the beam with a bent line.
+      ctx.save();ctx.globalAlpha=1-t;for(const muzzle of line.muzzles)spark(ctx,muzzle.x,muzzle.y,3.8,cyan);ctx.restore();
       ctx.translate(line.start.x,line.start.y);ctx.rotate(Math.atan2(dy,dx));
       ctx.strokeStyle=cyan;ctx.lineWidth=Math.max(2,r*.65);ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(l,0);ctx.stroke();
       ctx.strokeStyle=pale;ctx.lineWidth=Math.max(1,r*.20);ctx.stroke();

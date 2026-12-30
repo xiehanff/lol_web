@@ -1,3 +1,4 @@
+import {instantQVisualLine} from './instantQVisualLine';
 import {softCorridor,softDisc} from './skillVisualField';
 import type {ActiveVfx} from './renderer';
 import type {SnapshotZone} from './protocol';
@@ -14,7 +15,9 @@ export function drawPantheonV2Burst(ctx:CanvasRenderingContext2D,v:ActiveVfx,pro
  const t=Math.max(0,Math.min(1,progress)),r=v.radius,fade=1-t;
  if(!(r>0))return true;ctx.save();ctx.translate(v.x,v.y);ctx.globalAlpha=fade;
  if(v.kind==='hero_line'){
-   const dx=(v.x2??v.x)-v.x,dy=(v.y2??v.y)-v.y,l=Math.hypot(dx,dy);
+   const line=instantQVisualLine(v);
+   const dx=line?.dx??(v.x2??v.x)-v.x,dy=line?.dy??(v.y2??v.y)-v.y,l=line?.length??Math.hypot(dx,dy);
+   if(line)ctx.translate(line.start.x-v.x,line.start.y-v.y);
    ctx.rotate(Math.atan2(dy,dx));softCorridor(ctx,l,r,GOLD,.38);spear(ctx,l*(.35+.5*t),0,Math.min(l*.15,28),r*.65,WHITE);
    for(let i=1;i<=4;i++)spear(ctx,l*i/5,(i%2?-1:1)*r*.48,6,2,GOLD);
  }else if(v.kind==='hero_cone'){

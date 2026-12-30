@@ -20,8 +20,8 @@
   },
   "basicAttack": {
     "range": 355,
-    "ad": 58,
-    "adPerLv": 3.05,
+    "ad": 49.5,
+    "adPerLv": 3.55,
     "as": 0.658,
     "asPerLvPct": 0.07,
     "windupMax": 0.16,
@@ -40,7 +40,7 @@
       "params": {
         "slowPct": 0.18,
         "slowPerLevel": 0.004,
-        "slowDuration": 2,
+        "slowDuration": 3,
         "frostDamageBonusPct": 0.12
       },
       "display": {
@@ -170,7 +170,7 @@
         "splashRadius": 115,
         "splashDamageRatio": 0.5,
         "splashSlowPct": 0.45,
-        "splashSlowDuration": 2,
+        "splashSlowDuration": 3,
         "castSeconds": 0.25
       },
       "display": {

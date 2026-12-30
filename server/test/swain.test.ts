@@ -4,7 +4,7 @@ import type { WebSocket } from 'ws';
 import { GameRoom } from '../src/gameRoom.js';
 import config from '../src/config/swain.json' with {type:'json'};
 import { applyDamage, computeStats } from '../src/combat.js';
-import { findZone } from '../src/heroRuntime.js';
+import { abilitySnapshot,findZone } from '../src/heroRuntime.js';
 import { executeCast } from '../src/skills.js';
 import { swainKit } from '../src/swainSkills.js';
 import { DT } from '../src/constants.js';
@@ -175,4 +175,45 @@ test('Swain R naturally bursts at expiry; death removes the aura without burstin
   step(room,.12);
   assert.equal(findZone(room,p,'swain_r'),undefined);
   assert.ok(enemy.hp>=beforeDeath);assert.equal(p.hp,0);assert.equal(p.alive,false);
+});
+
+import {freeProjectileRay,swainDemonMuzzle} from '../src/projectilePlane.js';
+test('Swain R changes only visual AA identity and preserves E authority center independent of demon claw',()=>{
+  const room=new GameRoom(),p=player(room,'swain','blue',3000),enemy=player(room,'vayne','red',3200);
+  assert.equal(swainKit.onAttack?.(room,p,enemy),undefined);
+  assert.ok(executeCast(room,p,'R',p.x,p.y));assert.equal(swainKit.onAttack?.(room,p,enemy)?.visual,'swain_r_aa');
+  p.anim='idle';p.animTimer=0;
+  assert.ok(executeCast(room,p,'E',enemy.x,enemy.y));
+  const shot=abilitySnapshot(room,'blue').projectiles.find(q=>q.visual==='swain_r_e_out')!;
+  approximately(shot.x,p.x);approximately(shot.y,p.y);
+  const ray=freeProjectileRay(p,'swain_r_e_out',0,200,E.params.range)!;
+  approximately(shot.vx,E.params.outSpeed*ray.dx);approximately(shot.vy,E.params.outSpeed*ray.dy);
+  step(room,R.params.duration+.1);
+  assert.equal(swainKit.onAttack?.(room,p,enemy),undefined);
+});
+
+
+test('Swain R pulse stops immediately if first reflected hit kills the caster',()=>{
+ const room=new GameRoom(),p=player(room,'swain','blue',3000);
+ const first=player(room,'annie','red',3100),later=player(room,'vayne','red',3200);
+ assert.ok(executeCast(room,first,'E',first.x,first.y,first.id));
+ assert.ok(executeCast(room,p,'R',p.x,p.y));p.hp=1;
+ const before=later.hp;
+ step(room,R.params.tickSeconds+.05);
+ assert.equal(p.alive,false);
+ assert.equal(later.hp,before,'R pulse must not hit a later enemy after first reflection kills source');
+ assert.equal(findZone(room,p,'swain_r'),undefined);
+});
+
+test('Swain R recast burst stops immediately on reflected death',()=>{
+ const room=new GameRoom(),p=player(room,'swain','blue',3000);
+ const first=player(room,'annie','red',3100),later=player(room,'vayne','red',3200);
+ assert.ok(executeCast(room,p,'R',p.x,p.y));
+ step(room,R.params.recastDelay+.05);
+ assert.ok(executeCast(room,first,'E',first.x,first.y,first.id));
+ p.hp=1;const before=later.hp,slow=later.slowRemaining;
+ assert.ok(executeCast(room,p,'R',p.x,p.y));
+ assert.equal(p.alive,false);
+ assert.equal(later.hp,before,'R burst must stop before later target');
+ assert.equal(later.slowRemaining,slow);
 });

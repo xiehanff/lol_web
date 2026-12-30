@@ -1,3 +1,4 @@
+import {setInstantArtCast} from './instantArtCast.js';
 import config from './config/annie.json' with { type: 'json' };
 import type { HeroKit } from './heroKit.js';
 import {
@@ -100,8 +101,9 @@ export const annieKit: HeroKit = {
     if (skill === 'E') {
       const target = chooseShieldTarget(room, p, targetId);
       if (!target || !beginCast(p, skill, E.mana[rank], E.cd[rank])) return false;
+      setInstantArtCast(room,p,'E',target);
       charge(p, false);
-      addShield(target, E.shield[rank], E.shieldDuration, { sourceId: p.id, damage: E.reflectDamage[rank] });
+      addShield(target, E.shield[rank], E.shieldDuration, { sourceId: p.id, ratio: E.reflectRatio });
       if (target.hasteRemaining <= 0 || E.hastePct[rank] >= target.hastePct) {
         target.hastePct = E.hastePct[rank];
         target.hasteRemaining = E.hasteDuration;

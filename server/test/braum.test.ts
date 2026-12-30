@@ -100,7 +100,7 @@ test('Braum W valid ally leap gives temporary dual resistance only to caster and
   assert.ok(executeCast(room,p,'W',ally.x,ally.y,ally.id));
   close(p.stats.armor,a+W.resist[0]);close(p.stats.mr,m+W.resist[0]);
   close(ally.stats.armor,aa);assert.equal(p.dash?.targetId,ally.id);
-  step(room,.25);
+  step(room,.4);
   close(ally.stats.armor,aa+W.resist[0]);close(ally.stats.mr,am+W.resist[0]);assert.equal(p.attackTargetId,null);
   assert.ok(ally.resistanceBuff?.remaining);
   step(room,W.duration+.1);

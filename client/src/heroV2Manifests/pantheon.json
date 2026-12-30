@@ -1,9 +1,9 @@
 {
   "id": "pantheon",
-  "columns": 12,
+  "columns": 13,
   "cellSize": 96,
   "displayScale": 1.13,
-  "revision": "1",
+  "revision": "3-full-axis",
   "poses": {
     "idle": 0,
     "windup": 1,
@@ -13,7 +13,7 @@
     "walk2": 5,
     "walk3": 6,
     "walk4": 7,
-    "castQ": 2,
+    "castQ": 12,
     "castW": 9,
     "castE": 10,
     "castR": 11,

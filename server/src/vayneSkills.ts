@@ -106,6 +106,7 @@ export function castVayne(room: GameRoomContext, p: PlayerEntity, skill: SkillKe
       room.projectiles.push({
         id: `proj_${room.nextEntityId++}`,
         kind: 'vayne_e',
+        visual:p.vayneRRemaining>0?'vayne_r_e':'vayne_e',
         team: p.team,
         ownerId: p.id,
         ownerColor: p.themeColor.light,

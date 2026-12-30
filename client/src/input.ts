@@ -1,8 +1,10 @@
+import {usesBodyAim,PROJECTILE_HEIGHT} from '../../server/src/projectilePlane';
 import Phaser from 'phaser';
 import type { NetworkClient } from './network';
 import type { ActionKey,SkillKey,SummonerSlot } from './protocol';
 import { canCastSummoner,isSummonerSlot,needsSummonerAim } from './summonerUi';
-import { summonerCastPayload } from './summonerInput';
+import { summonerAimPoint,summonerCastPayload } from './summonerInput';
+import {projectSkillBodyAim} from './aim';
 import type { GameRenderer } from './renderer';
 import { ChargeHoldInput } from './chargeHoldInput';
 import {physicalLetter,skillForKey,summonerSlotForKey,upgradeSkillForKey,upgradeShortcut} from './skillShortcuts';
@@ -62,7 +64,7 @@ export class InputController {
       (me.championId==='pantheon'&&(this.pantheonQ.holding||me.skills.Q.active)||me.championId==='vi'&&(this.viQ.holding||me.viQCharge?.active))){
       const w=this.renderer.screenToWorld(this.renderer.mouseScreenX,this.renderer.mouseScreenY);
       if(!this.lastSyncedAim||Math.hypot(w.x-this.lastSyncedAim.x,w.y-this.lastSyncedAim.y)>1){
-        this.lastSyncedAim=w;this.net.send({type:'cast_aim',targetX:w.x,targetY:w.y});
+        this.lastSyncedAim=w;this.net.send({type:'cast_aim',targetX:w.x,targetY:w.y+(me.championId==='pantheon'?PROJECTILE_HEIGHT:0)});
       }
     }else this.lastSyncedAim=undefined;
   }
@@ -91,13 +93,13 @@ export class InputController {
     if(!this.canFight()||!me?.alive||me.championId!=='pantheon'||me.skills.Q.active||me.skills.Q.rank<=0||me.skills.Q.cd>0||me.mp<me.skills.Q.manaCost||!this.pantheonQ.start())return;
     this.renderer.attackMoveMode=false;
     const w=this.renderer.screenToWorld(this.renderer.mouseScreenX,this.renderer.mouseScreenY);
-    this.pantheonQ.sent(this.net.send({type:'cast_start',skill:'Q',targetX:w.x,targetY:w.y}));
+    this.pantheonQ.sent(this.net.send({type:'cast_start',skill:'Q',targetX:w.x,targetY:w.y+PROJECTILE_HEIGHT}));
   }
 
   private releasePantheonQ():void {
     if(!this.pantheonQ.release()||!this.canFight())return;
     const w=this.renderer.screenToWorld(this.renderer.mouseScreenX,this.renderer.mouseScreenY);
-    this.net.send({type:'cast_release',skill:'Q',targetX:w.x,targetY:w.y});
+    this.net.send({type:'cast_release',skill:'Q',targetX:w.x,targetY:w.y+PROJECTILE_HEIGHT});
   }
 
   private canFight():boolean{
@@ -144,7 +146,7 @@ export class InputController {
       const me = this.renderer.getLocalPlayer();
       if (this.canFight()&&me&&(me.championId==='vi'&&(this.viQ.holding||me.viQCharge?.active)||me.championId==='pantheon'&&this.pantheonQ.holding)) {
         const w = this.renderer.screenToWorld(x, y);
-        this.net.send({ type: 'cast_aim', targetX: w.x, targetY: w.y });
+        this.net.send({ type: 'cast_aim', targetX: w.x, targetY: w.y+(me.championId==='pantheon'?PROJECTILE_HEIGHT:0) });
       }
     });
 
@@ -353,7 +355,10 @@ export class InputController {
     if(!this.canFight())return;
     const me=this.renderer.getLocalPlayer();if(!me?.alive)return;
     const point=this.renderer.screenToWorld(this.renderer.mouseScreenX,this.renderer.mouseScreenY);
-    const cast=summonerCastPayload(slot,me.summonerSpells?.[slot],point,this.renderer.findEnemyAt(point.x,point.y));
+    const spell=me.summonerSpells?.[slot],enemy=this.renderer.findEnemyAt(point.x,point.y);
+    const origin={...me,...(this.renderer.interp.get(me.id)??{})};
+    const aim=summonerAimPoint(spell,point,{me:origin,hover:enemy,snapshot:this.renderer.snapshot??undefined,interp:this.renderer.interp});
+    const cast=summonerCastPayload(slot,spell,aim,enemy);
     if(cast)this.net.send(cast);
   }
 
@@ -380,13 +385,17 @@ export class InputController {
     const shieldTarget=shield?this.renderer.findAllyAt(w.x,w.y):allyW?this.renderer.findAllyUnitAt(w.x,w.y):undefined;
     const leeQ=me.championId==='leesin'&&skill==='Q',mark=leeQ?me.skills.Q.markedCast:undefined;
     const akaliR=me.championId==='akali'&&skill==='R',akaliR2=akaliR&&!!me.skills.R.active;
+    const akaliE1=me.championId==='akali'&&skill==='E'&&me.skills.E.geometry?.kind==='line';
+    const origin={...me,...(this.renderer.interp.get(me.id)??{})};
+    const aim=usesBodyAim(me.championId,skill)&&!mark?
+      projectSkillBodyAim(origin,skill,w,me.skills[skill].geometry,enemy,this.renderer.snapshot??undefined,this.renderer.interp):w;
     this.net.send({
       type: 'cast',
       skill,
       ...(me.championId==='syndra'&&skill==='W'?{castPhase:me.skills.W.heldKind?'throw':'pickup'}:leeQ?{castPhase:mark?'lee_q2':'lee_q1'}:akaliR?{castPhase:akaliR2?'akali_r2':'akali_r1'}:{}),
-      targetX: w.x,
-      targetY: w.y,
-      targetId: akaliR2?undefined:mark?.targetId??(shield||allyW?shieldTarget?.id:enemy?.id),
+      targetX: aim.x,
+      targetY: aim.y,
+      targetId: akaliR2||akaliE1?undefined:mark?.targetId??(shield||allyW?shieldTarget?.id:enemy?.id),
     });
   }
 }

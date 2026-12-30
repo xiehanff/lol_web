@@ -37,9 +37,9 @@
         "ringDuration": 4,
         "empowerDuration": 4,
         "bonusRange": 55,
-        "damage": 32,
-        "damagePerLevel": 3.5,
-        "bonusAdRatio": 0.4,
+        "damage": 36.8,
+        "damagePerLevel": 4.025,
+        "bonusAdRatio": 0.46,
         "moveSpeedPct": 0.22,
         "moveSpeedDuration": 1.5
       },
@@ -77,7 +77,7 @@
           145
         ],
         "adRatio": 0.65,
-        "slowDuration": 0.85,
+        "slowDuration": 1.85,
         "slowPct": 0.35,
         "edgeRatio": 0.76,
         "castSeconds": 0.12
@@ -185,22 +185,22 @@
         "passThroughMargin": 8,
         "dashSpeed": 950,
         "damage": [
-          90,
-          150,
-          210
+          103.5,
+          172.5,
+          241.5
         ],
-        "bonusAdRatio": 0.5,
+        "bonusAdRatio": 0.575,
         "recastWindow": 7,
         "recastDelay": 1.25,
         "recastRange": 319,
         "recastSpeed": 1050,
         "corridorRadius": 25,
         "recastDamage": [
-          90,
-          140,
-          190
+          103.5,
+          161,
+          218.5
         ],
-        "recastBonusAdRatio": 0.5,
+        "recastBonusAdRatio": 0.575,
         "missingHpMaxBonus": 1.5,
         "missingHpThreshold": 0.7
       },

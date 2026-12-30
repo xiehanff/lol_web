@@ -1,3 +1,4 @@
+import {setInstantArtCast} from './instantArtCast.js';
 import config from './config/ahri.json' with { type: 'json' };
 import { applyDamage, applyHeal } from './combat.js';
 import type { HeroKit } from './heroKit.js';
@@ -306,6 +307,7 @@ export const ahriKit: HeroKit = {
         return true;
       case 'W':
         if (!beginCast(p, skill, W.mana, W.cd[rIdx])) return false;
+        setInstantArtCast(room,p,'W');
         clearFoxfire(p);
         p.heroState[W_SPEED] = W.moveSpeedDuration;
         p.heroState[W_TIMER] = W.orbDuration;

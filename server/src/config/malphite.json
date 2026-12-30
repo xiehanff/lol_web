@@ -5,8 +5,8 @@
   "baseStats": {
     "radius": 28,
     "ms": 335,
-    "hp": 644,
-    "hpPerLv": 132,
+    "hp": 708,
+    "hpPerLv": 145,
     "mp": 280,
     "mpPerLv": 40,
     "hpRegen": 7,
@@ -16,7 +16,13 @@
     "armor": 37,
     "armorPerLv": 5.5,
     "mr": 28,
-    "mrPerLv": 2.6
+    "mrPerLv": 2.6,
+    "lateGrowth": {
+      "afterLevel": 11,
+      "hpPerLevel": 45,
+      "armorPerLevel": 2,
+      "mrPerLevel": 2.5
+    }
   },
   "basicAttack": {
     "range": 64,
@@ -73,8 +79,8 @@
           0.3,
           0.35
         ],
-        "duration": 3,
-        "missileSpeed": 1150,
+        "duration": 4,
+        "missileSpeed": 650,
         "castSeconds": 0.25,
         "missileRadius": 16
       },
@@ -165,7 +171,7 @@
           0.45,
           0.5
         ],
-        "duration": 3,
+        "duration": 4,
         "castSeconds": 0.3
       },
       "display": {
@@ -192,7 +198,7 @@
           400
         ],
         "knockupDuration": 1.5,
-        "dashSpeed": 1000,
+        "dashSpeed": 720,
         "dashTimeGrace": 0.12,
         "impactCastSeconds": 0.32
       },

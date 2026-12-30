@@ -200,3 +200,16 @@ test('Flash uses standard ARAM cooldown of 300 seconds with 70 summoner haste, i
   const x=p.x;cast(room,p,'D',x+100,p.y);near(p.x,x);
   tickSummoners(room,p,120);cast(room,p,'D',x+100,p.y);near(p.x,x+100);
 });
+test('Snowball remains a fixed free-aim ray: a sidestep evades, movement along the line does not',()=>{
+  for(const sideways of [false,true]){
+    const room=new GameRoom(),p=join(room,'garen','blue',['snowball','flash'],3000);
+    const target=join(room,'vayne','red',['flash','ghost'],3400);
+    const hp=target.hp,start={x:target.x,y:target.y};
+    cast(room,p,'D',target.x,target.y); // only a coordinate, no target ID
+    room.handleMessage(target.id,JSON.stringify({type:'move',x:start.x+(sideways?0:200),y:start.y+(sideways?200:0)}));
+    step(room,1);
+    assert.ok(Math.hypot(target.x-start.x,target.y-start.y)>60,'target must actually have moved');
+    assert.equal(target.hp<hp,!sideways);
+    assert.equal(hasSummonerMark(p,target.id),!sideways);
+  }
+});

@@ -5,8 +5,8 @@
   "baseStats": {
     "radius": 26,
     "ms": 325,
-    "hp": 650,
-    "hpPerLv": 130,
+    "hp": 715,
+    "hpPerLv": 143,
     "mp": 320,
     "mpPerLv": 40,
     "hpRegen": 7.5,
@@ -16,7 +16,13 @@
     "armor": 42,
     "armorPerLv": 4.7,
     "mr": 32,
-    "mrPerLv": 2.75
+    "mrPerLv": 2.75,
+    "lateGrowth": {
+      "afterLevel": 11,
+      "hpPerLevel": 45,
+      "armorPerLevel": 2,
+      "mrPerLevel": 2.5
+    }
   },
   "basicAttack": {
     "range": 65,
@@ -65,7 +71,7 @@
           100,
           120
         ],
-        "stunDuration": 1
+        "stunDuration": 1.5
       },
       "display": {
         "name": "破晓之盾",
@@ -90,11 +96,11 @@
         "duration": 3,
         "extendDuration": 3,
         "resist": [
-          20,
           25,
-          30,
-          35,
-          40
+          31.25,
+          37.5,
+          43.75,
+          50
         ],
         "damage": [
           65,
@@ -113,7 +119,7 @@
       }
     },
     "E": {
-      "geometryKind": "target",
+      "geometryKind": "line",
       "params": {
         "mana": 55,
         "cd": [
@@ -123,9 +129,10 @@
           9,
           8
         ],
-        "range": 345,
-        "visualRadius": 18,
-        "dashSpeed": 1500,
+        "range": 448.5,
+        "corridorRadius": 20.7,
+        "speed": 1450,
+        "dashSpeed": 700,
         "damage": [
           55,
           85,
@@ -133,15 +140,15 @@
           145,
           175
         ],
-        "rootDuration": 0.65,
+        "rootDuration": 1.2,
         "castSeconds": 0.12
       },
       "display": {
         "name": "天顶之刃",
-        "shortDesc": "锁定敌方英雄，禁锢并突进，重置普攻",
-        "details": "鼠标选中敌方英雄施放，超出射程时走近再施法。成功释放时重置普攻，直接对锁定目标造成魔法伤害、禁锢并突进；自身受位移禁止时仅伤害，不突进。不会命中沿途其他单位。",
+        "shortDesc": "重置普攻，直线穿透并向最后一个敌方英雄突进",
+        "details": "向鼠标方向释放剑芒，重置普攻；对沿途敌人造成魔法伤害，禁锢最后一个命中的敌方英雄并向其突进；未命中英雄或自身受位移禁止时不突进。",
         "stats": "射程 {range} | CD {cd}s | 伤害 {damage} | 禁锢 {rootDuration}s",
-        "castType": "target"
+        "castType": "direction"
       }
     },
     "R": {
@@ -162,9 +169,9 @@
           210,
           285
         ],
-        "stunDuration": 1.5,
+        "stunDuration": 1.8,
         "slowPct": 0.8,
-        "slowDuration": 1.5,
+        "slowDuration": 3,
         "castSeconds": 0.2
       },
       "display": {

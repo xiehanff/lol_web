@@ -1,3 +1,4 @@
+import {championNameplateHeight} from './actorNameplates';
 import Phaser from 'phaser';
 import type {SnapshotPlayer,Team} from './protocol';
 import type {NativeSpriteAtlas} from './nativeSpriteAtlas';
@@ -16,7 +17,7 @@ export class WebGLNameplates{
   }
   begin(frame:number):void{this.frame=frame;this.bars.clear();}
   draw(r:NativeNameplateRequest):void{
-    const p=r.player,ip=r.position,baseX=Math.round(ip.x),baseY=Math.round(ip.y-(p.championId==='malphite'?100:91)-ip.z);
+    const p=r.player,ip=r.position,baseX=Math.round(ip.x),baseY=Math.round(ip.y-championNameplateHeight(p)-ip.z);
     let item=this.items.get(p.id);
     if(!item){
       item={badge:this.scene.add.image(0,0,'__WHITE').setDepth(10002),level:this.scene.add.text(0,0,'',{fontFamily:'monospace',fontSize:'10px',fontStyle:'bold',color:'#fef08a',resolution:r.density}).setOrigin(.5).setDepth(10002),frame:this.frame,density:r.density};

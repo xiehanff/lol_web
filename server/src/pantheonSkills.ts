@@ -82,7 +82,7 @@ function strikeQ(room:GameRoomContext,p:PlayerEntity,tx:number,ty:number,rank:nu
       cancelWhenOwnerReset:true,onHit:hit});
   }else{
     for(const t of lineTargets(room,p,tx,ty,range,Q.corridorRadius))hit(t);
-    room.emitEffect({kind:'hero_line',visual:'pantheon_q',x:p.x,y:p.y,x2:p.x+d.dx*range,y2:p.y+d.dy*range,radius:Q.corridorRadius,color:empowered?'#fde68a':p.themeColor.light});
+    room.emitEffect({kind:'hero_line',visual:'pantheon_q',angle:d.angle,x:p.x,y:p.y,x2:p.x+d.dx*range,y2:p.y+d.dy*range,radius:Q.corridorRadius,color:empowered?'#fde68a':p.themeColor.light});
   }
   return true;
 }
@@ -193,7 +193,7 @@ export const pantheonKit:HeroKit={
       const angle=spearAimAngle(p);
       p.facing=angle;
       if(state(p,'spearElapsed')>=Q.maxHoldSeconds-1e-9){
-        executeCast(room,p,'Q',p.x+Math.cos(angle)*spearRange(p),p.y+Math.sin(angle)*spearRange(p));
+        executeCast(room,p,'Q',p.heroState.spearAimX??p.x+Math.cos(angle)*spearRange(p),p.heroState.spearAimY??p.y+Math.sin(angle)*spearRange(p));
       }
       return;
     }
@@ -247,7 +247,7 @@ export const pantheonKit:HeroKit={
   passive(p){const stacks=state(p,'mortalWill');return{cd:0,maxCd:0,active:stacks>=P.maxStacks,stacks,maxStacks:P.maxStacks};},
   skillState(p,skill){
     if(skill==='Q'&&isPantheonQCharging(p))return{active:true,activeTimer:fade(Q.maxHoldSeconds,state(p,'spearElapsed')),activeDuration:Q.maxHoldSeconds,
-      aimAngle:spearAimAngle(p),chargeRatio:spearRatio(p),geometry:{kind:'line',range:spearRange(p),corridorRadius:Q.corridorRadius}};
+      aimAngle:spearAimAngle(p),chargeRatio:spearRatio(p),geometry:{kind:'line',range:spearRange(p),closeRadius:Q.range,corridorRadius:Q.corridorRadius}};
     const timer=skill==='W'?state(p,'tripleRemaining'):skill==='E'?state(p,'shieldRemaining'):skill==='R'?state(p,'starfallRemaining'):0;
     return{active:p.alive&&timer>0,activeTimer:timer,activeDuration:skill==='W'?W.empowerDuration:skill==='E'?E.duration:skill==='R'?R.windup:undefined,...(skill==='E'&&timer>0?{aimAngle:state(p,'shieldAngle')}:{})};
   },

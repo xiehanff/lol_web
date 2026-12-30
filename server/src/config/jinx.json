@@ -20,8 +20,8 @@
   },
   "basicAttack": {
     "range": 315,
-    "ad": 59,
-    "adPerLv": 3.2,
+    "ad": 50.5,
+    "adPerLv": 3.7,
     "as": 0.64,
     "asPerLvPct": 0.068,
     "asGrowthExponent": 1.15,
@@ -116,7 +116,7 @@
           5.5
         ],
         "range": 624,
-        "corridorRadius": 11,
+        "corridorRadius": 13.75,
         "missileSpeed": 900,
         "damage": [
           25,
@@ -133,7 +133,7 @@
           0.5,
           0.55
         ],
-        "slowDuration": 2,
+        "slowDuration": 3,
         "castSeconds": 0.4
       },
       "display": {

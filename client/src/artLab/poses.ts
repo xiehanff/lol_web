@@ -1,5 +1,6 @@
 import type {HeroPose} from '../heroArt';
 import type {ChampionId} from '../protocol';
+import {SPIN_FRAMES} from '../swordSpinArt';
 export interface PoseClip{label:string;description:string;frames:readonly HeroPose[];fps:number}
 const base:PoseClip[]=[
   {label:'待机',description:'呼吸循环',frames:['idle','breathe'],fps:2},
@@ -27,10 +28,22 @@ export function clipsFor(champion:ChampionId):PoseClip[]{
     {label:'W 援护',description:'护体突进',frames:['castW','dashW','recover'],fps:7},
     {label:'E2 摧筋断骨',description:'收掌定格',frames:['castE','castE2','recover'],fps:6},
     {label:'R 猛龙摆尾',description:'发力 / 踢击 / 收腿',frames:['windup','castR','recoverR','idle'],fps:7});
-  if(champion==='vayne')extra.push({label:'Q 翻滚',description:'翻滚循环',frames:['roll1','dashQ','roll2'],fps:12});
+  if(champion==='vayne')extra.push(
+    {label:'Q 翻滚',description:'普通形态翻滚循环',frames:['roll1','dashQ','roll2'],fps:12},
+    {label:'R 重弩待机',description:'微蹲低重心',frames:['vayneRIdle'],fps:1},
+    {label:'R 重弩移动',description:'四帧微蹲步态',frames:['vayneRWalk1','vayneRWalk2','vayneRWalk3','vayneRWalk4'],fps:8},
+    {label:'R 重弩普攻',description:'待机 / 前摇 / 发射 / 收招',frames:['vayneRIdle','vayneRWindup','vayneRAttack','vayneRRecover','vayneRIdle'],fps:10},
+    {label:'R 重弩 Q 翻滚',description:'三段翻滚及强化射击',frames:['vayneRRoll1','vayneRDashQ','vayneRRoll2','vayneREmpoweredAttack'],fps:12},
+    {label:'R 重弩 E',description:'重弩发射姿态',frames:['vayneRCastE'],fps:1},
+    {label:'R 开启',description:'强化形态切换',frames:['idle','vayneRCastR','vayneRIdle'],fps:4});
   if(champion==='xinzhao')extra.push({label:'W 双段',description:'横扫 / 戳刺',frames:['castW','castWThrust'],fps:3});
-  if(champion==='garen')extra.push({label:'E 转圈',description:'四帧旋转',frames:['spin1','spin2','spin3','spin4'],fps:14});
-  if(champion==='swain')extra.push({label:'R 恶魔步态',description:'四帧实绘展翼',frames:['demonWalk1','demonWalk2','demonWalk3','demonWalk4'],fps:8},{label:'R 恶魔施法',description:'待机 / Q / W / R',frames:['demonIdle','demonCastQ','demonCastW','demonCastR'],fps:4});
+  if(champion==='garen'||champion==='tryndamere')extra.push({label:'E 转圈',description:'八帧剑刃旋转',frames:SPIN_FRAMES,fps:24});
+  if(champion==='swain')extra.push(
+    {label:'R 恶魔悬浮待机',description:'黑红羽翼 · 慢速悬浮',frames:['demonWalk1','demonWalk2','demonWalk3','demonWalk4'],fps:4},
+    {label:'R 恶魔移动',description:'四张实绘 · 展翼浮行',frames:['demonWalk1','demonWalk2','demonWalk3','demonWalk4'],fps:8},
+    {label:'R 恶魔普攻',description:'起手 / 红爪 / 收招',frames:['demonIdle','demonWindup','demonAttack','demonRecover'],fps:8},
+    ...(['Q','W','E','R'] as const).map(k=>({label:'R 形态 '+k+' 施法',description:'独立恶魔姿态',frames:[('demonCast'+k) as HeroPose],fps:1})),
+    {label:'变身与恢复',description:'普通 / 展翼 / 恶魔 / 恢复',frames:['idle','demonCastR','demonIdle','demonWalk2','idle'],fps:3});
   const poses=base.map(clip=>champion==='vi'&&clip.label==='W 施法'?{...clip,label:'W 三环普攻',description:'被动 · 实战触发'}:clip.label==='移动'?{...clip,description:champion==='syndra'?'四张实绘 · 浮行衣摆':'四张实绘 · 迈步 / 过步'}:clip);
   return [...poses,...extra];
 }

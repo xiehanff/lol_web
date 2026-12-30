@@ -82,6 +82,9 @@ server.listen(PORT, HOST, () => {
   }
   console.log(`  健康检查: http://localhost:${PORT}/health`);
   console.log(`  性能日志: ${logger.directory}`);
+  console.log('  日志分析: pnpm logs:analyze --minutes 30');
+  if(artLab)console.log('  美术验收: 已启用 art-lab 模式（独立本机环境）');
+  else console.log('  美术验收: pnpm art:lab（独立本机环境）');
   console.log('===============================================');
 });
 

@@ -109,15 +109,15 @@
         "duration": 4,
         "tickSeconds": 0.5,
         "damage": [
-          19,
-          27,
-          35,
-          43,
-          51
+          17.48,
+          24.84,
+          32.2,
+          39.56,
+          46.92
         ],
         "maxMissingHpBonus": 0.7,
         "slowPct": 0.2,
-        "slowDuration": 0.6,
+        "slowDuration": 1.6,
         "slowRefreshSeconds": 0.3,
         "castSeconds": 0.15
       },
@@ -177,7 +177,7 @@
         ],
         "slowPct": 0.25,
         "slowTickSeconds": 0.2,
-        "slowDuration": 0.3,
+        "slowDuration": 1.3,
         "moveSpeedPct": 0.12,
         "stunDuration": 1.35,
         "castSeconds": 0.2

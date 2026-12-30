@@ -19,7 +19,7 @@
     "mrPerLv": 2
   },
   "basicAttack": {
-    "range": 64,
+    "range": 69,
     "ad": 67,
     "adPerLv": 4,
     "as": 0.66,
@@ -73,18 +73,18 @@
           34
         ],
         "healBase": [
-          30,
-          40,
-          50,
-          60,
-          70
+          40.5,
+          54,
+          67.5,
+          81,
+          94.5
         ],
         "healPerRage": [
-          0.55,
-          0.7,
-          0.85,
-          1,
-          1.15
+          0.7425,
+          0.945,
+          1.1475,
+          1.35,
+          1.5525
         ]
       },
       "display": {
@@ -120,12 +120,13 @@
           0.35,
           0.4,
           0.45
-        ]
+        ],
+        "slowDuration": 4
       },
       "display": {
         "name": "蔑视",
-        "shortDesc": "削弱附近敌方英雄；背向自身者被减速",
-        "details": "附近敌方英雄降低攻击力{duration}s；朝向背离泰达米尔的英雄额外承受减速。",
+        "shortDesc": "削弱并减速范围内所有敌方英雄",
+        "details": "附近敌方英雄降低攻击力{duration}s，并承受{pct:slowPct}减速{slowDuration}s，与面向无关。",
         "stats": "范围 {radius} | CD {cd}s | 减AD {adReduction} | 减速 {pct:slowPct}",
         "castType": "self"
       },
@@ -145,20 +146,20 @@
         "corridorRadius": 30,
         "speed": 850,
         "damage": [
-          70,
-          95,
-          120,
-          145,
-          170
+          78.4,
+          106.4,
+          134.4,
+          162.4,
+          190.4
         ],
-        "bonusAdRatio": 0.9,
+        "bonusAdRatio": 1.008,
         "critRefund": 0.55,
         "championCritRefund": 1.1
       },
       "display": {
         "name": "旋风斩",
-        "shortDesc": "冲刺并斩击沿途敌人",
-        "details": "向指定方向冲刺，对实际经过区域的敌人造成一次物理伤害。暴击普通攻击减少E冷却。",
+        "shortDesc": "旋转冲刺并斩击沿途敌人",
+        "details": "向指定方向旋转冲刺，对实际经过区域的敌人造成一次物理伤害。暴击普通攻击减少E冷却。",
         "stats": "距离 {range} | CD {cd}s | 伤害 {damage} + {pct:bonusAdRatio} 额外AD",
         "castType": "direction"
       },

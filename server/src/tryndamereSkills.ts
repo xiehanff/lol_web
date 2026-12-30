@@ -1,6 +1,6 @@
 import hero from './config/tryndamere.json' with {type:'json'};
 import {applyCC,applyDamage,applyHeal,applyAttackDamageReduction} from './combat.js';
-import {beginCast,dashToPoint,direction,enemiesInRadius,lineTargets} from './heroRuntime.js';
+import {beginCast,dashToPoint,enemiesInRadius,lineTargets} from './heroRuntime.js';
 import type {HeroKit} from './heroKit.js';
 import type {PlayerEntity} from './types.js';
 
@@ -31,10 +31,7 @@ export const tryndamereKit:HeroKit={
         for(const t of enemiesInRadius(room,p,p.x,p.y,W.radius)){
           if(t.kind!=='player')continue;
           applyAttackDamageReduction(t,W.adReduction[rank],W.duration);
-          const away=direction(p,t.x,t.y);
-          if(Math.cos(t.facing)*away.dx+Math.sin(t.facing)*away.dy>0){
-            applyCC(room,t,'slow',W.duration,W.slowPct[rank],p.id);
-          }
+          applyCC(room,t,'slow',W.slowDuration,W.slowPct[rank],p.id);
         }
         room.emitEffect({kind:'hero_area',visual:'tryndamere_w',x:p.x,y:p.y,radius:W.radius,color:'#fde68a'});
         return true;

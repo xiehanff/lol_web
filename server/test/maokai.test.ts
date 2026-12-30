@@ -4,10 +4,11 @@ import type {WebSocket} from 'ws';
 import {GameRoom} from '../src/gameRoom.js';
 import {type ChampionId} from '../src/champions.js';
 import {DT,BUSHES,BRIDGE_TOP,BRIDGE_BOTTOM,BRIDGE_LEFT,BRIDGE_RIGHT,LANE_Y} from '../src/constants.js';
-import {applyDamage,computeStats} from '../src/combat.js';
-import {abilitySnapshot,updateAbilityRuntime} from '../src/heroRuntime.js';
+import {applyCC,applyDamage,computeStats} from '../src/combat.js';
+import {abilitySnapshot,addMagicShield,findZone,updateAbilityRuntime} from '../src/heroRuntime.js';
 import {executeCast} from '../src/skills.js';
 import type {PlayerEntity} from '../src/types.js';
+import {hasSummonerMark} from '../src/summonerSpells.js';
 import config from '../src/config/maokai.json' with {type:'json'};
 const {P:{params:P},Q:{params:Q},E:{params:E},R:{params:R}}=config.skills;
 function player(room:GameRoom,id:ChampionId,team:'blue'|'red',x:number,y=780):PlayerEntity{
@@ -40,6 +41,9 @@ test('Maokai Q strikes line plus rear close radius exactly once and knocks back 
   const room=new GameRoom(),p=player(room,'maokai','blue',3000);
   const near=player(room,'vayne','red',3075),rear=player(room,'ashe','red',2930),far=player(room,'lux','red',3200),side=player(room,'vi','red',3200,950);
   assert.ok(executeCast(room,p,'Q',3300,780));
+  assert.equal(near.knockback,null);assert.equal(far.slowRemaining,0);
+  updateAbilityRuntime(room,Q.castSeconds/2);assert.equal(near.hp,near.stats.maxHp);
+  updateAbilityRuntime(room,Q.castSeconds/2);
   assert.ok(near.knockback);assert.ok(rear.knockback);assert.equal(far.knockback,null);
   assert.ok(far.slowRemaining>0);assert.equal(side.slowRemaining,0);
   assert.equal(side.hp,side.stats.maxHp);assert.ok(near.hp<near.stats.maxHp);
@@ -52,7 +56,7 @@ test('Maokai W follows target, roots on arrival and rejects cast while rooted',(
   p.rootRemaining=0;assert.ok(executeCast(room,p,'W',enemy.x,enemy.y,enemy.id));
   assert.ok(p.dash);assert.equal(enemy.rootRemaining,0);
   const hp=p.hp;assert.equal(applyDamage(room,enemy,p,100,'true','skill'),0);assert.equal(p.hp,hp);
-  step(room,.4);
+  step(room,.6);
   assert.equal(applyDamage(room,enemy,p,10,'true','skill'),10);
   assert.ok(p.x>3150);assert.ok(enemy.rootRemaining>0);assert.ok(enemy.hp<enemy.stats.maxHp);
 });
@@ -189,8 +193,10 @@ test('Maokai AA-Q-AA resets cooldown once and rejected Q leaves ordinary attack 
   p.cooldowns.Q=0;const mp=p.mp;p.mp=0;
   assert.equal(executeCast(room,p,'Q',enemy.x,enemy.y),false);assert.equal(p.aaCooldown,oldCd);p.mp=mp;
   assert.ok(executeCast(room,p,'Q',enemy.x,enemy.y));
-  assert.equal(p.aaCooldown,0);
+  assert.equal(p.aaCooldown,oldCd);
   const afterQ=enemy.hp;
+  updateAbilityRuntime(room,Q.castSeconds/2);assert.equal(p.aaCooldown,oldCd);
+  updateAbilityRuntime(room,Q.castSeconds/2);assert.equal(p.aaCooldown,0);
   // Wait for knockback, cast recovery, approach and ordinary windup.
   step(room,.85);
   assert.ok(enemy.hp<afterQ);assert.ok(p.aaCooldown>0);
@@ -223,4 +229,76 @@ test('Maokai R vines continue traveling and rooting after Maokai dies',()=>{
   assert.equal(p.alive,false);
   updateAbilityRuntime(room,3.5);
   assert.ok(target.hp<hp&&target.rootRemaining>0);
+});
+
+test('Maokai Q no longer deals instant damage: movement can dodge the line and a hard interrupt cancels impact',()=>{
+  for(const mode of ['dodge','interrupt'] as const){
+    const room=new GameRoom(),p=player(room,'maokai','blue',3000),enemy=player(room,'vayne','red',3200);
+    assert.ok(executeCast(room,p,'Q',3300,780));
+    updateAbilityRuntime(room,.1);assert.equal(enemy.hp,enemy.stats.maxHp);
+    if(mode==='dodge')enemy.y+=160;
+    else {p.ccHardRemaining=1;p.ccHardType='stun';}
+    updateAbilityRuntime(room,Q.castSeconds);
+    assert.equal(enemy.hp,enemy.stats.maxHp);assert.equal(enemy.slowRemaining,0);
+  }
+});
+
+test('Maokai Q timer stays server-only and short silence cancels its cast lock immediately',()=>{
+  const room=new GameRoom(),p=player(room,'maokai','blue',3000),enemy=player(room,'vayne','red',3200);
+  assert.ok(executeCast(room,p,'Q',3300,780));
+  assert.ok(findZone(room,p,'maokai_q_windup'));
+  assert.equal(p.anim,'cast');assert.equal(p.castSkill,'Q');
+  for(const team of ['blue','red'] as const)assert.ok(!abilitySnapshot(room,team).zones.some(z=>z.visual==='maokai_q_windup'));
+  assert.equal(executeCast(room,p,'E',3000,780),false);
+  updateAbilityRuntime(room,.1);
+  p.silenceRemaining=.2;
+  updateAbilityRuntime(room,.1);
+  assert.equal(findZone(room,p,'maokai_q_windup'),undefined);
+  assert.equal(p.anim,'idle');assert.equal(p.animTimer,0);assert.equal(p.castSkill,undefined);
+  p.silenceRemaining=0;
+  assert.ok(executeCast(room,p,'E',2800,780));
+  updateAbilityRuntime(room,Q.castSeconds);
+  assert.equal(enemy.hp,enemy.stats.maxHp);
+  assert.equal(enemy.slowRemaining,0);
+});
+
+
+test('Maokai Q blocks Flash and snowball reactivation until the actual impact',()=>{
+  const room=new GameRoom(),p=player(room,'maokai','blue',3000),enemy=player(room,'vayne','red',3200);
+  assert.deepEqual(p.summoners,['flash','snowball']);
+  room.handleMessage(p.id,JSON.stringify({type:'cast_summoner',slot:'F',targetX:enemy.x,targetY:enemy.y}));
+  updateAbilityRuntime(room,.5);assert.ok(hasSummonerMark(p,enemy.id));
+  const x=p.x,y=p.y,cd=p.summonerCooldowns.F;p.aaCooldown=1;
+  assert.ok(executeCast(room,p,'Q',3300,780));
+  room.handleMessage(p.id,JSON.stringify({type:'cast_summoner',slot:'D',targetX:3500,targetY:y}));
+  room.handleMessage(p.id,JSON.stringify({type:'cast_summoner',slot:'F',targetId:enemy.id}));
+  assert.deepEqual([p.x,p.y,p.dash,p.summonerCooldowns.D,p.summonerCooldowns.F,p.aaCooldown],[x,y,null,0,cd,1]);
+  assert.ok(hasSummonerMark(p,enemy.id));
+  updateAbilityRuntime(room,Q.castSeconds);assert.equal(p.aaCooldown,0);
+  room.handleMessage(p.id,JSON.stringify({type:'cast_summoner',slot:'F',targetId:enemy.id}));
+  assert.ok(p.dash);assert.equal(hasSummonerMark(p,enemy.id),false);
+});
+
+test('Maokai Q effective sub-tick hard control and silence cancel without granting AA reset',()=>{
+  for(const type of ['stun','knockup','knockback','silence'] as const){
+    const room=new GameRoom(),p=player(room,'maokai','blue',3000),enemy=player(room,'vayne','red',3200);
+    p.aaCooldown=1.4;assert.ok(executeCast(room,p,'Q',3300,780));
+    const hp=enemy.hp;assert.equal(applyCC(room,p,type,DT/10,0,enemy.id),true);
+    assert.equal(findZone(room,p,'maokai_q_windup'),undefined,type);
+    assert.equal(p.aaCooldown,1.4);assert.equal(p.animTimer,0);
+    updateAbilityRuntime(room,Q.castSeconds);assert.equal(enemy.hp,hp,type);
+    assert.equal(p.aaCooldown,1.4);
+  }
+});
+
+test('Maokai Q zero-duration or shield-blocked control does not cancel committed impact',()=>{
+  for(const mode of ['zero','shield'] as const){
+    const room=new GameRoom(),p=player(room,'maokai','blue',3000),enemy=player(room,'vayne','red',3200);
+    p.aaCooldown=1;assert.ok(executeCast(room,p,'Q',3300,780));
+    if(mode==='shield')addMagicShield(p,100,1,p.id,true);
+    assert.equal(applyCC(room,p,'silence',mode==='shield'?DT/10:0,0,enemy.id),false);
+    assert.ok(findZone(room,p,'maokai_q_windup'));assert.equal(p.aaCooldown,1);
+    updateAbilityRuntime(room,Q.castSeconds);
+    assert.ok(enemy.hp<enemy.stats.maxHp);assert.equal(p.aaCooldown,0);
+  }
 });

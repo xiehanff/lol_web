@@ -7,8 +7,8 @@ import type {VfxEvent} from '../src/protocol.ts';
 test('Morgana folded and R spread wings have separate four-frame gait and retain distinct spell poses',()=>{
  const m=manifest as HeroV2Manifest;
  assert.ok(validHeroV2Manifest(m));const poses=['walk1','walk2','walk3','walk4'] as const;
- assert.deepEqual(poses.map(p=>heroV2Column(m,p)),[4,5,6,7]);assert.deepEqual(poses.map(p=>heroV2Column(m,p,true)),[12,13,14,15]);
- assert.equal(heroV2Column(m,'castE',true),10);assert.equal(heroV2Column(m,'castQ',true),8);
+ assert.deepEqual(poses.map(p=>heroV2Column(m,p)),[4,5,6,7]);assert.deepEqual(poses.map(p=>heroV2Column(m,p,true)),[20,21,22,23]);
+ assert.equal(heroV2Column(m,'castE',true),18);assert.equal(heroV2Column(m,'castQ',true),16);
 });
 test('Morgana particles only emit from bounded actual contact or chain events',()=>{
  const e:VfxEvent={kind:'hero_area',visual:'morgana_q',x:50,y:100,radius:22,color:'#fff'};

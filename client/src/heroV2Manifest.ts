@@ -1,5 +1,6 @@
 import type {ChampionId} from './protocol';
 import type {HeroPose} from './heroArt';
+import type {ArtDirection} from './heroArtFrames';
 export const HERO_V2_ATLAS_DENSITY=2;
 export function heroV2NativeCell(m:Pick<HeroV2Manifest,'cellSize'>):number{return (m.cellSize??64)*HERO_V2_ATLAS_DENSITY;}
 export interface HeroV2Manifest {
@@ -29,7 +30,9 @@ export function validHeroV2Manifest(m:HeroV2Manifest):boolean{
 export function heroV2SpriteSize(m:HeroV2Manifest,scale:number):number{
   return Math.round(36*scale*(m.cellSize??64)/64*(m.displayScale??1));
 }
-export function heroV2Column(m:HeroV2Manifest,pose:HeroPose,empowered=false,bladeGlow=0):number{
+export function heroV2Column(m:HeroV2Manifest,pose:HeroPose,empowered=false,bladeGlow=0,direction?:ArtDirection):number{
+  // The authored vertical Q cell points sideways. Use the verified forward
+  // double-gun firing stance for this direction in game and the art lab.
   const special=bladeGlow?m.bladeGlowPoses?.[pose]:undefined;
   const active=empowered?m.empoweredPoses?.[pose]:undefined;
   const alias:Partial<Record<HeroPose,HeroPose>>={breathe:'idle',charge:'windup',dashQ:'castQ',dashR:'castR',stagger:'windup',death:'idle',castWThrust:'castW',roll1:'dashQ',roll2:'dashQ',spin1:'castE',spin2:'castE',spin3:'castE',spin4:'castE'};

@@ -3,6 +3,7 @@ import Phaser from 'phaser';
 import {loadViV2Art} from './viV2Sprite';
 import {loadHeroV2Art,syncHeroDetails} from './heroV2Sprites';
 import {loadWorldUnitArt} from './worldUnitArt';
+import {loadPixelEffectArt} from './fx/pixelEffectLayer';
 import {clearBattleSpriteWarmup} from './sprites';
 import {ArtLabSession} from './artLab/session';
 import type {ChampionId} from './protocol';
@@ -15,11 +16,12 @@ import { LeaveRoomDialog } from './leaveRoomDialog';
 import { NetworkClient } from './network';
 import { GameRenderer } from './renderer';
 import './style.css';
-import {renderDensity} from './renderResolution';
+import {battleCanvasSize,BattleResizeQueue,battlePresentationOptions} from './battlePresentation';
 import {blockGamePageMenus} from './browserGestures';
 // Block the page menu before asset loading and before any HUD exists.
 const unblockMenus=blockGamePageMenus(window);
-let rasterDensity=renderDensity(window.innerWidth,window.innerHeight,window.devicePixelRatio);
+const readCanvasSize=()=>battleCanvasSize(window.innerWidth,window.innerHeight,window.devicePixelRatio);
+let rasterDensity=readCanvasSize().density;
 
 class BattleScene extends Phaser.Scene {
   private battleRenderer!:GameRenderer;
@@ -84,6 +86,8 @@ function bootBattle(scene:Phaser.Scene){
           lobby.welcome(msg);hud.setCatalog(msg.champions);renderer.prepareMap(msg.mapConfig);prepareRoster();return;
         case 'guest_updated':
           lobby.setUsername(msg.username);return;
+        case 'online_players':
+          lobby.setOnlinePlayers(msg.players);return;
         case 'room_list':
           lobby.setRoomList(msg.rooms);return;
         case 'room_state':{
@@ -177,7 +181,8 @@ function bootBattle(scene:Phaser.Scene){
   return {renderer,input,net,hud};
 }
 
-void Promise.all([loadViV2Art(),loadHeroV2Art(),loadWorldUnitArt()]).then(([viOk,rosterOk,worldOk])=>{
+void Promise.all([loadViV2Art(),loadHeroV2Art(),loadWorldUnitArt(),loadPixelEffectArt()]).then(([viOk,rosterOk,worldOk,pixelOk])=>{
+  if(!pixelOk)console.warn('Pixel VFX atlas unavailable; retaining original effects.');
   if(!worldOk)console.warn('World unit V2 artwork unavailable; using missing-asset markers.');
   if(!viOk||!rosterOk)console.warn('Some V2 sprites are unavailable; using temporary missing texture markers.');
   const rendererMode=new URLSearchParams(location.search).get('renderer');
@@ -185,23 +190,39 @@ void Promise.all([loadViV2Art(),loadHeroV2Art(),loadWorldUnitArt()]).then(([viOk
   const probe=rendererMode!=='canvas'&&rendererMode!=='webgl'?document.createElement('canvas').getContext('webgl',{failIfMajorPerformanceCaveat:true}):null;
   const rendererType=rendererMode==='webgl'||probe?Phaser.WEBGL:Phaser.CANVAS;
   probe?.getExtension('WEBGL_lose_context')?.loseContext();
+  const initialSize=readCanvasSize();rasterDensity=initialSize.density;
+  const resizeQueue=new BattleResizeQueue(initialSize);
   const game=new Phaser.Game({
   type:rendererType,
   canvas:document.getElementById('game-canvas') as HTMLCanvasElement,
-  width:Math.round(window.innerWidth*rasterDensity),height:Math.round(window.innerHeight*rasterDensity),
+  width:initialSize.width,height:initialSize.height,
   backgroundColor:'#071222',
   pixelArt:true,
-  desynchronized:true,
-  clearBeforeRender:true,
+  ...battlePresentationOptions,
   scale:{mode:Phaser.Scale.NONE,zoom:1/rasterDensity},
   scene:[BattleScene],
 });
-  const resize=()=>{
-    const density=renderDensity(window.innerWidth,window.innerHeight,window.devicePixelRatio);
-    if(density!==rasterDensity){rasterDensity=density;game.scale.setZoom(1/density);}
-    game.scale.resize(Math.round(window.innerWidth*density),Math.round(window.innerHeight*density));
-    (game.scene.getScene('battle') as BattleScene).setRasterDensity(density);
-  };
-  game.events.once(Phaser.Core.Events.READY,()=>window.addEventListener('resize',resize));
-  game.events.once(Phaser.Core.Events.DESTROY,()=>{window.removeEventListener('resize',resize);unblockMenus();});
+  const resize=()=>resizeQueue.request();
+  const beforeFrame=()=>resizeQueue.flush(readCanvasSize,(size,backingChanged,densityChanged)=>{
+    rasterDensity=size.density;
+    if(densityChanged)game.scale.setZoom(1/rasterDensity);
+    if(backingChanged)game.scale.resize(size.width,size.height);
+    (game.scene.getScene('battle') as BattleScene).setRasterDensity(rasterDensity);
+  });
+  const diagnostics={mode:rendererType===Phaser.WEBGL?'webgl':'canvas',
+    options:battlePresentationOptions,resize:resizeQueue.stats,contextLost:0,contextRestored:0,lastContextEventAt:0};
+  const contextLost=()=>{diagnostics.contextLost++;diagnostics.lastContextEventAt=Date.now();console.warn('Battle WebGL context lost',diagnostics);};
+  const contextRestored=()=>{diagnostics.contextRestored++;diagnostics.lastContextEventAt=Date.now();console.info('Battle WebGL context restored',diagnostics);};
+  game.events.once(Phaser.Core.Events.READY,()=>{
+    const context=game.renderer.type===Phaser.WEBGL?(game.renderer as Phaser.Renderer.WebGL.WebGLRenderer).gl:(game.renderer as Phaser.Renderer.Canvas.CanvasRenderer).gameContext;
+    Object.assign(window,{__presentationDiagnostics:diagnostics});
+    if(context)Object.assign(diagnostics,{effective:context.getContextAttributes()});
+    game.canvas.addEventListener('webglcontextlost',contextLost);game.canvas.addEventListener('webglcontextrestored',contextRestored);
+    window.addEventListener('resize',resize);game.events.on(Phaser.Core.Events.PRE_STEP,beforeFrame);
+    resize(); // Account for any size changes during the asynchronous boot.
+  });
+  game.events.once(Phaser.Core.Events.DESTROY,()=>{
+    window.removeEventListener('resize',resize);game.events.off(Phaser.Core.Events.PRE_STEP,beforeFrame);
+    game.canvas.removeEventListener('webglcontextlost',contextLost);game.canvas.removeEventListener('webglcontextrestored',contextRestored);unblockMenus();
+  });
 });

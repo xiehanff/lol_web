@@ -58,3 +58,17 @@ test('Akali ready and hit bursts use specific visuals without drawing generic sk
     }
   }
 });
+
+test('Akali Q weapon fan starts on the center line, preserves radius and aim in all four directions',async()=>{
+  const {drawAkaliV2Cast,akaliQBladeTip}=await import('../src/akaliV2Effects.ts');
+  const expected=[[0,250,139],[Math.PI/2,150,177],[-Math.PI/2,123,6],[Math.PI,14,147]];
+  for(const [angle,x,y] of expected){
+    const tip=akaliQBladeTip(angle);
+    assert.deepEqual(tip,{x:(x/256-.5)*92,y:(y/256-.91)*92+4});
+    const {ctx,calls}=recordingContext();
+    assert.equal(drawAkaliV2Cast(ctx,{kind:'hero_cone',visual:'akali_q',x:800,y:600,radius:145,halfAngle:.5,angle},0),true);
+    assert.deepEqual(calls.filter(c=>c[0]==='translate').slice(0,2),[['translate',800,600],['translate',0,-40]]);
+    assert.deepEqual(calls.find(c=>c[0]==='rotate'),['rotate',angle]);
+    assert.ok(calls.some(c=>c[0]==='arc'&&c[3]===145&&c[4]===-.5&&c[5]===.5));
+  }
+});

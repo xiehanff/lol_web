@@ -1,3 +1,4 @@
+import {instantQVisualLine} from './instantQVisualLine';
 import {softDisc} from './skillVisualField';
 import type {GameRenderer,ActiveVfx} from './renderer';
 import type {SnapshotProjectile,SnapshotZone,SkillGeometry} from './protocol';
@@ -30,7 +31,10 @@ export function drawSwainV2Zone(owner:GameRenderer,g:CanvasRenderingContext2D,z:
 
   if(z.visual==='swain_r'){
     for(let i=0;i<12;i++){const a=clock*1.3+i*tau/12,k=.56+.26*Math.sin(clock*2+i);feather(g,Math.cos(a)*r*k,Math.sin(a)*r*k,a+Math.PI,6);}
-    for(let i=0;i<4;i++){const a=clock*.85+i*tau/4;ring(g,r-8,light,2,a,a+.55);}
+    // Uneven inward wisps, not an outline of the damage radius.
+    g.strokeStyle='rgba(232,90,131,.32)';g.lineWidth=1.6;
+    for(let i=0;i<6;i++){const a=clock*.85+i*tau/6,k=.24+.42*(.5+.5*Math.sin(clock+i*1.7));
+      const x=Math.cos(a)*r*k,y=Math.sin(a)*r*k;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x-Math.sin(a)*14,y+Math.cos(a)*14,x*.76,y*.76);g.stroke();}
   }else if(z.visual==='swain_w'){
     ring(g,r*(.2+.60*t),'#f395ae',2.5);eye(g,r,1-t);
     for(let i=0;i<8;i++){const a=i*tau/8;feather(g,Math.cos(a)*r*.82,Math.sin(a)*r*.82,a+Math.PI,5);}
@@ -40,7 +44,7 @@ export function drawSwainV2Zone(owner:GameRenderer,g:CanvasRenderingContext2D,z:
 }
 /** Claw is aligned to the renderer's existing projectile transform. */
 export function drawSwainV2Projectile(g:CanvasRenderingContext2D,p:SnapshotProjectile):boolean{
-  if(p.visual!=='swain_e_out'&&p.visual!=='swain_e_return')return false;
+  if(p.visual!=='swain_e_out'&&p.visual!=='swain_r_e_out'&&p.visual!=='swain_e_return')return false;
   const r=Math.max(2,p.radius),returning=p.visual==='swain_e_return';
   g.save();disk(g,r*.9,returning?'#a4214d':'#702139');
   g.fillStyle=dark;g.beginPath();g.moveTo(-r*2.6,0);g.lineTo(-r*.25,-r*.75);g.lineTo(-r*.25,r*.75);g.closePath();g.fill();
@@ -53,15 +57,38 @@ export function drawSwainV2Burst(g:CanvasRenderingContext2D,v:ActiveVfx,progress
   const p=clamp(progress),fade=1-p,r=Math.max(1,v.radius);
   g.save();g.translate(v.x,v.y);g.globalAlpha=fade;
   if(v.kind==='hero_line'){
-    const dx=(v.x2??v.x)-v.x,dy=(v.y2??v.y)-v.y,len=Math.hypot(dx,dy);
-    if(len>0){g.rotate(Math.atan2(dy,dx));g.strokeStyle=dark;g.lineWidth=r*2;g.beginPath();g.moveTo(0,0);g.lineTo(len,0);g.stroke();
-      g.strokeStyle=crimson;g.lineWidth=r*.75;g.beginPath();g.moveTo(0,0);
-      for(let i=1;i<7;i++)g.lineTo(len*i/7,(i%2?1:-1)*r*.55);
-      g.lineTo(len,0);g.stroke();g.strokeStyle=light;g.lineWidth=2;g.beginPath();g.moveTo(0,0);g.lineTo(len,0);g.stroke();
-      if(v.visual==='swain_e')for(let i=0;i<5;i++)feather(g,len*(i+.25)/5,0,Math.PI,Math.min(r*.6,6));
+    const line=instantQVisualLine(v);
+    const dx=line?.dx??(v.x2??v.x)-v.x,dy=line?.dy??(v.y2??v.y)-v.y,len=line?.length??Math.hypot(dx,dy);
+    if(line)g.translate(line.start.x-v.x,line.start.y-v.y);
+    if(len>0){
+      g.rotate(Math.atan2(dy,dx));
+      if(v.visual==='swain_q'||v.visual==='swain_r_q'){
+        // Five separately confirmed rays: dark crimson charge, angular
+        // ruby lightning filament and fading sparks, not corridor ribbons.
+        const n=9,amplitude=Math.min(8,r*.42),seed=dx*.031+dy*.043;
+        const points=Array.from({length:n+1},(_,i)=>[len*i/n,
+          i===0||i===n?0:Math.sin(seed+i*2.17)*amplitude*Math.sin(i*Math.PI/n)] as const);
+        const path=()=>{g.beginPath();g.moveTo(...points[0]);for(const pt of points.slice(1))g.lineTo(...pt);};
+        g.lineCap='round';g.lineJoin='round';
+        for(const [width,color] of [[Math.min(15,r*.85),'rgba(122,9,38,.36)'],[Math.min(8,r*.45),'#ac1a42'],[Math.min(4,r*.23),'#f0576d'],[1.5,'#ffd0bd']] as const){
+          path();g.strokeStyle=color;g.lineWidth=width;g.stroke();
+        }
+        for(let i=2;i<n-1;i+=3){
+          const [x,y]=points[i],sign=Math.sin(seed+i*3.7)>0?1:-1;
+          g.strokeStyle='rgba(244,76,101,.72)';g.lineWidth=1.2;
+          g.beginPath();g.moveTo(x,y);g.lineTo(x+len*.045,y+sign*amplitude*1.1);g.lineTo(x+len*.085,y+sign*amplitude*.65);g.stroke();
+        }
+        softDisc(g,0,0,Math.min(9,r*.65),'#ef5973',.32);
+      }else{
+        g.strokeStyle=dark;g.lineWidth=r*2;g.beginPath();g.moveTo(0,0);g.lineTo(len,0);g.stroke();
+        g.strokeStyle=crimson;g.lineWidth=r*.75;g.beginPath();g.moveTo(0,0);
+        for(let i=1;i<7;i++)g.lineTo(len*i/7,(i%2?1:-1)*r*.55);
+        g.lineTo(len,0);g.stroke();g.strokeStyle=light;g.lineWidth=2;g.beginPath();g.moveTo(0,0);g.lineTo(len,0);g.stroke();
+        if(v.visual==='swain_e')for(let i=0;i<5;i++)feather(g,len*(i+.25)/5,0,Math.PI,Math.min(r*.6,6));
+      }
     }
   }else{
-    softDisc(g,0,0,r,crimson,.25);ring(g,r*(.2+.70*p),light,3);
+    softDisc(g,0,0,r,crimson,.25);if(v.visual!=='swain_r')ring(g,r*(.2+.70*p),light,3);
     const n=v.visual==='swain_p'?6:12;
     for(let i=0;i<n;i++){const a=i*tau/n+p*.5,d=r*(v.visual==='swain_p'?.9-.7*p:.24+.62*p);feather(g,Math.cos(a)*d,Math.sin(a)*d,a+(v.visual==='swain_p'?Math.PI:0),Math.min(8,r*.11));}
   }

@@ -25,8 +25,10 @@ export function drawMalphiteV2Burst(ctx:CanvasRenderingContext2D,v:ActiveVfx,pro
   const a=v.kind==='malphite_w_cone'?(v.angle??0):0,fade=1-t;
   ctx.save();ctx.translate(v.x,v.y);ctx.rotate(a);
   ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,r,-half,half);ctx.closePath();ctx.clip();softDisc(ctx,0,0,r,rock,fade*.25);
-  ctx.strokeStyle=lava;ctx.lineWidth=5;ctx.globalAlpha=fade*.65;ring(ctx,r*(.15+.82*t),-half,half);
-  ctx.strokeStyle=ember;ctx.lineWidth=1.7;ring(ctx,r*(.07+.66*t),-half,half);
+  if(v.kind!=='malphite_r_impact'){
+    ctx.strokeStyle=lava;ctx.lineWidth=5;ctx.globalAlpha=fade*.65;ring(ctx,r*(.15+.82*t),-half,half);
+    ctx.strokeStyle=ember;ctx.lineWidth=1.7;ring(ctx,r*(.07+.66*t),-half,half);
+  }
   const n=v.kind==='malphite_r_impact'?16:v.kind==='malphite_w_cone'?7:12;
   for(let i=0;i<n;i++){
     const angle=-half+(i+.5)/n*half*2,reach=r*(.3+.66*t),jitter=(i%3-1)*r*.035;
@@ -83,6 +85,21 @@ export function drawMalphiteV2Aim(ctx:CanvasRenderingContext2D,owner:SkillIndica
     ctx.strokeStyle=ember;ctx.setLineDash([9,7]);ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(x,y);ctx.stroke();ctx.setLineDash([]);
     ctx.translate(x,y);const r=g.radius??0;ctx.fillStyle='rgba(241,159,87,.14)';ctx.beginPath();ctx.arc(0,0,r,0,TAU);ctx.fill();ctx.stroke();
     for(let i=0;i<8;i++){const b=i*TAU/8;ctx.beginPath();ctx.moveTo(Math.cos(b)*r*.74,Math.sin(b)*r*.74);ctx.lineTo(Math.cos(b)*r,Math.sin(b)*r);ctx.stroke();}
+  }
+  ctx.restore();return true;
+}
+
+/** The authored running pose leads the rush. The wake is behind the torso,
+ * not a spell emitter on the foot ring. Collision and landing stay unchanged. */
+export function drawMalphiteRBodyWake(ctx:CanvasRenderingContext2D,p:SnapshotPlayer,ip:{x:number;y:number;z:number},clock:number):boolean{
+  if(p.dashKind!=='malphite_r')return false;
+  const angle=p.dashAngle??p.facing,energy=.55+.45*Math.sin(Math.PI*(p.dashProgress??.5));
+  ctx.save();ctx.translate(ip.x,ip.y-39-ip.z);ctx.rotate(angle);
+  for(let i=0;i<5;i++){
+    const side=(i%2?1:-1)*(7+i*3),dist=23+i*13;
+    ctx.globalAlpha=(.75-i*.095)*energy;
+    ctx.fillStyle=i%2?ember:lava;ctx.fillRect(-dist-14,side,14+energy*9,2+i%2);
+    stone(ctx,-dist-8,side+Math.sin(clock*13+i)*4,3+i*.7,clock*3+i);
   }
   ctx.restore();return true;
 }

@@ -1,3 +1,5 @@
+import {rapidFireDrop} from './rapidFireDropArt';
+import {rapidFireMuzzle,RAPID_FIRE_TARGET_HEIGHT} from './rapidFireMuzzles';
 import {softDisc} from './skillVisualField';
 import type {SnapshotPlayer,SnapshotProjectile,SnapshotZone} from './protocol';
 import type {ActiveVfx,InterpPos} from './renderer';
@@ -7,9 +9,14 @@ const frac=(n:number)=>n-Math.floor(n);
 function spark(ctx:CanvasRenderingContext2D,x:number,y:number,r:number,color=white){ctx.fillStyle=color;ctx.beginPath();ctx.moveTo(x+r,y);ctx.lineTo(x,y-r*.65);ctx.lineTo(x-r,y);ctx.lineTo(x,y+r*.65);ctx.closePath();ctx.fill();}
 export function drawMissFortuneV2Aura(ctx:CanvasRenderingContext2D,p:SnapshotPlayer,ip:InterpPos,clock:number){
  if(p.championId!=='missfortune'||!p.alive||(!p.skills.W.active&&!p.skills.R.active))return;
- ctx.save();ctx.translate(ip.x,ip.y-10-ip.z);ctx.rotate(p.skills.R.active?p.skills.R.aimAngle??p.facing:p.facing);
- if(p.skills.W.active){for(let i=0;i<5;i++){const t=frac(clock*2+i/5),x=-14-t*35,y=Math.sin(i*2.3)*10;ctx.globalAlpha=.65*(1-t);spark(ctx,x,y,3,brass);}}
- if(p.skills.R.active)for(const y of [-13,13]){ctx.globalAlpha=.68+.3*Math.sin(clock*24+y);spark(ctx,29,y,7,brass);spark(ctx,29,y,3,white);}
+ ctx.save();ctx.translate(ip.x,ip.y-ip.z);
+ if(p.skills.W.active){ctx.save();ctx.translate(0,-10);ctx.rotate(p.facing);for(let i=0;i<5;i++){const t=frac(clock*2+i/5),x=-14-t*35,y=Math.sin(i*2.3)*10;ctx.globalAlpha=.65*(1-t);spark(ctx,x,y,3,brass);}ctx.restore();}
+ if(p.skills.R.active){
+   const a=p.skills.R.aimAngle??p.facing,hand=Math.floor(clock*24)%2;
+   const m=rapidFireMuzzle('missfortune',a,hand);
+   ctx.translate(m.x,m.y);ctx.rotate(a);ctx.globalAlpha=.80+.18*Math.sin(clock*24)**2;
+   rapidFireDrop(ctx,5,0,6,4.5,R_FIRE_OUTER,R_FIRE_INNER);
+ }
  ctx.restore();
 }
 export function drawMissFortuneV2Projectile(ctx:CanvasRenderingContext2D,p:SnapshotProjectile,clock:number):boolean{
@@ -36,15 +43,30 @@ export function drawMissFortuneRain(ctx:CanvasRenderingContext2D,z:SnapshotZone,
  }
  ctx.restore();return true;
 }
+const R_FIRE_OUTER='#ff4027',R_FIRE_INNER='#ffc34d';
+export const MISS_FORTUNE_R_MAX_DROPS=24;
 export function drawMissFortuneV2Burst(ctx:CanvasRenderingContext2D,v:ActiveVfx,t:number):boolean{
  if(v.visual!=='missfortune_r'||v.kind!=='hero_cone')return false;
  const r=v.radius,half=v.halfAngle??0;
- ctx.save();ctx.translate(v.x,v.y);ctx.rotate(v.angle??0);ctx.globalAlpha=(1-t)*.69;
- // Exact server cone radius and half-angle, not speculative hit locations.
- ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,r,-half,half);ctx.closePath();ctx.clip();
- for(let i=0;i<11;i++){
-   const a=-half+i*half*2/10,dist=r*Math.min(.99,.12+t*.9+frac(i*.381)*.16),x=Math.cos(a)*dist,y=Math.sin(a)*dist;
-   ctx.strokeStyle=i%3===0?white:brass;ctx.lineWidth=i%3===0?2:3;ctx.beginPath();ctx.moveTo(Math.cos(a)*Math.max(0,dist-22),Math.sin(a)*Math.max(0,dist-22));ctx.lineTo(x,y);ctx.stroke();spark(ctx,x,y,2.3,white);
+ if(v.telegraph||!(r>0&&half>0))return true;
+ const heading=v.angle??0,phase=Math.max(0,Math.min(1,t));
+ const fade=.98*(1-Math.max(0,(phase-.8)/.2)*.65);
+ // Every lane uses the authoritative center fan. The two guns provide
+ // a cosmetic forward clearance only, never a different firing direction.
+ // The authoritative damage cone and wave count stay unchanged.
+ const guns=[rapidFireMuzzle('missfortune',heading,0),rapidFireMuzzle('missfortune',heading,1)];
+ ctx.save();ctx.translate(v.x,v.y);
+ for(let i=0;i<MISS_FORTUNE_R_MAX_DROPS;i++){
+   const lane=i%12,hand=Math.floor(i/12),a=heading+(-1+2*(lane+.5+(hand?.22:-.22))/12)*half;
+   const size=4.5+frac(i*.618)*1.55,delay=lane===0?0:.015+frac(i*.731)*.095;
+   if(phase<delay)continue;
+   // Vary flight pacing across lanes (not direction) so the rain never forms a rigid arc.
+   const f=Math.pow(Math.min(1,(phase-delay)/(1-delay)),.55+frac(i*.381)*1.55),gun=guns[hand];
+   const dx=Math.cos(a),dy=Math.sin(a),lead=Math.max(0,Math.min(r*.25,gun.x*dx+(gun.y+RAPID_FIRE_TARGET_HEIGHT)*dy));
+   const traveled=f*(r-lead),distance=lead+traveled;
+   ctx.save();ctx.translate(dx*distance,dy*distance-RAPID_FIRE_TARGET_HEIGHT);ctx.rotate(a);ctx.globalAlpha=fade*(hand?.85:1);
+   rapidFireDrop(ctx,0,0,Math.min(size*1.9,Math.max(size*.5,traveled)),size,R_FIRE_OUTER,R_FIRE_INNER);
+   ctx.restore();
  }
  ctx.restore();return true;
 }

@@ -1,7 +1,7 @@
 {
   "id": "vayne",
-  "columns": 16,
-  "revision": "1",
+  "columns": 32,
+  "revision": "5-locked-model",
   "poses": {
     "idle": 0,
     "windup": 1,
@@ -17,9 +17,26 @@
     "castR": 11,
     "roll1": 12,
     "dashQ": 13,
-    "roll2": 14
+    "roll2": 14,
+    "vayneRIdle": 16,
+    "vayneRWindup": 17,
+    "vayneRAttack": 18,
+    "vayneRRecover": 19,
+    "vayneRWalk1": 20,
+    "vayneRWalk2": 21,
+    "vayneRWalk3": 22,
+    "vayneRWalk4": 23,
+    "vayneRCastQ": 24,
+    "vayneRCastW": 25,
+    "vayneRCastE": 26,
+    "vayneRCastR": 27,
+    "vayneRRoll1": 28,
+    "vayneRDashQ": 29,
+    "vayneRRoll2": 30,
+    "vayneREmpoweredAttack": 31
   },
   "empoweredPoses": {
-    "attack": 15
+    "attack": 15,
+    "vayneRAttack": 31
   }
 }

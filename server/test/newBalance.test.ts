@@ -1,3 +1,4 @@
+import {offsetFromRay} from './projectileRayFixture.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import type {WebSocket} from 'ws';
@@ -45,17 +46,17 @@ test('Morgana Q +30% range and successive 20%/30% travel speed reductions affect
     if(!hit)enemy.x=p.x+Q.range+enemy.radius+Q.corridorRadius+2;
     const hp=enemy.hp;cast(room,p,'Q',3800,LANE_Y);
     assert.equal(room.buildSkillState(p,'Q').geometry?.range,Q.range);
-    let shot=abilitySnapshot(room,'blue').projectiles.find(v=>v.visual==='morgana_q')!;
-    near(shot.vx,Q.missileSpeed);near(shot.radius,Q.corridorRadius);
+    let shot=abilitySnapshot(room,'blue').projectiles.find(v=>v.visual==='morgana_q')!;const start=shot;
+    near(Math.hypot(shot.vx,shot.vy),Q.missileSpeed);near(shot.radius,Q.corridorRadius);
     updateAbilityRuntime(room,.25);shot=abilitySnapshot(room,'blue').projectiles.find(v=>v.visual==='morgana_q')!;
-    near(shot.x,p.x+Q.missileSpeed*.25);near(enemy.hp,hp);
+    near(shot.x,start.x+start.vx*.25);near(shot.y,start.y+start.vy*.25);near(enemy.hp,hp);
     updateAbilityRuntime(room,1);assert.equal(enemy.hp<hp,hit);assert.equal(enemy.rootRemaining>0,hit);
   }
 });
 
-test('Morgana W retains original damage every rank and tick interval',()=>{
+test('Morgana W reduces damage 8% per rank and retains its tick interval',()=>{
   const W=morgana.skills.W.params;
-  const old=[19,27,35,43,51];W.damage.forEach((v,i)=>near(v,old[i]));
+  const old=[19,27,35,43,51];W.damage.forEach((v,i)=>near(v,old[i]*.92));
   near(W.tickSeconds,.5);near(W.duration,4);near(W.maxMissingHpBonus,.7);
   for(let rank=1;rank<=5;rank++){
     const room=new GameRoom(),p=player(room,'morgana','blue'),enemy=player(room,'vayne','red',3200);
@@ -64,7 +65,7 @@ test('Morgana W retains original damage every rank and tick interval',()=>{
     cast(room,p,'W',enemy.x,enemy.y);
     updateAbilityRuntime(room,W.tickSeconds-.01);near(enemy.hp,hp);
     updateAbilityRuntime(room,.01);
-    near(hp-enemy.hp,old[rank-1]*(1+p.stats.skillAmpPct));
+    near(hp-enemy.hp,old[rank-1]*.92*(1+p.stats.skillAmpPct));
   }
 });
 
@@ -99,10 +100,10 @@ test('Ashe R +30% corridor matches actual collision and published projectile rad
   const R=ashe.skills.R.params;near(R.corridorRadius,22*1.3);assert.equal(R.missileSpeed,900);assert.equal(R.range,1700);
   for(const hit of [true,false]){
     const room=new GameRoom(),p=player(room,'ashe','blue'),enemy=player(room,'vayne','red',3500);
-    enemy.y=LANE_Y+enemy.radius+(hit?25:R.corridorRadius+.5);
+
     const hp=enemy.hp;cast(room,p,'R',3900,LANE_Y);
     const shot=abilitySnapshot(room,'blue').projectiles.find(s=>s.visual==='ashe_r')!;
-    near(shot.radius,R.corridorRadius);near(room.buildSkillState(p,'R').geometry!.corridorRadius!,R.corridorRadius);
+    offsetFromRay(shot,enemy,enemy.radius+(hit?25:R.corridorRadius+.5));near(shot.radius,R.corridorRadius);near(room.buildSkillState(p,'R').geometry!.corridorRadius!,R.corridorRadius);
     updateAbilityRuntime(room,2);assert.equal(enemy.hp<hp,hit);assert.equal(enemy.ccHardType==='stun',hit);
   }
 });

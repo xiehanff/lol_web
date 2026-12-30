@@ -25,7 +25,7 @@ export function drawAnnieV2Burst(ctx:CanvasRenderingContext2D,v:ActiveVfx,progre
   ctx.save();ctx.translate(v.x,v.y);ctx.globalAlpha=fade;
   if(v.visual==='annie_w'){
     const half=v.halfAngle??0;if(!(half>0)){ctx.restore();return true;}
-    ctx.rotate(v.angle??0);ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,r,-half,half);ctx.closePath();ctx.clip();
+    ctx.translate(0,-40);ctx.rotate(v.angle??0);ctx.beginPath();ctx.moveTo(0,0);ctx.arc(0,0,r,-half,half);ctx.closePath();ctx.clip();
     for(let i=0;i<3;i++){const front=r*clamp(.18+t*1.12-i*.16);if(front<=0)continue;
       ctx.strokeStyle=[HOT,EMBER,FIRE][i];ctx.lineWidth=[3,8,15][i];ctx.beginPath();ctx.arc(0,0,front,-half,half);ctx.stroke();
     }

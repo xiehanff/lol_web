@@ -8,6 +8,7 @@ import {
 } from './champions.js';
 import {noteSkillHit} from './skillFollow.js';
 import {interruptViQCharge} from './viCharge.js';
+import {interruptMaokaiQ} from './maokaiSkills.js';
 import {clearLifeCombatState,resetLifeHeroState,interruptOrdinaryDash} from './playerCombatLifecycle.js';
 import {TRAINING_DUMMY_RESPAWN} from './training.js';
 import { amplifiedSkillDamage } from './growthStats.js';
@@ -18,6 +19,7 @@ import { computeStats,getStructureInvulnerable,hasControlShield,canShieldAbsorb,
 import type {
   CombatUnit,
   GameRoomContext,
+  MinionEntity,
   PlayerEntity
 } from './types.js';
 export * from './combatStats.js';
@@ -29,7 +31,8 @@ export function applyDamage(
   rawAmount: number,
   dmgType: 'physical' | 'magic' | 'true',
   sourceTag: string,
-  critical=false,onHealthDamage?:(amount:number)=>void,basicAttackHit=sourceTag==='aa'
+  critical=false,onHealthDamage?:(amount:number)=>void,basicAttackHit=sourceTag==='aa',
+  reflectionTarget:CombatUnit|null=attacker
 ): number {
   if (!target.alive || rawAmount <= 0 || room.matchState === 'ended'||(target.kind==='player'&&isUntargetable(target))) return 0;
 
@@ -55,9 +58,11 @@ export function applyDamage(
 
   if(target.kind==='player')finalDmg=heroKitFor(target.championId)?.beforeDamage?.(room,target,finalDmg,attacker,sourceTag,dmgType)??finalDmg;
   if(finalDmg<=0)return 0;
-  const reflect=target.kind==='player'&&sourceTag==='aa'&&attacker?.alive&&attacker.team!==target.team
-    ? target.shields.filter(s=>s.amount>0&&s.remaining>0&&s.reflect&&!s.reflect.hitIds.has(attacker.id)).map(s=>s.reflect!)
-    : [];
+  // One active reflection per hit, even with overlapping Annie shields.
+  // Reflect the shield absorption + HP actually lost, not overkill or raw damage.
+  const reflect=target.kind==='player'&&sourceTag!=='reflect'&&reflectionTarget?.alive&&reflectionTarget.kind!=='structure'&&reflectionTarget.team!==target.team
+    ? target.shields.find(s=>s.amount>0&&s.remaining>0&&s.reflect)?.reflect
+    : undefined;
   // Round nicely for display while keeping precision for lethal checks
   const displayDmg = Math.max(1, Math.round(finalDmg));
 
@@ -113,7 +118,9 @@ export function applyDamage(
     target.hp = Math.max(Math.min(target.hp,floor), target.hp - remaining);
   }
 
-  onHealthDamage?.(Math.max(0,hpBefore-target.hp));
+  const healthDamage=Math.max(0,hpBefore-target.hp);
+  const reflectedDamage=finalDmg-remaining+healthDamage;
+  onHealthDamage?.(healthDamage);
 
   // Emit floating damage number
   const targetScope=target.kind==='player'?{subjectId:target.id}:undefined;
@@ -148,11 +155,17 @@ export function applyDamage(
   if(attacker?.kind==='player'&&attacker.team!==target.team&&sourceTag!=='leona_passive'&&target.alive){
     for(const ally of room.players.values())if(ally!==attacker&&ally.joined&&ally.team===attacker.team&&ally.alive)heroKitFor(ally.championId)?.onAllyDamage?.(room,ally,attacker,target,finalDmg,sourceTag,basicAttackHit);
   }
-  if(attacker?.alive&&attacker.kind!=='structure')for(const ref of reflect){
-    ref.hitIds.add(attacker.id);const owner=room.players.get(ref.sourceId);
-    if(owner)applyDamage(room,owner,attacker,ref.damage,'magic','reflect');
+  if(reflect&&reflectionTarget?.alive&&reflectionTarget.kind!=='structure'&&reflectedDamage>0){
+    const owner=room.players.get(reflect.sourceId);
+    if(owner)applyDamage(room,owner,reflectionTarget,reflectedDamage*reflect.ratio,'true','reflect');
   }
   return finalDmg;
+}
+
+/** A summon earns its owner's damage/kill/assist credit and skill amplification,
+ * but a shield reflects to the actual attacking summon, never its remote owner. */
+export function applySummonDamage(room:GameRoomContext,owner:PlayerEntity,summon:MinionEntity,target:CombatUnit,amount:number,dmgType:'physical'|'magic'):number{
+  return summon.alive?applyDamage(room,owner,target,amount,dmgType,'summon',false,undefined,false,summon):0;
 }
 
 /** Bonus damage/splash shares the original AA damage category (aggro, shields,
@@ -297,6 +310,7 @@ export function applyCC(
     if(target.kind==='player'){
       target.silenceRemaining=Math.max(target.silenceRemaining,duration);
       interruptViQCharge(room,target);
+      interruptMaokaiQ(room,target);
     }
     room.emitEffect({kind:'text',x:target.x,y:target.y-44,text:'沉默!',color:'#fde047'},targetScope);
     return true;
@@ -342,6 +356,7 @@ export function interruptForHardControl(room:GameRoomContext,target:PlayerEntity
     target.aaEmpoweredSnapshot=false;
     target.pendingCast = null;
     interruptViQCharge(room,target);
+    interruptMaokaiQ(room,target);
     interruptOrdinaryDash(target);
 }
 

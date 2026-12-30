@@ -1,9 +1,11 @@
-# 盲僧 V2 候选
+# 盲僧 V2 · 全套方向修订
 
-- 2026-12-29 内置 Image Generation 四次，不调用额外付费外部 API。
-- combat.png：红眼罩、马尾辫、龙纹、红色练功裤与拳脚绷带，四向待机/前摇/拳掌/收招。
-- walk.png：参考 combat，四向各四帧迈步/过步；RGBA 背景微弱透明色噪经原构建器 alpha ≥128 阈值排除，最终图集无背景。
-- skills.png：天音波推掌、金钟罩交叉防御、天雷破拍地、猛龙摆尾飞踢。
-- extra-recasts.png：Q2 飞踢、W 援护前跃、E2 收掌、R 收腿定格。真实服务端动作标志区分实际 Q2/W/E2，数值与命中判定不变。
-- 构建：`uv run --with pillow python scripts/build-hero-v2-sprites.py leesin`，四向 16 列共 64 帧，64px 原生，manifest 绑定。
-- 浏览器实际训练确认 Q 弹道/目标标记/Q2、W 自身护盾、E/E2、R、被动激活，四向 4 个移动帧均独立；W 友方援护的动作仅有单人实验室预览，未真实多人验收。待 Hax 验收，不提交、不推送。
+全部 64 帧来自本轮同一新主稿：红眼罩、黑短辫、龙纹、赤褐练功裤、米白手足绑带，肤色、裤色和拳脚规格统一。四个方向保持武术戒备姿势；移动时手不再突然切换成出拳姿态。
+
+- combat.png：待机/前摇/出拳/收招，纵向拳掌方向独立绘制。
+- walk.png 和 walk-opposite.png：四向四帧实际交替步态，前后左右脚抬落清晰。
+- skills.png：Q 推掌、W 交叉护身、E 拍地、R 踢腿。
+- recasts.png：Q2 飞踢、W2 援护过渡、E2 后续、R 恢复。
+- vertical-kicks.png：正向及背向独立飞踢/高踢姿态，腿部朝上/下技能轴而非横向侧踢。
+
+重建：`uv run --with pillow python scripts/build-pantheon-leesin-atlases.py leesin`。64逻辑像素、256高清格、4行16列，atlas.png 为同源128px fallback，角色在游戏仍使用原96附近世界尺寸；未改伤害、命中、控制、冷却判定。

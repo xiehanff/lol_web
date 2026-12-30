@@ -1,10 +1,10 @@
 {
   "world": {
     "relic": {
-      "pickupHpRatio": 0.08,
+      "pickupHpRatio": 0.056,
       "pickupMpRatio": 0.1,
-      "aoeHpRatio": 0.12,
-      "aoeMissingHpRatio": 0.14,
+      "aoeHpRatio": 0.084,
+      "aoeMissingHpRatio": 0.098,
       "aoeMpRatio": 0.16,
       "respawnSeconds": 80
     },

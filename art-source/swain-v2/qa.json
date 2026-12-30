@@ -1,8 +1,20 @@
 {
   "hero": "swain",
-  "status": "ready",
-  "testCounts": {"client": 97, "server": 402},
-  "verifiedSkillStates": ["P actual soul count 2 and event", "Q actual five-line event", "W actual warning, vision, explosion", "E actual outgoing and returning claw, root, E pull and soul", "R actual demon form, area, burst", "base and demon gait in all four directions, four unique frames per direction"],
-  "warnings": ["Left E/R root offsets 3/1 px to preserve full silhouette", "Demon cast/attack reuse selected four authored special combat pose columns; both walking modes are fully distinct", "Demon combat source alpha correction saved with source intact"],
-  "notes": "80 generated keyframes. Browser 0 errors, target HP8199. Both typechecks, line guard, diff checks passed. No server/protocol or gameplay modifications."
+  "revision": "2-demon-hover",
+  "status": "ready-for-user-review",
+  "ordinaryFramesUnchanged": 48,
+  "newAuthoredDemonFrames": 48,
+  "cellSize": 80,
+  "columns": 24,
+  "detailSize": [
+    7680,
+    1280
+  ],
+  "sources": [
+    "demon-v2-combat.png",
+    "demon-v2-hover.png",
+    "demon-v2-skills.png"
+  ],
+  "qa": "logs/swain-demon/",
+  "notes": "普通和 R 使用不同姿态，四向悬浮、独立普攻和技能，R 结束恢复。"
 }

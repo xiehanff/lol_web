@@ -1,4 +1,6 @@
 import type {SnapshotPlayer,SnapshotProjectile} from './protocol';
+import {drawVayneUltimateSmoke} from './vayneUltimateSmoke';
+import {isVayneUltimateBolt} from './vayneUltimateForm';
 import type {ActiveVfx,InterpPos} from './renderer';
 const TAU=Math.PI*2;
 const silver='#d9e6f6',edge='#fffaff',wine='#bd6b92';
@@ -13,23 +15,18 @@ export function drawVayneSilverStacks(ctx:CanvasRenderingContext2D,x:number,y:nu
     diamond(ctx,0,r+2+n*5,4,edge);
   }ctx.restore();
 }
-export function drawVayneV2Aura(ctx:CanvasRenderingContext2D,p:SnapshotPlayer,ip:InterpPos,clock:number){
-  if(p.championId!=='vayne'||(!p.vayneQEmpowered&&p.vayneRRemaining<=0))return;
+export function drawVayneV2Aura(ctx:CanvasRenderingContext2D,p:SnapshotPlayer,ip:InterpPos,_clock:number){
+  if(p.championId!=='vayne'||(!p.vayneQEmpowered&&!p.skills.R.active))return;
   ctx.save();ctx.translate(ip.x,ip.y-5-ip.z);ctx.globalAlpha=p.invisible?.35:.8;
-  if(p.vayneRRemaining>0){
-    ctx.strokeStyle=wine;ctx.lineWidth=3;ctx.save();ctx.scale(1,.55);arc(ctx,34,0,TAU);
-    ctx.strokeStyle=silver;ctx.lineWidth=1.4;for(let i=0;i<4;i++){const a=i*TAU/4+clock*.7;arc(ctx,39,a,a+.65);}
-    ctx.restore();
-    for(let j=0;j<5;j++){const a=clock*.9+j*TAU/5;diamond(ctx,Math.cos(a)*30,Math.sin(a)*10-((j*9+clock*20)%38),2.5,silver);}
-  }
+  if(p.skills.R.active)drawVayneUltimateSmoke(ctx);
   if(p.vayneQEmpowered){ctx.rotate(p.facing);ctx.strokeStyle=edge;ctx.lineWidth=1.5;arc(ctx,30,-.52,.52);diamond(ctx,33,0,4,edge);}
   ctx.restore();
 }
 export function drawVayneBolt(ctx:CanvasRenderingContext2D,p:SnapshotProjectile,clock:number){
-  const r=Math.max(1,p.radius);ctx.translate(p.x,p.y);ctx.rotate(Math.atan2(p.vy,p.vx));
-  ctx.strokeStyle='rgba(128,169,223,.48)';ctx.lineWidth=r*.62;
+  const r=Math.max(1,p.radius),ultimate=isVayneUltimateBolt(p.visual);ctx.translate(p.x,p.y);ctx.rotate(Math.atan2(p.vy,p.vx));
+  ctx.strokeStyle=ultimate?'rgba(185,151,233,.65)':'rgba(128,169,223,.48)';ctx.lineWidth=r*.62;
   ctx.beginPath();ctx.moveTo(-r*4.4,0);ctx.lineTo(0,0);ctx.stroke();
-  ctx.fillStyle='#8295b5';ctx.fillRect(-r*2.1,-r*.23,r*2.8,r*.46);
+  ctx.fillStyle=ultimate?'#b2a4d7':'#8295b5';ctx.fillRect(-r*(ultimate?3:2.1),-r*.23,r*(ultimate?3.7:2.8),r*.46);
   diamond(ctx,r*.55,0,r*1.18,edge);
   ctx.fillStyle=p.kind==='vayne_e'?'#e3ddf8':'#c5dbf8';ctx.fillRect(-r*2,-r*.47,r*.35,r*.94);
   for(let i=0;i<3;i++){const t=(clock*5+i*.27)%1;ctx.globalAlpha=(1-t)*.75;diamond(ctx,-r*(1.75+t*3),Math.sin(i*2.2)*r*.42,Math.max(.8,r*.19),silver);}

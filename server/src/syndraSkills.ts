@@ -4,10 +4,14 @@ import type {GameRoomContext,PlayerEntity,CombatUnit,MinionEntity} from './types
 import {applyDamage,applyCC} from './combat.js';
 import {clampToBridge} from './physics.js';
 import {startKnockback} from './skillDashes.js';
+import {captureFollowEpoch,withFollowEpoch} from './skillFollow.js';
 import {addZone,removeZoneById,beginCast,direction,groundPoint,enemiesInRadius,enemyTarget,coneTargets,launchLine,launchHoming} from './heroRuntime.js';
 
 const {P:{params:P},Q:{params:Q},W:{params:W},E:{params:E},R:{params:R}}=config.skills;
 type Sphere={id:string;x:number;y:number};
+type PendingSphere={x:number;y:number;push?:()=>void};
+const pendingSets=new WeakMap<PlayerEntity['heroState'],Set<PendingSphere>>();
+function pendingSpheres(p:PlayerEntity){let s=pendingSets.get(p.heroState);if(!s){s=new Set();pendingSets.set(p.heroState,s);}return s;}
 const sets=new WeakMap<PlayerEntity['heroState'],Sphere[]>();
 function spheres(p:PlayerEntity){let s=sets.get(p.heroState);if(!s){s=[];sets.set(p.heroState,s);}return s;}
 function stacks(p:PlayerEntity){return p.heroMatchState.syndraStacks??0;}
@@ -45,10 +49,14 @@ function castQ(room:GameRoomContext,p:PlayerEntity,tx:number,ty:number,r:number)
   if(!beginCast(p,'Q',Q.mana[r],Q.cd[r]))return false;
   artCast(room,p,1,tx,ty);
   const pos=groundPoint(room,p,tx,ty,Q.range);
+  // The sphere is not yet collectible/visible as a completed Q, but an E
+  // cast during windup may reserve it if the actual cone intersects it.
+  const waiting=pendingSpheres(p),pending:PendingSphere={...pos};waiting.add(pending);
   delayed(room,p,pos,Q.radius,Q.delay,'syndra_q_warning',()=>{
+    waiting.delete(pending);
     for(const t of enemiesInRadius(room,p,pos.x,pos.y,Q.radius))damage(room,p,t,Q.damage[r]);
     room.emitEffect({kind:'hero_area',visual:'syndra_q',...pos,radius:Q.radius,color:'#9c67ff'});
-    createSphere(room,p,pos.x,pos.y);
+    if(pending.push)pending.push();else createSphere(room,p,pos.x,pos.y);
   });return true;
 }
 
@@ -145,19 +153,33 @@ function castE(room:GameRoomContext,p:PlayerEntity,tx:number,ty:number,r:number)
     if(applyCC(room,t,'knockback',E.knockDistance/E.knockSpeed,0,p.id))
       startKnockback(room,t,p.x,p.y,E.knockDistance,false,0,p.id,E.knockSpeed);
   }
-  for(const s of [...spheres(p)]){
-    const dist=Math.hypot(s.x-p.x,s.y-p.y);
-    const d=dist<=.001?aim:direction(p,s.x,s.y);
-    if(dist>E.range+Q.sphereRadius)continue;
+  // Freeze E's origin/direction and follow context at this cast. A later
+  // materialized Q never re-aims when the caster walks or turns.
+  const origin={x:p.x,y:p.y},epoch=captureFollowEpoch(p);
+  function pushDirection(s:{x:number;y:number}){
+    const dist=Math.hypot(s.x-origin.x,s.y-origin.y),d=dist<=.001?aim:direction(origin,s.x,s.y);
+    if(dist>E.range+Q.sphereRadius)return;
     const offset=Math.acos(Math.max(-1,Math.min(1,d.dx*aim.dx+d.dy*aim.dy)));
-    if(dist>Q.sphereRadius&&offset>half+Math.asin(Math.min(1,Q.sphereRadius/dist)))continue;
-    remove(room,p,s);
-    launchLine(room,p,{startX:s.x,startY:s.y,tx:s.x+d.dx*E.sphereRange,ty:s.y+d.dy*E.sphereRange,
+    if(dist>Q.sphereRadius&&offset>half+Math.asin(Math.min(1,Q.sphereRadius/dist)))return;
+    return d;
+  }
+  function launch(s:{x:number;y:number},d:{dx:number;dy:number}){
+    if(!alive(p,state))return;
+    withFollowEpoch(p,epoch,()=>launchLine(room,p,{startX:s.x,startY:s.y,tx:s.x+d.dx*E.sphereRange,ty:s.y+d.dy*E.sphereRange,
       range:E.sphereRange,speed:E.sphereSpeed,radius:E.sphereLineRadius,visual:'syndra_e_sphere',cancelWhenOwnerReset:true,
       onHit(t){if(!alive(p,state))return;hitOnce(t);if(!stunned.has(t.id)){stunned.add(t.id);applyCC(room,t,'stun',E.stunDuration,0,p.id);}},
       onEnd(x,y){if(alive(p,state))createSphere(room,p,x,y);}
-    });
-  }return true;
+    }));
+  }
+  for(const s of [...spheres(p)]){
+    const d=pushDirection(s);if(!d)continue;
+    remove(room,p,s);launch(s,d);
+  }
+  for(const s of pendingSpheres(p)){
+    if(s.push)continue;const d=pushDirection(s);
+    if(d)s.push=()=>launch(s,d);
+  }
+  return true;
 }
 function castR(room:GameRoomContext,p:PlayerEntity,r:number,id?:string){
   if(p.cooldowns.R>0||p.mp<R.mana||!id||room.getUnit(id)?.kind!=='player')return false;

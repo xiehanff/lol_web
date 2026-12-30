@@ -5,8 +5,8 @@
   "baseStats": {
     "radius": 26,
     "ms": 320,
-    "hp": 660,
-    "hpPerLv": 128,
+    "hp": 726,
+    "hpPerLv": 141,
     "mp": 375,
     "mpPerLv": 38,
     "hpRegen": 7.5,
@@ -16,7 +16,13 @@
     "armor": 38,
     "armorPerLv": 4.8,
     "mr": 32,
-    "mrPerLv": 2.6
+    "mrPerLv": 2.6,
+    "lateGrowth": {
+      "afterLevel": 11,
+      "hpPerLevel": 45,
+      "armorPerLevel": 2,
+      "mrPerLevel": 2.5
+    }
   },
   "basicAttack": {
     "range": 65,
@@ -71,15 +77,15 @@
         "targetMaxHpRatio": 0.025,
         "minionMaxBonus": 35,
         "slowPct": 0.6,
-        "slowDuration": 1.1,
+        "slowDuration": 2.1,
         "knockbackDistance": 75,
         "knockbackDuration": 0.28,
-        "castSeconds": 0.2
+        "castSeconds": 0.42
       },
       "display": {
         "name": "荆棘重击",
         "shortDesc": "重置普攻，冲击波减速并击退近身敌人",
-        "details": "重置普通攻击计时。对前方直线及近身敌人造成魔法伤害，近身敌人还会被击退；远端只减速。",
+        "details": "重置普通攻击计时。蓄力{castSeconds}s后，对前方直线及近身敌人造成魔法伤害，近身敌人还会被击退；远端只减速。",
         "stats": "射程 {range} | CD {cd}s | 伤害 {damage} + {pct:targetMaxHpRatio} 目标最大生命值",
         "castType": "direction"
       }
@@ -110,7 +116,7 @@
           1.45,
           1.6
         ],
-        "dashSpeed": 1250
+        "dashSpeed": 600
       },
       "display": {
         "name": "扭曲突刺",
@@ -148,7 +154,7 @@
         ],
         "bushDamageMultiplier": 1.6,
         "slowPct": 0.4,
-        "slowDuration": 1.8,
+        "slowDuration": 2.8,
         "castSeconds": 0.18
       },
       "display": {

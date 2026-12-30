@@ -5,6 +5,7 @@ import type {HeroPose} from './heroArt';
 import {fxTheme} from './skillFxTheme';
 import {particle} from './skillFxParticle';
 import {drawViV2DashTrail} from './viV2Effects';
+import {drawMalphiteRBodyWake} from './malphiteV2Effects';
 
 const clamp=(x:number)=>Math.max(0,Math.min(1,x));
 function progress(p:SnapshotPlayer){return clamp(p.dashProgress??.5);}
@@ -14,6 +15,7 @@ function angle(p:SnapshotPlayer){return p.dashAngle??p.facing;}
 export function dashPose(p:SnapshotPlayer):HeroPose{
   const t=progress(p);
   if(p.dashKind==='knockback')return 'stagger';
+  if(p.dashKind==='malphite_r')return 'castR';
   if(p.championId==='braum'&&p.dashKind==='hero_dash')return t<.14?'windup':t>.78?'recover':'castW';
   if(p.championId==='maokai'&&p.dashKind==='hero_dash')return t<.14?'windup':t>.78?'recover':'castW';
   if(p.dashKind==='vayne_q')return t<.27?'roll1':t<.72?'dashQ':'roll2';
@@ -25,7 +27,7 @@ export function dashPose(p:SnapshotPlayer):HeroPose{
 /** Short themed wake behind the last authoritative position. It stays inside
  * the actor texture and never marks a gameplay hitbox. */
 export function drawDashTrail(ctx:CanvasRenderingContext2D,p:SnapshotPlayer,ip:InterpPos,clock:number){
-  if(!p.dashKind||drawViV2DashTrail(ctx,p,ip,clock))return;
+  if(!p.dashKind||drawViV2DashTrail(ctx,p,ip,clock)||drawMalphiteRBodyWake(ctx,p,ip,clock))return;
   const t=progress(p),energy=Math.sin(Math.PI*t),forced=p.dashKind==='knockback';
   const theme=forced?fxTheme(undefined,'#b1bcc7'):fxTheme(p.championId,p.themeColor.hex);
   ctx.save();ctx.translate(ip.x,ip.y-10-ip.z);ctx.rotate(angle(p));
@@ -47,6 +49,7 @@ export function drawDashTrail(ctx:CanvasRenderingContext2D,p:SnapshotPlayer,ip:I
 /** Phase-dependent squash/lean is visual only. The feet anchor to the same
  * interpolated world position and the ground ring never changes size. */
 export function drawDashSprite(ctx:CanvasRenderingContext2D,p:SnapshotPlayer,sprite:BattleSprite,x:number,y:number,logicalWidth=sprite.width,logicalHeight=sprite.height){
+  if(p.dashKind==='malphite_r'){paintBattleSprite(ctx,sprite,x,y,logicalWidth,logicalHeight);return;}
   const t=progress(p),alpha=ctx.globalAlpha;
   const forced=p.dashKind==='knockback',rolling=p.dashKind==='vayne_q';
   const middle=Math.sin(Math.PI*t);

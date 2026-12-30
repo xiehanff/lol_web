@@ -7,6 +7,7 @@ import {
 import {
   applyCC,
   applyDamage,
+  applySummonDamage,
   applyHeal,
   applyVayneWStack,
   getStructureInvulnerable
@@ -157,9 +158,11 @@ export function updateMinions(ctx: GameRoom, dt: number): void {
           const elapsed=m.summon.auraTimer;m.summon.auraTimer=0;
           const enemyTeam=m.team==='blue'?'red':'blue';
           for(const target of ctx.getTeamUnits(enemyTeam)){
+            if(!m.alive||ctx.minions.get(m.id)!==m)break;
             if(target.kind!=='structure'&&target.alive&&Math.hypot(target.x-m.x,target.y-m.y)<=m.summon.auraRadius+target.radius)
-              applyDamage(ctx,summoner!,target,m.summon.auraDps*elapsed,'magic','summon');
+              applySummonDamage(ctx,summoner,m,target,m.summon.auraDps*elapsed,'magic');
           }
+          if(!m.alive||ctx.minions.get(m.id)!==m)continue;
         }
       }
       m.rootRemaining=Math.max(0,m.rootRemaining-dt);
@@ -213,7 +216,8 @@ export function updateMinions(ctx: GameRoom, dt: number): void {
             m.attackTimer = MINION_BALANCE[m.minionType].animationSeconds;
             if((m.blindRemaining??0)>0){ctx.emitEffect({kind:'text',x:m.x,y:m.y-35,text:'未命中',color:'#f5dda0'});continue;}
             if (m.minionType === 'melee'||m.minionType==='super') {
-              applyDamage(ctx, summoner??m, target, m.ad, 'physical', m.summon?'summon':'minion');
+              if(summoner)applySummonDamage(ctx,summoner,m,target,m.ad,'physical');
+              else applyDamage(ctx,m,target,m.ad,'physical','minion');
             } else {
               ctx.projectiles.push({
                 id: `proj_${ctx.nextEntityId++}`,
@@ -398,6 +402,7 @@ export function updateProjectiles(ctx: GameRoom, dt: number): void {
             );
           }
           if (pr.kind === 'malphite_q' && pr.malphiteQSlow && pr.malphiteQDuration) {
+            if(dealt>0)ctx.emitEffect({kind:'hero_area',visual:'malphite_q_hit',x:target.x,y:target.y-(target.kind==='minion'?14:40),radius:target.radius,color:'#e0ad72'},target.kind==='player'?{subjectId:target.id}:undefined);
             applyCC(ctx, target, 'slow', pr.malphiteQDuration, pr.malphiteQSlow, owner.id);
             if(currentLife&&(owner.hasteRemaining<=0||pr.malphiteQSlow>=owner.hastePct)){owner.hastePct=pr.malphiteQSlow;owner.hasteRemaining=pr.malphiteQDuration;}
           }

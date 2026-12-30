@@ -1,3 +1,5 @@
+import {instantQVisualLine} from '../instantQVisualLine';
+import {luxRVisualLine} from '../luxRVisualLine';
 import type {SnapshotProjectile,SnapshotZone,VfxEvent} from '../protocol';
 
 export const PARTICLE_BUDGET={low:120,medium:240,high:480} as const;
@@ -21,7 +23,7 @@ export type FxPreset=keyof typeof FX_PRESETS;
 export type FxPoint={x:number;y:number};
 export type FxBounds={left:number;top:number;right:number;bottom:number};
 export type FxEmission={preset:FxPreset;x:number;y:number;angle:number;count:number};
-type ProjectilePose=Pick<SnapshotProjectile,'id'|'x'|'y'|'vx'|'vy'|'radius'|'visual'>;
+type ProjectilePose=Pick<SnapshotProjectile,'id'|'x'|'y'|'vx'|'vy'|'radius'|'visual'|'launch'|'visualHeight'>;
 
 const TAU=Math.PI*2;
 const deg=(r:number)=>r*180/Math.PI;
@@ -35,7 +37,8 @@ export function projectileTrail(p:ProjectilePose):FxEmission[]{
   const velocity=Math.hypot(p.vx,p.vy);
   if(!velocity||!Number.isFinite(velocity)||p.radius<=0)return [];
   const dx=p.vx/velocity,dy=p.vy/velocity,back=deg(Math.atan2(-dy,-dx));
-  const tail={x:p.x-dx*p.radius*.74,y:p.y-dy*p.radius*.74};
+  const traveled=p.launch&&p.visualHeight!==undefined?Math.max(0,(p.x-p.launch.x)*dx+(p.y-p.launch.y+p.visualHeight)*dy):Infinity;
+  const tailDistance=Math.min(p.radius*.74,traveled),tail={x:p.x-dx*tailDistance,y:p.y-dy*tailDistance};
   if(p.visual==='annie_q')return [emit('hexDebris',tail,back,1),emit('solarDust',tail,back,2)];
   if(p.visual==='braum_q')return [emit('frostDust',tail,back,2)];
   if(p.visual==='jinx_w')return [emit('jinxSpark',tail,back,2)];
@@ -50,7 +53,7 @@ export function projectileTrail(p:ProjectilePose):FxEmission[]{
     emit('shadow',tail,back,3),emit('shadowSpark',tail,back,1),
   ];
   if(p.visual==='braum_r')return [
-    emit('frost',tail,back,2),emit('frostDust',tail,back,2),
+    emit('frostDust',tail,back,4),
   ];
   return [];
 }
@@ -65,17 +68,17 @@ export function frostBurst(z:SnapshotZone):FxEmission[]{
 export function isSolarImpact(e:VfxEvent):boolean{
   return e.kind==='hero_line'&&e.visual==='lux_r'&&!e.telegraph&&Number.isFinite(e.x2)&&Number.isFinite(e.y2);
 }
-/** Sample sparks along the *server* beam segment. The existing renderer still
- * draws its authoritative outline and core. No extra sparks from telegraphs. */
+/** Sample along exactly the same orb-to-end axis as the visible beam.
+ * No extra sparks from telegraphs. */
 export function solarBurst(e:VfxEvent):FxEmission[]{
   if(!isSolarImpact(e)||!(e.radius&&e.radius>0))return [];
-  const dx=e.x2!-e.x,dy=e.y2!-e.y,len=Math.hypot(dx,dy);
-  if(!len||!Number.isFinite(len))return [];
-  const nx=-dy/len,ny=dx/len,heading=deg(Math.atan2(dy,dx));
+  const line=luxRVisualLine(e);if(!line)return [];
+  const {dx,dy,length:len,start,angle}=line;
+  const nx=-dy/len,ny=dx/len,heading=deg(angle);
   const n=Math.min(8,Math.max(2,Math.ceil(len/115)));
   return Array.from({length:n},(_,i)=>{
     const t=(i+.5)/n,side=i%2?1:-1;
-    const p={x:e.x+dx*t+nx*side*e.radius!*.72,y:e.y+dy*t+ny*side*e.radius!*.72};
+    const p={x:start.x+dx*t+nx*side*e.radius!*.72,y:start.y+dy*t+ny*side*e.radius!*.72};
     return [emit('solar',p,heading+side*75,2),emit('solarDust',p,heading-side*58,1)];
   }).flat();
 }
@@ -109,7 +112,7 @@ function isAnnieImpact(e:VfxEvent):boolean{return (e.kind==='hero_cone'&&e.visua
 function annieBurst(e:VfxEvent):FxEmission[]{
  if(!isAnnieImpact(e))return [];const half=e.kind==='hero_cone'?e.halfAngle??0:Math.PI,heading=e.angle??0,n=e.visual==='annie_r'?8:6;
  if(!(half>0)||!Number.isFinite(heading))return [];
- return Array.from({length:n},(_,i)=>{const a=heading+(i+.5)/n*2*half-half;return emit(i%2?'solarDust':'hexDebris',{x:e.x+Math.cos(a)*e.radius!*.25,y:e.y+Math.sin(a)*e.radius!*.25},deg(a),2);});
+ return Array.from({length:n},(_,i)=>{const a=heading+(i+.5)/n*2*half-half;return emit(i%2?'solarDust':'hexDebris',{x:e.x+Math.cos(a)*e.radius!*.25,y:e.y-(e.visual==='annie_w'?40:0)+Math.sin(a)*e.radius!*.25},deg(a),2);});
 }
 
 const blitzKinds=new Set(['blitzcrank_p','blitzcrank_e','blitzcrank_r','blitzcrank_w']);
@@ -151,15 +154,10 @@ export function jinxBurst(e:VfxEvent):FxEmission[]{
 }
 
 export function isLeonaImpact(e:VfxEvent):boolean{
-  return (e.kind==='hero_area'&&['leona_p','leona_q','leona_w','leona_r'].includes(e.visual??'')||e.kind==='hero_line'&&e.visual==='leona_e')&&!e.telegraph&&Number.isFinite(e.x)&&Number.isFinite(e.y)&&Number.isFinite(e.radius)&&e.radius!>0;
+  return e.kind==='hero_area'&&['leona_p','leona_q','leona_w','leona_r'].includes(e.visual??'')&&!e.telegraph&&Number.isFinite(e.x)&&Number.isFinite(e.y)&&Number.isFinite(e.radius)&&e.radius!>0;
 }
 export function leonaBurst(e:VfxEvent):FxEmission[]{
   if(!isLeonaImpact(e))return [];
-  if(e.kind==='hero_line'){
-    if(!Number.isFinite(e.x2)||!Number.isFinite(e.y2))return [];
-    const dx=e.x2!-e.x,dy=e.y2!-e.y,angle=Math.atan2(dy,dx);
-    return Array.from({length:4},(_,i)=>emit('solarDust',{x:e.x+dx*(i+1)/4,y:e.y+dy*(i+1)/4},deg(angle),2));
-  }
   const n=e.visual==='leona_r'?8:e.visual==='leona_w'?6:4;
   return Array.from({length:n},(_,i)=>{
     const a=i*TAU/n,r=e.radius!*.28,point={x:e.x+Math.cos(a)*r,y:e.y+Math.sin(a)*r};
@@ -174,7 +172,7 @@ function luxAreaBurst(e:VfxEvent):FxEmission[]{
 }
 
 const malphiteKinds=new Set(['malphite_e','malphite_r_impact','malphite_w_cone','malphite_shield_break']);
-export function isMalphiteImpact(e:VfxEvent):boolean{return malphiteKinds.has(e.kind)&&!e.telegraph&&Number.isFinite(e.x)&&Number.isFinite(e.y)&&Number.isFinite(e.radius)&&e.radius!>0;}
+export function isMalphiteImpact(e:VfxEvent):boolean{return (malphiteKinds.has(e.kind)||e.kind==='hero_area'&&e.visual==='malphite_q_hit')&&!e.telegraph&&Number.isFinite(e.x)&&Number.isFinite(e.y)&&Number.isFinite(e.radius)&&e.radius!>0;}
 export function malphiteBurst(e:VfxEvent):FxEmission[]{
   if(!isMalphiteImpact(e))return [];
   const half=e.kind==='malphite_w_cone'?e.halfAngle??0:Math.PI;
@@ -213,9 +211,9 @@ export function isPantheonImpact(e:VfxEvent):boolean{
 export function pantheonBurst(e:VfxEvent):FxEmission[]{
  if(!isPantheonImpact(e))return [];
  if(e.kind==='hero_line'){
-  const dx=(e.x2??e.x)-e.x,dy=(e.y2??e.y)-e.y;
+  const line=instantQVisualLine(e),start=line?.start??e,dx=line?.dx??(e.x2??e.x)-e.x,dy=line?.dy??(e.y2??e.y)-e.y;
   if(!Number.isFinite(dx+dy))return [];
-  return Array.from({length:5},(_,i)=>emit('solar',{x:e.x+dx*(i+.5)/5,y:e.y+dy*(i+.5)/5},deg(Math.atan2(dy,dx)),2));
+  return Array.from({length:5},(_,i)=>emit('solar',{x:start.x+dx*(i+.5)/5,y:start.y+dy*(i+.5)/5},deg(Math.atan2(dy,dx)),2));
  }
  const cone=e.kind==='hero_cone',h=cone?(e.halfAngle??0):Math.PI,a=cone?(e.angle??0):0;
  return Array.from({length:6},(_,i)=>{
@@ -255,12 +253,12 @@ export function xinBurst(e:VfxEvent):FxEmission[]{
   if(e.kind==='hero_line'){
     const dx=(e.x2??e.x)-e.x,dy=(e.y2??e.y)-e.y,l=Math.hypot(dx,dy);
     if(!Number.isFinite(l)||l<=0)return [];
-    return Array.from({length:5},(_,i)=>emit('solar',{x:e.x+dx*(i+.5)/5,y:e.y+dy*(i+.5)/5},deg(Math.atan2(dy,dx))+(i%2?60:-60),2));
+    return Array.from({length:5},(_,i)=>emit('solar',{x:e.x+dx*(i+.5)/5,y:e.y-40+dy*(i+.5)/5},deg(Math.atan2(dy,dx))+(i%2?60:-60),2));
   }
   const cone=e.kind==='hero_cone',half=cone?(e.halfAngle??0):Math.PI,heading=cone?(e.angle??0):0;
   return Array.from({length:6},(_,i)=>{
     const a=heading-half+2*half*(i+.5)/6;
-    return emit('solarDust',{x:e.x+Math.cos(a)*r*.6,y:e.y+Math.sin(a)*r*.6},deg(a),3);
+    return emit('solarDust',{x:e.x+Math.cos(a)*r*.6,y:e.y-(cone?40:0)+Math.sin(a)*r*.6},deg(a),3);
   });
 }
 

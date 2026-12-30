@@ -85,3 +85,11 @@
 }
 .training-entry small{display:block;margin-top:4px;color:#b4c4d6;}
 .training-entry strong{color:#ffe0a8;}
+
+.online-roster{border:1px solid #334e70;background:#102138;padding:10px 12px;}
+.online-roster h2{font-size:14px;color:#dbeafe;margin-bottom:8px;}
+.online-roster h2 span{font-size:12px;color:#8df1c8;margin-left:6px;}
+.online-roster ul{list-style:none;margin:0;padding:0;display:flex;flex-wrap:wrap;gap:6px;max-height:112px;overflow:auto;}
+.online-roster li{display:flex;align-items:center;gap:6px;background:#182b42;border:1px solid #324861;padding:4px 9px;color:#dbeafe;font-size:12px;overflow-wrap:anywhere;}
+.online-dot{width:7px;height:7px;border-radius:50%;background:#55d69e;flex-shrink:0;}
+.online-roster p{font-size:12px;color:#91a7be;}

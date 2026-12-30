@@ -1,8 +1,1 @@
-{
-  "hero":"morgana",
-  "status":"ready",
-  "testCounts":{"client":98,"server":402},
-  "verifiedSkillStates":["P actual eligible damage proc","Q projectile and impact","W actual damage zone","E magic shield and controlShield status","R actual linked zone, first and second hit, spread wings"],
-  "warnings":[],
-  "notes":"64 native independently generated frames; four unique gait images each for folded-wing and open-wing across 4 directions. Browser actual skills, zero page errors. Server visual-only P/Q events, no gameplay change. Pending Hax acceptance."
-}
+{"hero":"morgana","status":"candidate","revision":"2-coherent-wing","artFrames":96,"notes":"Complete normal and active winged art sourced together; wing state remains through attack, walk and skill poses. Integrated gameplay QA pending."}

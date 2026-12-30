@@ -1,6 +1,14 @@
 import type {BattleClientMessage} from './clientMessages';
-import type { SnapshotSummonerState,SummonerSlot } from './protocol';
+import type {SnapshotSummonerState,SummonerSlot} from './protocol';
 import { canCastSummoner } from './summonerUi.ts';
+import { projectHoveredBodyAim,type AimPoint,type BodyAimContext } from './aim';
+
+/** A first-stage Snowball always uses the same body projection as its
+ * preview. A directly hovered target may need a minimal fixed-ray correction.
+ * It never becomes a target-id cast. */
+export function summonerAimPoint(spell:SnapshotSummonerState|undefined,point:AimPoint,context?:BodyAimContext):AimPoint {
+  return spell?.id==='snowball'&&!spell.markedCast?projectHoveredBodyAim(point,spell.geometry,context):point;
+}
 
 export function summonerCastPayload(
   slot:SummonerSlot,

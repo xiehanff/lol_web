@@ -1,8 +1,19 @@
 {
-  "hero":"jinx",
-  "status":"ready",
-  "testCounts":{"client":98,"server":402},
-  "verifiedSkillStates":["Q rocket toggle, projectile and impact","W active charge and projectile","E arming traps and triggered impact","R hit and explosion"],
-  "warnings":["Passive P not triggered separately in browser; existing server tests and authority snapshot contract cover it","Some front/profile contact poses have similar strides; four separately authored distinct frames in each weapon mode, requires Hax final visual acceptance"],
-  "notes":"64 native frames. Browser verified 8 direction/weapon combinations with 4 unique frame images each, actual Q/W/E/R and zero page errors. No numerical or server gameplay change. Pending owner acceptance."
+  "hero": "jinx",
+  "revision": "3",
+  "status": "candidate-awaiting-owner-visual-acceptance",
+  "sources": "one new character-design master, 4 regenerated complete sheets, 2 new alternating-step sources",
+  "frames": 64,
+  "actualTraining": {
+    "webgl": {"fourDirectionSkillAndAttackScenarios": 4, "eightDirectionWScenarios": 8, "realTurretPassive": true},
+    "canvas": {"fourDirectionSkillAndAttackScenarios": 4, "eightDirectionWScenarios": 8, "realTurretPassive": true}
+  },
+  "verified": ["two weapon modes", "four actual walk poses per direction and weapon", "Q toggle", "normal and rocket AA impact", "W charge/guide projectile hit", "E arming and triggered damage", "R projectile and damage", "P actual turret takedown and buff"],
+  "testCounts": {"serverJinx": 12},
+  "wGeometryInPrivateBaseline": {"guideLaunchOriginError": 0, "maxGuideRayDeviationWorld": 0.0000000000012, "minimumActualDamage": 380, "activeReleaseVisualRetained": true},
+  "warnings": [
+    "North last alternate-step source is genuine right-foot lift but hands/weapon sit slightly higher; manual continuity acceptance pending.",
+    "Private W geometry measured on previous muzzle-anchored authority version; integrated body-center authority requires its separate real-match acceptance.",
+    "One attempted front strip was refused by image generation; later separate new source produced correct fixed silver knee protector. Later north strip with nontransparent background and reversed clothing details was rejected, never used."
+  ]
 }

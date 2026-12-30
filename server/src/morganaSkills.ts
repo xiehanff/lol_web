@@ -1,3 +1,4 @@
+import {setInstantArtCast} from './instantArtCast.js';
 import config from './config/morgana.json' with { type:'json' };
 import type { HeroKit } from './heroKit.js';
 import type { CombatUnit, GameRoomContext, PlayerEntity } from './types.js';
@@ -83,6 +84,7 @@ function blackShield(room:GameRoomContext,p:PlayerEntity,rank:number,targetId?:s
   if(target?.kind!=='player'||!target.alive||target.team!==p.team||
     Math.hypot(target.x-p.x,target.y-p.y)>E.range+target.radius)return false;
   if(!beginCast(p,'E',E.mana,E.cd[rank]))return false;
+  setInstantArtCast(room,p,'E',target);
   addMagicShield(target,E.shield[rank],E.duration,p.id,true);
   room.emitEffect({kind:'hero_area',visual:'morgana_e',x:target.x,y:target.y,radius:target.radius,color:DARK},{subjectId:target.id});
   return true;
@@ -99,6 +101,7 @@ function clearChains(room:GameRoomContext,p:PlayerEntity):void{
 }
 function shackles(room:GameRoomContext,p:PlayerEntity,rank:number):boolean{
   if((p.heroState.morganaR??0)>0||!beginCast(p,'R',R.mana,R.cd[rank],R.castSeconds))return false;
+  setInstantArtCast(room,p,'R');
   p.heroMarks.clear();
   const castState=p.heroState;
   const initial=enemiesInRadius(room,p,p.x,p.y,R.radius)
@@ -107,7 +110,7 @@ function shackles(room:GameRoomContext,p:PlayerEntity,rank:number):boolean{
   for(const t of initial){
     if(!p.alive)break;
     damage(room,p,t,R.damage[rank]);
-    if(linked(room,p,t)){
+    if(p.alive&&p.heroState===castState&&linked(room,p,t)){
       p.heroMarks.set(t.id,room.time+R.duration);
       applyCC(room,t,'slow',R.slowDuration,R.slowPct,p.id);
     }

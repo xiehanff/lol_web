@@ -1,7 +1,7 @@
 {
   "id": "braum",
   "columns": 16,
-  "revision": "1",
+  "revision": "coherent-3",
   "poses": {
     "idle": 0,
     "windup": 1,

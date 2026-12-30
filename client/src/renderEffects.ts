@@ -87,6 +87,7 @@ export function handleVfxEvent(owner: GameRenderer, eff: VfxEvent): void {
       owner.activeVfx.splice(Math.max(0,expendable),1);
     }
     owner.activeVfx.push({
+      eventId:eff.id,
       kind: eff.kind,
       visual:eff.visual,
       x: eff.x,
@@ -94,6 +95,7 @@ export function handleVfxEvent(owner: GameRenderer, eff: VfxEvent): void {
       x2: eff.x2,
       y2: eff.y2,
       angle: eff.angle,
+      aimDistance:eff.aimDistance,
       halfAngle:eff.halfAngle,
       radius: eff.radius ?? 32,
       color: eff.color ?? '#ffffff',
@@ -143,7 +145,7 @@ export function advanceEffects(owner:GameRenderer,dt:number):void{
 }
 export function drawVfx(owner: GameRenderer, ctx: CanvasRenderingContext2D,view?:WorldViewport,native?:ReadonlySet<ActiveVfx>): void {
     for (let i = owner.activeVfx.length - 1; i >= 0; i--) {
-      const v = owner.activeVfx[i];if(native?.has(v))continue;
+      const v = owner.activeVfx[i];if(native?.has(v)||owner.fx.pixels.hasEvent(v.eventId))continue;
       if(view&&!segmentInView(view,v.x,v.y,v.x2??v.x,v.y2??v.y,vfxRenderMargin(v)))continue;
       // Keep lifetime accurate offscreen; skip expensive themed rendering outside the viewport.
       if(owner.viewW>0&&owner.viewH>0&&owner.zoom>0){

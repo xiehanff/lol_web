@@ -1,7 +1,7 @@
 {
   "id": "leesin",
   "columns": 16,
-  "revision": "2",
+  "revision": "3-full-axis",
   "poses": {
     "idle": 0,
     "windup": 1,

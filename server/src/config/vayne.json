@@ -20,8 +20,8 @@
   },
   "basicAttack": {
     "range": 340,
-    "ad": 60,
-    "adPerLv": 2.8,
+    "ad": 51.5,
+    "adPerLv": 3.3,
     "as": 0.658,
     "asPerLvPct": 0.08,
     "windupMax": 0.14,

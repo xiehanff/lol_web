@@ -1,7 +1,7 @@
 {
   "id": "missfortune",
   "columns": 12,
-  "revision": "1",
+  "revision": "3-chibi-natural-gait",
   "poses": {
     "idle": 0,
     "windup": 1,

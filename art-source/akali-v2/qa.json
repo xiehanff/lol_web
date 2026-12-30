@@ -1,1 +1,336 @@
-{"hero":"akali","status":"ready","testCounts":{"server":402,"client":96},"verifiedSkillStates":["Q","passive ring","passive ready","passive hit","W smoke","E projectile","E impact","R hit","four directions each 4 distinct actual frames","empowered preview"],"warnings":["Left-facing E has a 3px root offset correction.","Passive blades have dedicated idle/attack/windup/recover frames; walking uses normal atlas plus live passive aura."],"notes":"Browser actual game training and snapshots; no page errors. No combat values modified. 64 image frames."}
+{
+  "hero": "akali",
+  "status": "art and Q verified in frozen room; E shared-centre-axis integration pending",
+  "frames": 64,
+  "revision": "3-crouch",
+  "nativeCell": 256,
+  "worldSpriteSize": 92,
+  "walk": [
+    {
+      "hero": "akali",
+      "mode": "webgl",
+      "backend": "webgl",
+      "dir": "right",
+      "walkSnapshots": 33,
+      "actual": 0,
+      "frames": 87,
+      "maxFrameGapMs": 16.668081283569336,
+      "overflow": false,
+      "status": "captured; visual review required"
+    },
+    {
+      "hero": "akali",
+      "mode": "webgl",
+      "backend": "webgl",
+      "dir": "down",
+      "walkSnapshots": 33,
+      "actual": 1.57,
+      "frames": 82,
+      "maxFrameGapMs": 33.332109451293945,
+      "overflow": false,
+      "status": "captured; visual review required"
+    },
+    {
+      "hero": "akali",
+      "mode": "webgl",
+      "backend": "webgl",
+      "dir": "left",
+      "walkSnapshots": 32,
+      "actual": -3.14,
+      "frames": 83,
+      "maxFrameGapMs": 16.667842864990234,
+      "overflow": false,
+      "status": "captured; visual review required"
+    },
+    {
+      "hero": "akali",
+      "mode": "webgl",
+      "backend": "webgl",
+      "dir": "up",
+      "walkSnapshots": 33,
+      "actual": -1.57,
+      "frames": 82,
+      "maxFrameGapMs": 33.33401679992676,
+      "overflow": false,
+      "status": "captured; visual review required"
+    }
+  ],
+  "realGameQAndWPassiveAAR": [
+    {
+      "mode": "webgl",
+      "direction": "down",
+      "poseSize": 92,
+      "visualOffset": {
+        "x": 7.90625,
+        "y": -16.110595703125
+      },
+      "paintFrames": 21,
+      "poseFrames": 5,
+      "events": [
+        "akali_q"
+      ],
+      "cast": {
+        "type": "cast",
+        "skill": "Q",
+        "targetX": 3419.9999319182534,
+        "targetY": 729.2592867951323,
+        "seq": 8
+      }
+    },
+    {
+      "mode": "webgl",
+      "direction": "right",
+      "poseSize": 92,
+      "visualOffset": {
+        "x": 43.84375,
+        "y": -29.766845703125
+      },
+      "paintFrames": 19,
+      "poseFrames": 5,
+      "events": [
+        "akali_q"
+      ],
+      "cast": {
+        "type": "cast",
+        "skill": "Q",
+        "targetX": 3569.999925957789,
+        "targetY": 579.2592927555966,
+        "seq": 10
+      }
+    },
+    {
+      "mode": "webgl",
+      "direction": "up",
+      "poseSize": 92,
+      "visualOffset": {
+        "x": -1.796875,
+        "y": -77.56375122070312
+      },
+      "paintFrames": 19,
+      "poseFrames": 6,
+      "events": [
+        "akali_q"
+      ],
+      "cast": {
+        "type": "cast",
+        "skill": "Q",
+        "targetX": 3419.9999319182534,
+        "targetY": 429.2592987160608,
+        "seq": 12
+      }
+    },
+    {
+      "mode": "webgl",
+      "direction": "left",
+      "poseSize": 92,
+      "visualOffset": {
+        "x": -40.96875,
+        "y": -26.891845703125
+      },
+      "paintFrames": 18,
+      "poseFrames": 5,
+      "events": [
+        "akali_q"
+      ],
+      "cast": {
+        "type": "cast",
+        "skill": "Q",
+        "targetX": 3269.9999378787174,
+        "targetY": 579.2592927555966,
+        "seq": 14
+      }
+    },
+    {
+      "mode": "webgl",
+      "scenario": "W P AA R",
+      "passivePose": true,
+      "events": [
+        "akali_q",
+        "akali_q",
+        "akali_q",
+        "akali_q",
+        "akali_q",
+        "akali_p_ready",
+        "akali_p_hit",
+        "akali_r"
+      ]
+    }
+  ],
+  "legacyE180px": [
+    {
+      "direction": -1,
+      "frames": 21,
+      "crossError": 4.911271389573813e-13,
+      "maxDeviation": 3.4795116293894655e-13,
+      "disconnect": 0
+    },
+    {
+      "direction": 1,
+      "frames": 16,
+      "crossError": 1.4733814168721438e-12,
+      "maxDeviation": 2.1656410596061546e-13,
+      "disconnect": 0
+    }
+  ],
+  "knownLimitations": [
+    "The old free-projectile-ray near-up 70px test cannot cross a cursor closer than raised blade tip; authority-axis change must be tested in integrated branch. No gameplay number changes."
+  ],
+  "evidence": {
+    "four-direction walk": "/tmp/akali-crouch/live-final.png",
+    "Q/W/P/R screenshots": "/tmp/akali-crouch/all-final",
+    "E180 screenshots": "/tmp/akali-crouch/e-long",
+    "cast cell inspection": "/tmp/akali-crouch/cast-final3.png",
+    "four-direction walk Canvas": "/tmp/akali-crouch/live-final-canvas.png"
+  },
+  "realGameQAndWPassiveAARCanvas": [
+    {
+      "mode": "canvas",
+      "direction": "down",
+      "poseSize": 92,
+      "visualOffset": {
+        "x": 7.90625,
+        "y": -16.110624313354492
+      },
+      "paintFrames": 21,
+      "poseFrames": 6,
+      "events": [
+        "akali_q"
+      ],
+      "cast": {
+        "type": "cast",
+        "skill": "Q",
+        "targetX": 3419.9998909455803,
+        "targetY": 729.2592479417358,
+        "seq": 8
+      }
+    },
+    {
+      "mode": "canvas",
+      "direction": "right",
+      "poseSize": 92,
+      "visualOffset": {
+        "x": 43.84375,
+        "y": -29.766874313354492
+      },
+      "paintFrames": 21,
+      "poseFrames": 6,
+      "events": [
+        "akali_q"
+      ],
+      "cast": {
+        "type": "cast",
+        "skill": "Q",
+        "targetX": 3569.9998849851163,
+        "targetY": 579.2592539022,
+        "seq": 10
+      }
+    },
+    {
+      "mode": "canvas",
+      "direction": "up",
+      "poseSize": 92,
+      "visualOffset": {
+        "x": -1.796875,
+        "y": -77.56375122070312
+      },
+      "paintFrames": 20,
+      "poseFrames": 5,
+      "events": [
+        "akali_q"
+      ],
+      "cast": {
+        "type": "cast",
+        "skill": "Q",
+        "targetX": 3419.9998909455803,
+        "targetY": 429.2592598626643,
+        "seq": 12
+      }
+    },
+    {
+      "mode": "canvas",
+      "direction": "left",
+      "poseSize": 92,
+      "visualOffset": {
+        "x": -40.96875,
+        "y": -26.891874313354492
+      },
+      "paintFrames": 21,
+      "poseFrames": 5,
+      "events": [
+        "akali_q"
+      ],
+      "cast": {
+        "type": "cast",
+        "skill": "Q",
+        "targetX": 3269.999896906045,
+        "targetY": 579.2592539022,
+        "seq": 14
+      }
+    },
+    {
+      "mode": "canvas",
+      "scenario": "W P AA R",
+      "passivePose": true,
+      "events": [
+        "akali_q",
+        "akali_q",
+        "akali_q",
+        "akali_q",
+        "akali_q",
+        "akali_p_ready",
+        "akali_p_hit",
+        "akali_r"
+      ]
+    }
+  ],
+  "walkCanvas": [
+    {
+      "hero": "akali",
+      "mode": "canvas",
+      "backend": "canvas",
+      "dir": "right",
+      "walkSnapshots": 32,
+      "actual": 0,
+      "frames": 82,
+      "maxFrameGapMs": 33.33282470703125,
+      "overflow": false,
+      "status": "captured; visual review required"
+    },
+    {
+      "hero": "akali",
+      "mode": "canvas",
+      "backend": "canvas",
+      "dir": "down",
+      "walkSnapshots": 32,
+      "actual": 1.57,
+      "frames": 82,
+      "maxFrameGapMs": 16.668081283569336,
+      "overflow": false,
+      "status": "captured; visual review required"
+    },
+    {
+      "hero": "akali",
+      "mode": "canvas",
+      "backend": "canvas",
+      "dir": "left",
+      "walkSnapshots": 32,
+      "actual": -3.14,
+      "frames": 82,
+      "maxFrameGapMs": 16.668081283569336,
+      "overflow": false,
+      "status": "captured; visual review required"
+    },
+    {
+      "hero": "akali",
+      "mode": "canvas",
+      "backend": "canvas",
+      "dir": "up",
+      "walkSnapshots": 33,
+      "actual": -1.57,
+      "frames": 85,
+      "maxFrameGapMs": 16.668081283569336,
+      "overflow": false,
+      "status": "captured; visual review required"
+    }
+  ]
+}

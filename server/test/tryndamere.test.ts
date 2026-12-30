@@ -63,14 +63,18 @@ test('Tryndamere Q scales missing health AD, spends all rage and heals',()=>{
   assert.ok(executeCast(room,p,'Q'));near(p.mp,0);near(p.hp-before,Q.healBase[0]+70*Q.healPerRage[0]);
 });
 
-test('Tryndamere W applies AD reduction in radius, slows only fleeing foes, then expires',()=>{
+test('Tryndamere W applies AD reduction in radius, slows foes regardless of facing, then expires',()=>{
   const room=new GameRoom(),p=join(room,'tryndamere'),away=join(room,'garen','red'),facing=join(room,'pantheon','red');
+  const outside=join(room,'lux','red'),ally=join(room,'ashe','blue');
+  outside.x=p.x+W.radius+outside.radius+10;ally.x=p.x+60;
   away.x+=100;away.facing=0;facing.x-=100;facing.facing=0;
   const a=away.stats.ad,b=facing.stats.ad;
   assert.ok(executeCast(room,p,'W'));computeStats(away,room);computeStats(facing,room);
   near(away.stats.ad,a-W.adReduction[0]);near(facing.stats.ad,b-W.adReduction[0]);
-  near(away.slowPct,W.slowPct[0]);near(facing.slowPct,0);
-  step(room,W.duration+DT);computeStats(away,room);near(away.stats.ad,a);near(away.slowPct,0);
+  near(away.slowPct,W.slowPct[0]);near(facing.slowPct,W.slowPct[0]);
+  near(outside.slowPct,0);near(ally.slowPct,0);
+  step(room,W.duration+DT);computeStats(away,room);near(away.stats.ad,a);near(away.slowPct,W.slowPct[0]);
+  step(room,W.slowDuration-W.duration+DT);near(away.slowPct,0);near(facing.slowPct,0);
 });
 
 test('Tryndamere E sweeps actual travel once per target, rejects root, and stops at bridge bounds',()=>{

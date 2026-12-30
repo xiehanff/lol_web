@@ -2,6 +2,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {drawLucianV2Burst,drawLucianV2Projectile,lucianQVisualLine} from '../src/lucianV2Art';
 import {muzzleAnchor} from '../src/projectileMuzzle';
+import {rapidFireMuzzle} from '../src/rapidFireMuzzles';
+import {heroV2Column,type HeroV2Manifest} from '../src/heroV2Manifest';
+import manifest from '../src/heroV2Manifests/lucian.json' with {type:'json'};
 import {fxTheme} from '../src/skillFxTheme';
 import type {ActiveVfx} from '../src/renderer';
 import type {SnapshotProjectile} from '../src/protocol';
@@ -16,12 +19,14 @@ function recorder(){
   return {ctx,calls,colors};
 }
 const line:ActiveVfx={kind:'hero_line',visual:'lucian_q',x:100,y:100,x2:515,y2:100,radius:14,color:'#fff',life:.2,maxLife:.35};
-test('Lucian Q line starts at each authored cast muzzle and ends at torso height, without moving game geometry',()=>{
+test('Lucian Q line is centered through target bodies and retains each authored cast muzzle',()=>{
   for(const [dx,dy] of [[415,0],[-415,0],[0,415],[0,-415]]){
     const v={...line,x2:line.x+dx,y2:line.y+dy},copy={...v};
     const a=muzzleAnchor('lucian',dx,dy,'lucian_q',false,'lucian_q'),p=lucianQVisualLine(v)!;
-    assert.deepEqual(p.start,{x:100+a.x,y:100+a.y});
-    assert.ok(a.y< -40&&Math.abs(a.x)>=30);
+    assert.equal(heroV2Column(manifest as HeroV2Manifest,'castQ',false,0,dx===0?dy<0?'up':'down':dx>0?'right':'left'),manifest.poses.castQ);
+    assert.deepEqual(p.muzzle,{x:100+a.x,y:100+a.y});
+    assert.ok(Math.abs((p.start.x-100)*dy-(p.start.y-60)*dx)<1e-6);
+    assert.ok(a.y< -24);
     assert.deepEqual(p.end,{x:v.x2,y:v.y2-40});
     assert.deepEqual(v,copy);
     const r=recorder();assert.equal(drawLucianV2Burst(r.ctx,v,0),true);
@@ -30,7 +35,7 @@ test('Lucian Q line starts at each authored cast muzzle and ends at torso height
   }
   assert.equal(lucianQVisualLine({x:0,y:0,x2:0,y2:0}),undefined);
 });
-test('Lucian R draws a compact five-drop cyan rain, not a giant full-radius beam',()=>{
+test('Lucian R draws a thicker five-drop bright cyan rain, not a giant full-radius beam',()=>{
   const p:SnapshotProjectile={id:'proj_1',kind:'hero_skillshot',ownerId:'p',team:'blue',ownerColor:'#fff',visual:'lucian_r',x:0,y:0,vx:1550,vy:0,radius:23.8};
   const r=recorder(),before={...p};
   assert.equal(drawLucianV2Projectile(r.ctx,p,0),true);
@@ -38,9 +43,10 @@ test('Lucian R draws a compact five-drop cyan rain, not a giant full-radius beam
   assert.equal(r.calls.filter(c=>c.op==='closePath').length,5);
   assert.equal(r.calls.some(c=>c.op==='stroke'||c.op==='fillRect'),false);
   const coordinates=r.calls.filter(c=>['moveTo','lineTo'].includes(c.op)).flatMap(c=>c.args as number[]);
-  assert.ok(coordinates.every(n=>Math.abs(n)<85));
-  assert.ok(r.colors.includes('#36cbd0')&&r.colors.includes('#d8ffff'));
+  assert.ok(coordinates.every(n=>Math.abs(n)<100));
+  assert.ok(r.colors.includes('#30eff4')&&r.colors.includes('#e8ffff'));
   assert.ok(!r.colors.includes('#f5d395'));
+  const core=r.calls.find(c=>c.op==='ellipse')!;assert.ok(Number(core.args[2])>3.8&&Number(core.args[3])>2.9);
 });
 
 test('new R projectile starts at the muzzle without drawing its later wake behind the hero',()=>{

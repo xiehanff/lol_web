@@ -4,7 +4,7 @@ import {GameRoom} from '../src/gameRoom.js';
 import {BRIDGE_TOP,BRIDGE_LEFT,DT,LANE_Y} from '../src/constants.js';
 import {sweepTerrain} from '../src/physics.js';
 import {applyCC,computeStats,isMinionExecutable} from '../src/combat.js';
-import {validateSkillParams} from '../src/champions.js';
+import {validateSkillParams,validateLateGrowth} from '../src/champions.js';
 import {spawnMinionWave} from '../src/roomWorld.js';
 import {executeCast} from '../src/skills.js';
 import type {WebSocket} from 'ws';
@@ -77,4 +77,14 @@ test('server minion lastHit flag accounts for exhaust reduction and armor shred 
  m.hp=p.stats.ad*100/(100+m.armor*0.8)-1;
  m.armorShredRemaining=0;assert.equal(isMinionExecutable(p,m),false);
  m.armorShredRemaining=2;assert.equal(isMinionExecutable(p,m),true);
+});
+
+
+test('late growth rejects missing, nonnumeric and negative fields before stats can become NaN',()=>{
+ const valid={afterLevel:11,hpPerLevel:45,armorPerLevel:2,mrPerLevel:2.5};
+ assert.doesNotThrow(()=>validateLateGrowth('tank',valid));
+ assert.throws(()=>validateLateGrowth('tank',{afterLevel:11,hpPerLevel:45,armorPerLevel:2}));
+ assert.throws(()=>validateLateGrowth('tank',{...valid,hpPerLevel:-1}));
+ assert.throws(()=>validateLateGrowth('tank',{...valid,mrPerLevel:NaN}));
+ assert.throws(()=>validateLateGrowth('tank',{...valid,afterLevel:18}));
 });

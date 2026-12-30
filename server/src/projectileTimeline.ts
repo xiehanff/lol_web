@@ -32,7 +32,7 @@ export function projectileForTeam(pr:SnapshotProjectile,viewerTeam:Team,matchEnd
 }
 export function snapshotProjectile(pr:ProjectileEntity):SnapshotProjectile{
   return {id:pr.id,kind:pr.kind,visual:pr.visual,ownerId:pr.ownerId,team:pr.team,ownerColor:pr.ownerColor,
-    x:Number(pr.x.toFixed(2)),y:Number(pr.y.toFixed(2)),vx:Math.round(pr.vx),vy:Math.round(pr.vy),radius:pr.radius,launch:pr.visualLaunch};
+    x:Number(pr.x.toFixed(2)),y:Number(pr.y.toFixed(2)),vx:Math.round(pr.vx),vy:Math.round(pr.vy),radius:pr.radius,visualHeight:pr.visualHeight,launch:pr.visualLaunch};
 }
 export function recordProjectileEnd(room:GameRoomContext,pr:SnapshotProjectile,x=pr.x,y=pr.y):void{
   const list=terminal.get(room)??[];

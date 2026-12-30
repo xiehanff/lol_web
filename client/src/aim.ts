@@ -1,6 +1,56 @@
-import type { MapConfig, SnapshotPlayer, SnapshotStructure, SkillGeometry } from './protocol';
+import {PROJECTILE_HEIGHT} from '../../server/src/projectilePlane';
+import type { MapConfig, SnapshotPlayer, SnapshotStructure, SkillGeometry, SnapshotMinion } from './protocol';
 
 export type AimPoint = { x: number; y: number };
+/** A screen-plane cursor is projected onto the fixed ground collision plane.
+ * Continuous across sprites and empty space; never select or snap a target. */
+export function projectBodyAim(point:AimPoint):AimPoint{return {x:point.x,y:point.y+PROJECTILE_HEIGHT};}
+
+export type HoveredAimTarget={id:string;kind:'player'|'minion'|'structure'};
+export type BodyAimContext={
+  me:Pick<SnapshotPlayer,'x'|'y'|'facing'|'team'>;
+  hover:HoveredAimTarget|null;
+  snapshot:{players:readonly SnapshotPlayer[];minions:readonly SnapshotMinion[]}|undefined;
+  interp:ReadonlyMap<string,AimPoint>;
+};
+/** A directly hovered, visible target can be selectable below the body plane.
+ * Correct only a ray that would miss its existing collision corridor; never
+ * send a target id, track the target, or change collision radius. */
+export function projectHoveredBodyAim(
+  point:AimPoint,g:SkillGeometry|undefined,context?:BodyAimContext,
+):AimPoint{
+  const projected=projectBodyAim(point);
+  if(!context)return projected;
+  const {me,hover,snapshot,interp}=context;
+  if(g?.kind!=='line'||!g.corridorRadius||
+    !hover||hover.kind==='structure'||!snapshot)return projected;
+  const target=hover.kind==='player'?snapshot.players.find(p=>p.id===hover.id):snapshot.minions.find(p=>p.id===hover.id);
+  if(!target||target.team===me.team||target.hp<=0||'alive' in target&&(!target.alive||target.untargetable||target.invisible))return projected;
+  const targetPoint=interp.get(target.id)??target,dx=targetPoint.x-me.x,dy=targetPoint.y-me.y;
+  const d=Math.hypot(dx,dy),r=target.radius+g.corridorRadius;
+  if(d<=r||d>g.range+r)return projected;
+  const aim=direction(me,projected,me.facing);
+  if(aim.distance<=.01)return projected;
+  const hit=rayCircle(me.x,me.y,aim.dx,aim.dy,targetPoint.x,targetPoint.y,r);
+  if(hit!==null&&hit<=g.range)return projected;
+  // Keep a small interior tolerance for rendered/authoritative rounding.
+  // Close to maximum range, cap the tolerance to retain legal edge hits.
+  const inner=r-Math.min(2,Math.max(0,r-Math.max(0,d-g.range)-.1));
+  const tangent=Math.sqrt(Math.max(0,d*d-inner*inner));
+  const maxAngle=tangent<=g.range?Math.asin(Math.min(1,inner/d)):
+    Math.acos(Math.max(-1,Math.min(1,(d*d+g.range*g.range-inner*inner)/(2*d*g.range))));
+  const center=Math.atan2(dy,dx),raw=Math.atan2(aim.dy,aim.dx),delta=Math.atan2(Math.sin(raw-center),Math.cos(raw-center));
+  const angle=center+Math.max(-maxAngle,Math.min(maxAngle,delta));
+  return {x:me.x+Math.cos(angle)*aim.distance,y:me.y+Math.sin(angle)*aim.distance};
+}
+export function projectSkillBodyAim(
+  me:Pick<SnapshotPlayer,'x'|'y'|'facing'|'team'|'championId'>,skill:string|null,
+  point:AimPoint,g:SkillGeometry|undefined,hover:HoveredAimTarget|null,
+  snapshot:BodyAimContext['snapshot'],interp:ReadonlyMap<string,AimPoint>,
+):AimPoint{
+  return me.championId==='akali'&&skill==='E'?
+    projectHoveredBodyAim(point,g,{me,hover,snapshot,interp}):projectBodyAim(point);
+}
 export function direction(origin: AimPoint, target: AimPoint, facing: number) {
   const dx=target.x-origin.x,dy=target.y-origin.y,d=Math.hypot(dx,dy);
   return d < 0.01 ? { dx:Math.cos(facing),dy:Math.sin(facing),distance:0 } : {dx:dx/d,dy:dy/d,distance:d};

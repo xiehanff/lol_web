@@ -1,3 +1,4 @@
+import ahri from '../src/config/ahri.json' with {type:'json'};
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import type {WebSocket} from 'ws';
@@ -68,7 +69,7 @@ test('Pantheon Q charge publishes interpolated range and aim, permits movement a
   const room=new GameRoom(),p=join(room,'pantheon'),nearby=join(room,'garen','red'),far=join(room,'garen','red'),outside=join(room,'garen','red');
   nearby.x+=110;far.x+=Q.maxRange+far.radius+Q.corridorRadius-.01;outside.x+=Q.maxRange+outside.radius+Q.corridorRadius+.01;
   const x=p.x,hp=nearby.hp,farHp=far.hp,outHp=outside.hp,mp=p.mp;
-  near(Q.maxRange,Q.range*1.5);
+  near(Q.maxRange,ahri.skills.Q.params.range);near(Q.range,185);
   qPacket(room,p,'cast_start',p.x,p.y+100);
   room.handleMessage(p.id,JSON.stringify({type:'move',x:p.x+40,y:p.y}));step(room,.1);
   assert.ok(p.x>x,'held Q must permit movement');
@@ -86,7 +87,9 @@ test('Pantheon Q charge publishes interpolated range and aim, permits movement a
   qPacket(room,p,'cast_release',p.x+100,p.y);
   near(p.mp,mp-Q.mana);near(p.cooldowns.Q,Q.cd[0]);assert.equal(pantheonKit.passive!(p).stacks,1);
   const shot=abilitySnapshot(room,p.team).projectiles.find(q=>q.visual==='pantheon_q_throw')!;
-  near(shot.vx,Q.projectileSpeed);near(shot.radius,Q.corridorRadius);near(nearby.hp,hp);near(far.hp,farHp);
+  near(Math.hypot(shot.vx,shot.vy),Q.projectileSpeed);near(shot.radius,Q.corridorRadius);near(nearby.hp,hp);near(far.hp,farHp);
+  const speed=Math.hypot(shot.vx,shot.vy),dx=shot.vx/speed,dy=shot.vy/speed;
+  for(const [target,offset] of [[far,-.01],[outside,.01]] as const){const d=shot.launch!.distance!+target.radius+Q.corridorRadius+offset;target.x=shot.x+dx*d;target.y=shot.y+dy*d;}
   updateAbilityRuntime(room,1);near(hp-nearby.hp,damageQ(p,nearby));near(farHp-far.hp,damageQ(p,far));near(outside.hp,outHp);
 });
 

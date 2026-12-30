@@ -11,7 +11,7 @@ export function drawJinxWGuide(ctx:CanvasRenderingContext2D,p:SnapshotPlayer,ip:
   const path=()=>{ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);for(let i=1;i<points.length;i++)ctx.lineTo(points[i].x,points[i].y);};
   ctx.save();ctx.strokeStyle='rgba(214,76,154,.44)';ctx.lineWidth=5;path();ctx.stroke();
   ctx.strokeStyle='#ff84ca';ctx.lineWidth=1.8;path();ctx.stroke();
-  // The guide shares the trajectory including its tiny post-cursor transition.
+  // The guide shares the trajectory from launch to endpoint.
   ctx.strokeStyle='#df8eff';ctx.lineWidth=1.4;ctx.setLineDash([12,28]);ctx.lineDashOffset=-clock*96;path();ctx.stroke();ctx.setLineDash([]);
   const end=segment.end;let previous=segment.start;
   for(let i=points.length-2;i>=0;i--)if(Math.hypot(end.x-points[i].x,end.y-points[i].y)>1e-6){previous=points[i];break;}

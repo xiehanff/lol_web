@@ -1,7 +1,7 @@
 {
   "id": "annie",
   "columns": 16,
-  "revision": "1",
+  "revision": "2-locked-model",
   "poses": {
     "idle": 0,
     "windup": 1,

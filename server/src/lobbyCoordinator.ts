@@ -12,7 +12,7 @@ import {parsePacket,isLobbyPacket,isBattlePacket} from './packetValidation.js';
 import {sendPacket,sendRawPacket,takeSocketMetrics} from './socketDelivery.js';
 import type {DiagnosticSink} from './diagnosticLog.js';
 import {parseClientPerf} from './clientPerfProtocol.js';
-import type {LobbyClientMessage,LobbyServerMessage,RoomMember,RoomState,RoomStatus,RoomSummary} from './lobbyProtocol.js';
+import type {LobbyClientMessage,LobbyServerMessage,RoomMember,RoomState,RoomStatus,RoomSummary,OnlinePlayer} from './lobbyProtocol.js';
 
 const MAX_ROOMS=64,MAX_GUESTS=512,MAX_MEMBERS=10;
 export const MEMBER_GRACE_MS=90_000;
@@ -32,6 +32,7 @@ export class LobbyCoordinator {
   private readonly byGuest=new Map<string,Session>();
   private readonly peers=new Map<WebSocket,Peer>();
   private guestNumber=0;
+  private lastPresence='';
   private timer?:ReturnType<typeof setInterval>;
   constructor(readonly devToolsEnabled=false,private now:()=>number=()=>performance.now(),private readonly log?:DiagnosticSink,private readonly artLab=false){}
   start():void{if(!this.timer)this.timer=setInterval(()=>this.sweep(),1000);}
@@ -39,7 +40,7 @@ export class LobbyCoordinator {
     if(this.timer){clearInterval(this.timer);this.timer=undefined;}
     for(const r of this.rooms.values())r.game?.stop();
     for(const peer of this.peers.values())try{peer.ws.terminate();}catch{/* mock */}
-    this.rooms.clear();this.sessions.clear();this.byGuest.clear();this.peers.clear();
+    this.rooms.clear();this.sessions.clear();this.byGuest.clear();this.peers.clear();this.lastPresence='';
   }
   get playerCount():number{return [...this.peers.values()].filter(p=>p.session?.ws===p.ws).length;}
   get roomCount():number{return this.rooms.size;}
@@ -134,7 +135,7 @@ export class LobbyCoordinator {
     const r=this.roomOf(s),m=r?.members.get(s.guestId);
     if(r&&m){this.resumeMember(s,r,m);r.revision++;}
     this.send(s,{type:'lobby_welcome',version:GAME_VERSION,guestId:s.guestId,resumeToken:s.resumeToken,resumed,username:s.username,
-      rooms:this.roomList(s.guestId),room:r?this.state(r):null,champions:getChampionCatalog(),mapConfig:getMapConfig(),
+      rooms:this.roomList(s.guestId),onlinePlayers:this.onlinePlayers(),room:r?this.state(r):null,champions:getChampionCatalog(),mapConfig:getMapConfig(),
       availableColors:THEME_COLORS,devToolsEnabled:this.devToolsEnabled&&s.devAllowed});
     if(r&&m){
       this.publishRoom(r);
@@ -320,7 +321,7 @@ export class LobbyCoordinator {
     for(const m of r.members.values()){
       const s=this.byGuest.get(m.guestId);if(s?.roomId!==r.id)continue;
       s.roomId=undefined;m.connected=false;
-      this.send(s,{type:'room_state',room:null});
+      this.sendHome(s);
       if(s.guestId!==r.hostId&&reason!=='empty'){
         this.fail(s,reason,reason==='host_offline'?'房主已离线，房间已解散。':'房主已退出，房间已解散。');
       }
@@ -331,7 +332,7 @@ export class LobbyCoordinator {
     const r=this.roomOf(s);
     const wasHost=r?.hostId===s.guestId;
     s.roomId=undefined;
-    if(notify)this.send(s,{type:'room_state',room:null});
+    if(notify)this.sendHome(s);
     if(r){
       const m=r.members.get(s.guestId);
       if(m?.playerId&&r.game?.matchState==='playing'){
@@ -382,6 +383,23 @@ export class LobbyCoordinator {
         r.lastStatus=current;if(!this.tryRematch(r))this.publishRoom(r);
       }else if(current==='ended')this.tryRematch(r);
     }
+    this.publishPresence();
+  }
+  private onlinePlayers():OnlinePlayer[]{
+    return [...this.sessions.values()].filter(s=>s.ws?.readyState===WebSocket.OPEN)
+      .map(s=>({guestId:s.guestId,username:s.username}));
+  }
+  private sendHome(s:Session):void{
+    this.send(s,{type:'online_players',players:this.onlinePlayers()});
+    this.send(s,{type:'room_state',room:null});
+  }
+  /** Coalesce joins, nicknames and disconnects on the existing 1s sweep.
+   * Only lobby viewers receive broadcasts; returning players get a fresh list. */
+  private publishPresence():void{
+    const payload=JSON.stringify({type:'online_players',players:this.onlinePlayers()});
+    if(payload===this.lastPresence)return;
+    this.lastPresence=payload;
+    for(const s of this.sessions.values())if(s.ws&&!s.roomId)sendRawPacket(s.ws,payload,'online_players');
   }
   roomList(guestId?:string):RoomSummary[]{
     return [...this.rooms.values()].filter(r=>!r.training).map(r=>({id:r.id,name:r.name,status:status(r),hostId:r.hostId,

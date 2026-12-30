@@ -8,6 +8,7 @@ import {abilitySnapshot,summonTibbers} from '../src/heroRuntime.js';
 import {spawnMinionWave,updateMinions,updateRelics,updateStructures} from '../src/roomWorld.js';
 import {executeCast} from '../src/skills.js';
 import {broadcastSnapshots} from '../src/roomSnapshots.js';
+import {visibleEffectsForTeam} from '../src/effectVisibility.js';
 import {handleDevCommand} from '../src/training.js';
 import type {ChampionId} from '../src/champions.js';
 import type {Team,SnapshotMessage} from '../src/protocol.js';
@@ -83,7 +84,8 @@ test('bush sapling uses point vision, not caster visibility; public ground zones
   // Ordinary public ground telegraphs remain visible even if the caster is hidden.
   const lux=enemy;lux.cooldowns.Q=0;lux.ranks.R=1;lux.animTimer=0;lux.mp=lux.stats.maxMp;
   assert.ok(executeCast(room,lux,'R',lux.x+200,lux.y));
-  assert.ok(abilitySnapshot(room,'blue').zones.some(z=>z.visual==='lux_r_charge'));
+  assert.ok(!abilitySnapshot(room,'blue').zones.some(z=>z.visual==='lux_r_charge'));
+  assert.ok(visibleEffectsForTeam(room,'blue').some(e=>e.visual==='lux_r'&&e.telegraph));
 });
 
 test('training dummy cannot claim relic, heal from it or grant bush vision',()=>{

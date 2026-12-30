@@ -1,8 +1,0 @@
-{
- "hero":"vayne",
- "status":"ready",
- "testCounts":{"client":96,"server":402},
- "verifiedSkillStates":["Q tumble+empower","W proc","E projectile","R active"],
- "warnings":["E wall-slam not separately reproduced in browser; unchanged server logic"],
- "notes":"64 frames, four individually distinct walking poses each of four directions; pageerrors 0; user acceptance pending"
-}

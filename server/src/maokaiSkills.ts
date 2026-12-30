@@ -1,9 +1,9 @@
-import {markPositionDiscontinuity} from './positionDiscontinuity.js';
+import {markPositionDiscontinuity,positionDiscontinuityEpoch} from './positionDiscontinuity.js';
 import maokai from './config/maokai.json' with { type:'json' };
 import {applyCC,applyDamage,resetBasicAttack} from './combat.js';
 import { BUSHES, BRIDGE_LEFT, BRIDGE_RIGHT, BRIDGE_TOP, BRIDGE_BOTTOM, LANE_Y } from './constants.js';
 import type {HeroKit} from './heroKit.js';
-import {addZone,beginCast,dashToTarget,direction,enemiesInRadius,enemyTarget,groundPoint,launchLine,lineTargets,removeZoneById} from './heroRuntime.js';
+import {addZone,beginCast,dashToTarget,direction,enemiesInRadius,enemyTarget,findZone,groundPoint,launchLine,lineTargets,removeZoneById} from './heroRuntime.js';
 import {startKnockback} from './skillDashes.js';
 import type {CombatUnit,GameRoomContext,PlayerEntity} from './types.js';
 
@@ -11,28 +11,67 @@ const {P:{params:P},Q:{params:Q},W:{params:W},E:{params:E},R:{params:R}}=maokai.
 const TREE='#a3ce83';
 const passiveCd=(p:PlayerEntity)=>p.heroState.sapCooldown??0;
 
+const SLAM_WINDUP='maokai_q_windup';
+const windingUp=(p:PlayerEntity)=>(p.heroState.maokaiQWindup??0)>0;
+/** Successful hard control/silence must cancel even when shorter than a
+ * simulation tick; never rely solely on the remaining CC timer. */
+export function interruptMaokaiQ(room:GameRoomContext,p:PlayerEntity):void{
+  if(p.championId!=='maokai'||!windingUp(p))return;
+  const zone=findZone(room,p,SLAM_WINDUP);
+  if(zone)removeZoneById(room,p,zone.id);
+  delete p.heroState.maokaiQWindup;
+  if(p.anim==='cast'&&p.castSkill==='Q'){
+    p.anim='idle';p.animTimer=0;p.castSkill=undefined;
+  }
+}
 function slam(room:GameRoomContext,p:PlayerEntity,tx:number,ty:number,rank:number):boolean{
   if(!beginCast(p,'Q',Q.mana,Q.cd[rank],Q.castSeconds))return false;
-  resetBasicAttack(p);
   const d=direction(p,tx,ty);p.facing=d.angle;
-  const close=enemiesInRadius(room,p,p.x,p.y,Q.closeRadius);
-  const victims=new Map([...close,...lineTargets(room,p,tx,ty,Q.range,Q.corridorRadius)].map(t=>[t.id,t]));
-  room.emitEffect({kind:'hero_line',visual:'maokai_q',x:p.x,y:p.y,x2:p.x+d.dx*Q.range,y2:p.y+d.dy*Q.range,radius:Q.corridorRadius,color:TREE});
-  room.emitEffect({kind:'hero_area',visual:'maokai_q',x:p.x,y:p.y,radius:Q.closeRadius,color:TREE});
+  const state=p.heroState,epoch=positionDiscontinuityEpoch(p);
+  state.maokaiQWindup=1;
+  const interrupted=()=>!p.alive||p.heroState!==state||room.getUnit(p.id)!==p||
+    positionDiscontinuityEpoch(p)!==epoch||p.ccHardRemaining>0||p.silenceRemaining>0||!!p.charm||!!p.knockback;
+  const id=addZone(room,p,{x:p.x,y:p.y,radius:0,duration:Q.castSeconds,visual:SLAM_WINDUP,visibility:'internal',cancelWhenOwnerReset:true,
+    onTick(){
+      if(!interrupted())return;
+      if(p.heroState===state)interruptMaokaiQ(room,p);
+      else removeZoneById(room,p,id);
+    },
+    onEnd(){
+      if(interrupted()){
+        if(p.heroState===state)interruptMaokaiQ(room,p);
+        return;
+      }
+      delete state.maokaiQWindup;
+      resetBasicAttack(p);
+      slamImpact(room,p,p.x,p.y,d,rank);
+    },
+  });
+  return true;
+}
+function slamImpact(room:GameRoomContext,p:PlayerEntity,x:number,y:number,d:ReturnType<typeof direction>,rank:number):void{
+  const origin={...p,x,y};
+  const close=enemiesInRadius(room,p,x,y,Q.closeRadius);
+  const victims=new Map([...close,...lineTargets(room,origin,x+d.dx*Q.range,y+d.dy*Q.range,Q.range,Q.corridorRadius)].map(t=>[t.id,t]));
+  room.emitEffect({kind:'hero_line',visual:'maokai_q',x,y,x2:x+d.dx*Q.range,y2:y+d.dy*Q.range,radius:Q.corridorRadius,color:TREE});
+  room.emitEffect({kind:'hero_area',visual:'maokai_q',x,y,radius:Q.closeRadius,color:TREE});
   const nearby=new Set(close.map(t=>t.id));
+  const life=p.heroState;
+  const current=()=>p.alive&&p.heroState===life&&room.getUnit(p.id)===p;
   for(const target of victims.values()){
+    if(!current())return;
     if(target.kind==='structure')continue;
     const maxHp=target.kind==='player'?target.stats.maxHp:target.maxHp;
     const bonus=maxHp*Q.targetMaxHpRatio;
     applyDamage(room,p,target,Q.damage[rank]+(target.kind==='minion'?Math.min(Q.minionMaxBonus,bonus):bonus),'magic','skill');
+    if(!current())return;
     if(!target.alive)continue;
     if(nearby.has(target.id)&&!(target.kind==='player'&&target.unstoppable)){
-      startKnockback(room,target,p.x,p.y,Q.knockbackDistance,false,0,p.id,Q.knockbackDistance/Q.knockbackDuration);
+      startKnockback(room,target,x,y,Q.knockbackDistance,false,0,p.id,Q.knockbackDistance/Q.knockbackDuration);
       applyCC(room,target,'knockback',Q.knockbackDuration,0,p.id);
     }
     applyCC(room,target,'slow',Q.slowDuration,Q.slowPct,p.id);
   }
-  return true;
 }
 
 function twist(room:GameRoomContext,p:PlayerEntity,targetId:string|undefined,rank:number):boolean{
@@ -122,6 +161,7 @@ function grasp(room:GameRoomContext,p:PlayerEntity,tx:number,ty:number,rank:numb
 
 export const maokaiKit:HeroKit={
   cast(room,p,skill,tx,ty,rank,targetId){
+    if(windingUp(p))return false;
     switch(skill){
       case 'Q':return slam(room,p,tx,ty,rank);
       case 'W':return twist(room,p,targetId,rank);
@@ -131,9 +171,14 @@ export const maokaiKit:HeroKit={
     }
   },
   requiresMobility(_p,skill){return skill==='W';},
+  // Used by ordinary walking and movement summoners (Flash/Mark recast).
+  canMove(p){return !windingUp(p);},
   untargetable(p){return p.dash?.kind==='hero_dash'&&p.dash.untargetable===true;},
-  reset(p){p.heroState.sapCooldown=0;},
-  tick(_room,p,dt){p.heroState.sapCooldown=Math.max(0,passiveCd(p)-dt);},
+  reset(p){p.heroState.sapCooldown=0;delete p.heroState.maokaiQWindup;},
+  tick(room,p,dt){
+    p.heroState.sapCooldown=Math.max(0,passiveCd(p)-dt);
+    if(windingUp(p)&&(p.ccHardRemaining>0||p.silenceRemaining>0||p.charm||p.knockback))interruptMaokaiQ(room,p);
+  },
   onNearbyCast(_room,p,caster){
     if(p.alive&&Math.hypot(p.x-caster.x,p.y-caster.y)<=P.castRange){
       p.heroState.sapCooldown=Math.max(0,passiveCd(p)-P.castReduction);

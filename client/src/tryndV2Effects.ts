@@ -20,6 +20,11 @@ export function drawTryndV2Burst(ctx:CanvasRenderingContext2D,v:ActiveVfx,progre
  }else if(w){
    for(let i=0;i<3;i++){const f=Math.max(.05,t-i*.16);ring(ctx,r*f,GOLD,3-i*.5);}
    softDisc(ctx,0,0,r,GOLD,.2);
+ }else if(v.visual==='tryndamere_e'){
+   // The blade travels with the actor; the end event leaves only a brief
+   // warm impact haze and red/gold sparks, not a stationary spinning ring.
+   softDisc(ctx,0,-12,r*1.1,BLOOD,.17);
+   for(let i=0;i<6;i++){const a=i*TAU/6+t*.6,dist=r*(.3+.65*t);spark(ctx,Math.cos(a)*dist,Math.sin(a)*dist*.7-12,i%2?GOLD:BLOOD,2);}
  }else{
    const rad=r*(.5+.5*t);if(ult)ring(ctx,r*(.8+.2*t),BLOOD,5);
    ctx.rotate(t*TAU);for(let i=0;i<4;i++){const a=i*TAU/4;ring(ctx,rad,i%2?GOLD:BLOOD,6,a,a+.9);ring(ctx,rad-2,WHITE,1.4,a,a+.7);spark(ctx,Math.cos(a)*rad,Math.sin(a)*rad,GOLD,2);}

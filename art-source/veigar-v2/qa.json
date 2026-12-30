@@ -1,1 +1,1 @@
-{"hero":"veigar","status":"ready","testCounts":{"server":403,"client":98},"verifiedSkillStates":["Q 飞弹穿透","W 预警及实际陨石爆发","E 权威预警/围栏与圈边眩晕","R 真实追踪大球","P 实战累计5层","QWER 成功施法纯视觉状态"],"warnings":["三张宽武器帧横向根位校正1-2px以完整保留法杖","V2 固定角色配色，地面主题色及阵营色保留"],"notes":"四方向各四张真实步态且不重复。训练假人HP8656；QWER状态、E眩晕、P积累均真实验证，无页面异常。只读美术信号保证瞬发技能仍不中断移动。未提交推送，待 Hax 验收。"}
+{"hero":"veigar","status":"candidate","revision":"2-coherent","artFrames":48,"notes":"Same character design for all poses, staff remains same side in gait; forward/up Q, AA and R gem centered by registration. Integrated gameplay QA pending."}

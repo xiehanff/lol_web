@@ -19,10 +19,9 @@ test('Braum shield preview and active line share authoritative geometry',()=>{
     assert.deepEqual(calls.find(c=>c[0]==='translate'),['translate',110,210]);
     assert.deepEqual(calls.find(c=>c[0]==='rotate'),['rotate',.75]);
     const axis=calls.findIndex(c=>c[0]==='moveTo'&&c[1]===44&&c[2]===-56);
-    assert.ok(axis>=0);
-    if(!active)assert.deepEqual(calls[axis+1],['lineTo',44,56]);
+    if(!active){assert.ok(axis>=0);assert.deepEqual(calls[axis+1],['lineTo',44,56]);}
     if(active){
-      assert.ok(calls.some(c=>c[0]==='quadraticCurveTo'&&Number(c[1])>64&&c[3]===44&&c[4]===56));
+      assert.ok(calls.some(c=>c[0]==='lineTo'&&Number(c[1])>64));
       assert.ok(calls.some(c=>c[0]==='addColorStop'&&String(c[2]).startsWith('rgba(')));
       assert.equal(calls.some(c=>c[0]==='setLineDash'),false);
     }

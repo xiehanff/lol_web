@@ -1,3 +1,4 @@
+import {offsetFromRay} from './projectileRayFixture.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import type {WebSocket} from 'ws';
@@ -38,11 +39,11 @@ test('Lucian R +40% corridor: boundary previously missed now hits; snapshot radi
   near(radius,17*1.4);assert.equal(lucian.skills.R.params.speed,1550);
   for(const hit of [true,false]){
     const room=new GameRoom(),p=player(room,'lucian','blue'),enemy=player(room,'vayne','red',3300);
-    enemy.y=LANE_Y+enemy.radius+(hit?19:radius+.5);
+
     cast(room,p,'R',3600,LANE_Y);
     assert.equal(room.buildSkillState(p,'R').geometry?.corridorRadius,radius);
     const shot=abilitySnapshot(room,'blue').projectiles.find(pr=>pr.visual==='lucian_r');
-    assert.equal(shot?.radius,radius);near(shot!.vx,1550);
+    assert.equal(shot?.radius,radius);near(Math.hypot(shot!.vx,shot!.vy),1550);offsetFromRay(shot!,enemy,enemy.radius+(hit?19:radius+.5));
     updateAbilityRuntime(room,.5);
     assert.equal(enemy.hp<1000,hit);
   }
@@ -76,7 +77,7 @@ test('Lee Q +30% on both parts: new distance hits, recast reaches target previou
     cast(room,p,'Q',3900,LANE_Y);
     assert.equal(room.buildSkillState(p,'Q').geometry?.range,q.range);
     const shot=abilitySnapshot(room,'blue').projectiles.find(pr=>pr.visual==='leesin_q');
-    near(shot!.vx,q.speed);
+    near(Math.hypot(shot!.vx,shot!.vy),q.speed);
     updateAbilityRuntime(room,1);
     assert.equal(enemy.hp<1000,hit);
     if(hit){
@@ -93,11 +94,11 @@ test('Blitz Q widened 20%: collision includes new strip and rejects target beyon
   const q=blitz.skills.Q.params;near(q.corridorRadius,14*1.2);assert.equal(q.speed,1050);
   for(const hit of [true,false]){
     const room=new GameRoom(),p=player(room,'blitzcrank','blue'),enemy=player(room,'vayne','red',3300);
-    enemy.y=LANE_Y+enemy.radius+(hit?15.5:q.corridorRadius+.5);
+
     cast(room,p,'Q',3800,LANE_Y);
     assert.equal(room.buildSkillState(p,'Q').geometry?.corridorRadius,q.corridorRadius);
     const shot=abilitySnapshot(room,'blue').projectiles.find(pr=>pr.visual==='blitz_hook');
-    assert.equal(shot?.radius,q.corridorRadius);near(shot!.vx,q.speed);
+    assert.equal(shot?.radius,q.corridorRadius);near(Math.hypot(shot!.vx,shot!.vy),q.speed);offsetFromRay(shot!,enemy,enemy.radius+(hit?15.5:q.corridorRadius+.5));
     updateAbilityRuntime(room,1);
     assert.equal(enemy.hp<1000,hit);assert.equal(!!enemy.knockback,hit);
   }

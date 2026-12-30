@@ -1,0 +1,56 @@
+[
+  {
+    "file": "rear-archery.png",
+    "cells": 2,
+    "rows": 2,
+    "frames": [
+      {
+        "source": 0,
+        "row": 2,
+        "column": 1,
+        "bodyHeight": 336
+      },
+      {
+        "source": 1,
+        "row": 2,
+        "column": 2,
+        "bodyHeight": 336
+      },
+      {
+        "source": 1,
+        "row": 2,
+        "column": 8,
+        "bodyHeight": 336
+      },
+      {
+        "source": 0,
+        "row": 2,
+        "column": 9,
+        "bodyHeight": 336
+      },
+      {
+        "source": 3,
+        "row": 2,
+        "column": 11,
+        "bodyHeight": 336
+      }
+    ]
+  },
+  {
+    "file": "vertical-scout.png",
+    "cells": 2,
+    "frames": [
+      {
+        "source": 0,
+        "row": 0,
+        "column": 10
+      },
+      {
+        "source": 1,
+        "row": 2,
+        "column": 10,
+        "bodyHeight": 580
+      }
+    ]
+  }
+]

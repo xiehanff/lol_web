@@ -1,3 +1,4 @@
+import {luxRVisualLine} from './luxRVisualLine';
 import {softCorridor} from './skillVisualField';
 import type {SnapshotProjectile,SnapshotZone} from './protocol';
 import type {ActiveVfx} from './renderer';
@@ -41,27 +42,35 @@ export function drawLuxV2Zone(ctx:CanvasRenderingContext2D,z:SnapshotZone,clock:
   ctx.fillStyle=WHITE;diamond(ctx,0,0,7+Math.sin(clock*3)*2);ctx.fill();
   ctx.restore();return true;
 }
-/** Exact server line segment and capsule are preserved. Charge warning never
- * masquerades as the damaging beam; impact effects are clipped to its hull. */
+/** R uses the committed world muzzle and endpoint projected at one height.
+ * Telegraph and impact share one visible axis, not a foot-level hitbox. */
 export function drawLuxV2Burst(ctx:CanvasRenderingContext2D,v:ActiveVfx,progress:number):boolean{
   if(v.visual!=='lux_r'&&v.visual!=='lux_e'&&v.visual!=='lux_p'&&v.visual!=='lux_w')return false;
   const r=v.radius,t=clamp(progress),fade=1-t;if(!(r>0))return true;
-  ctx.save();ctx.translate(v.x,v.y);
+  ctx.save();
   if(v.visual==='lux_r'){
-    const dx=(v.x2??v.x)-v.x,dy=(v.y2??v.y)-v.y,len=Math.hypot(dx,dy);
-    if(len>0){
-      ctx.rotate(Math.atan2(dy,dx));ctx.beginPath();ctx.moveTo(0,-r);ctx.lineTo(len,-r);ctx.arc(len,0,r,-Math.PI/2,Math.PI/2);ctx.lineTo(0,r);ctx.arc(0,0,r,Math.PI/2,Math.PI*1.5);ctx.closePath();
-      ctx.clip();softCorridor(ctx,len,r,GOLD,v.telegraph?.18+.17*t:fade*.55);
+    const line=luxRVisualLine(v);
+    if(line){
+      const len=line.length,flare=Math.min(len*.18,44);
+      ctx.translate(line.start.x,line.start.y);ctx.rotate(line.angle);
+      // Small emitting orb widens into the beam, rather than a broad cap
+      // extending backwards across the caster. Edges are not stroked.
+      ctx.beginPath();ctx.moveTo(0,-3);ctx.lineTo(flare,-r);ctx.lineTo(len,-r);ctx.lineTo(len,r);ctx.lineTo(flare,r);ctx.lineTo(0,3);ctx.closePath();
+      ctx.clip();softCorridor(ctx,len,r,GOLD,v.telegraph?.18+.17*t:fade*.85);
       if(v.telegraph){
         ctx.globalAlpha=.58+.4*t;ctx.strokeStyle=WHITE;ctx.lineWidth=1+t*2;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(len,0);ctx.stroke();
         ctx.fillStyle=GOLD;for(let i=0;i<8;i++){const x=len*(i+.5)/8;diamond(ctx,x,Math.sin(i*2.1+t*5)*r*.22,2+t*3);ctx.fill();}
       }else{
-        ctx.globalAlpha=fade;ctx.lineCap='round';
-        for(const [width,color] of [[r*1.8,'#d7974b'],[r*1.22,GOLD],[r*.64,WHITE],[Math.max(2,r*.18),'#ffffff']] as const){ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(len,0);ctx.stroke();}
+        // Feather the bright body rather than painting an opaque hitbox-wide
+        // stripe; only the narrow white light core has a crisp silhouette.
+        ctx.globalAlpha=fade;softCorridor(ctx,len,r*.72,GOLD,.95);softCorridor(ctx,len,r*.40,WHITE,.95);
+        ctx.lineCap='butt';ctx.strokeStyle=WHITE;ctx.lineWidth=Math.max(2,r*.18);
+        ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(len,0);ctx.stroke();
         ctx.fillStyle=WHITE;for(let i=0;i<8;i++){const x=len*(i+.5)/8;diamond(ctx,x,r*.4*Math.sin(i+t*tau),Math.max(2,4*fade));ctx.fill();}
       }
     }
   }else{
+    ctx.translate(v.x,v.y);
     const color=v.visual==='lux_w'?BLUE:GOLD;
     ctx.globalAlpha=fade*.24;ctx.fillStyle=color;circle(ctx,r);ctx.fill();ctx.clip();
     ctx.globalAlpha=fade;ctx.strokeStyle=color;ctx.lineWidth=2.5;circle(ctx,r*(.22+.76*t));ctx.stroke();

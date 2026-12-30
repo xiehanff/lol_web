@@ -1,0 +1,23 @@
+{
+  "hero_line:pantheon_q": {"kind":"weaponLine","check":"instant-q","required":"fourDirectionsBothRenderers"},
+  "hero_line:swain_q": {"kind":"weaponFan","check":"instant-q","required":"fourDirectionsBothRenderers"},
+  "hero_line:swain_r_q": {"kind":"weaponFanForm","check":"instant-q","required":"fourDirectionsBothRenderers"},
+  "hero_line:lux_r": {"kind":"weaponBeam","check":"lux-r-malphite","required":"actualOrbWarningAndReleaseEightDirectionsTwoDistancesBothRenderers"},
+  "hero_line:lucian_q": {"kind":"targetBeam","check":"lucian-aim","required":"targetBodyAndMuzzle"},
+  "hero_line:xinzhao_w": {"kind":"weaponThrust","check":null,"required":"actualSpearWarningAndRelease"},
+  "hero_line:xinzhao_q": {"kind":"weaponStrike","check":null,"required":"thirdAttackSpear"},
+  "hero_line:maokai_q": {"kind":"groundShockwave","check":null,"required":"groundSlamAndDirection"},
+  "hero_line:morgana_r": {"kind":"targetTether","check":null,"required":"casterAndTargetAttachment"},
+  "hero_line:swain_e": {"kind":"targetPull","check":null,"required":"targetToCaster"},
+  "hero_line:masteryi_q": {"kind":"targetSlash","check":null,"required":"targetAttachment"},
+  "hero_line:akali_r": {"kind":"dashTrace","check":null,"required":"displacementPath"},
+  "hero_line:leesin_r": {"kind":"knockbackTrace","check":null,"required":"targetDisplacement"},
+  "hero_line:ashe_q": {"kind":"legacySuppressed","check":null,"required":"noDuplicateProjectile"},
+  "hero_line:<untagged>": {"kind":"dashTrace","check":null,"required":"flashPath"},
+  "hero_cone:akali_q": {"kind":"weaponFan","check":null,"required":"actualBladeOrigin"},
+  "hero_cone:pantheon_e": {"kind":"shieldSweep","check":null,"required":"shieldAttachment"},
+  "hero_cone:missfortune_r": {"kind":"weaponRain","check":"rapid-fire","required":"bothMuzzlesAndFullWaves"},
+  "hero_cone:syndra_e": {"kind":"magicCone","check":null,"required":"handOrigin"},
+  "hero_cone:annie_w": {"kind":"magicCone","check":null,"required":"handOrigin"},
+  "hero_cone:xinzhao_w": {"kind":"weaponSweep","check":null,"required":"spearSweepAndDelay"}
+}

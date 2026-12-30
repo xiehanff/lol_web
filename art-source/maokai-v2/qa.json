@@ -1,7 +1,0 @@
-{
- "hero":"maokai","status":"ready",
- "testCounts":{"client":97,"server":402,"total":499},
- "verifiedSkillStates":["P passive-ready actual snapshot","Q actual line and close area hits","W root and untargetable travel","E sapling trap explosion","R full-width live root projectiles and visible root/255 damage"],
- "warnings":["front/back contact poses show similar lead leg; four different independently painted frames and raised-knee alternation, review gait at slow playback","root registration corrected combat down strike y1px and skills left throw x5px","P actual healing needs damage, not browser-triggered"],
- "notes":"48 generated key frames; real browser QWER and authority P readiness, 0 JS errors; final R screenshot shows braided branches and actual dummy root. No server or balance changes; candidate awaits user."
-}

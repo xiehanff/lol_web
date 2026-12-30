@@ -4,7 +4,7 @@ function key(node: Node): string {
   if (!(node instanceof Element)) return String(node.nodeType);
   const identity = node.id || node.getAttribute('data-lvl') ||
     node.getAttribute('data-skill') || node.getAttribute('data-summoner') || node.getAttribute('data-tip') ||
-    node.getAttribute('data-room-list-id') || node.getAttribute('data-room-id') || node.getAttribute('data-member') ||
+    node.getAttribute('data-room-list-id') || node.getAttribute('data-room-id') || node.getAttribute('data-member') || node.getAttribute('data-online-player') ||
     node.getAttribute('data-champ') || node.getAttribute('data-preview') || node.getAttribute('data-color') ||
     node.getAttribute('data-role') || node.getAttribute('data-team') ||
     (node.hasAttribute('data-summoner-choice')?node.getAttribute('data-slot')+':'+node.getAttribute('data-summoner-choice'):'') ||

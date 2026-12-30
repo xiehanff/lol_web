@@ -61,11 +61,11 @@
         ],
         "cd": 4.2,
         "dmg": [
-          70,
-          100,
-          130,
-          160,
-          190
+          80.5,
+          115,
+          149.5,
+          184,
+          218.5
         ],
         "missileSpeed": 1050,
         "missileRadius": 9,
@@ -101,11 +101,11 @@
           7
         ],
         "dmg": [
-          80,
-          120,
-          160,
-          200,
-          240
+          92,
+          138,
+          184,
+          230,
+          276
         ],
         "castSeconds": 0.22
       },
@@ -151,19 +151,13 @@
           0.28
         ],
         "hasteDuration": 1.5,
-        "reflectDamage": [
-          15,
-          22,
-          29,
-          36,
-          43
-        ]
+        "reflectRatio": 1
       },
       "display": {
         "name": "熔岩护盾",
         "shortDesc": "为自己或友方提供护盾和移速",
-        "details": "为指定友方英雄提供持续{shieldDuration}s的护盾，无有效友方目标时保护自身，并获得持续{hasteDuration}s的移速加成。每个普攻该护盾的敌人首次受到反击魔法伤害。此技能增加嗜火层数，不会消耗已满层数。",
-        "stats": "施法范围 {range} | 耗蓝 {mana} | CD {cd}s | 护盾 {shield} | 移速 +{pct:hastePct} | 反击 {reflectDamage}",
+        "details": "为指定友方英雄提供持续{shieldDuration}s的护盾，无有效友方目标时保护自身，并获得持续{hasteDuration}s的移速加成。护盾存续时，每次来自敌方英雄或小兵的伤害都会按实际承受量{pct:reflectRatio}反弹真实伤害（护盾仍会正常消耗，不反弹防御塔或反伤本身）。此技能增加嗜火层数，不会消耗已满层数。",
+        "stats": "施法范围 {range} | 耗蓝 {mana} | CD {cd}s | 护盾 {shield} | 移速 +{pct:hastePct} | 反弹 {pct:reflectRatio}",
         "castType": "target"
       }
     },
@@ -179,9 +173,9 @@
           80
         ],
         "dmg": [
-          175,
-          275,
-          375
+          201.25,
+          316.25,
+          431.25
         ],
         "castSeconds": 0.25,
         "summonDuration": 24,
@@ -191,9 +185,9 @@
           950
         ],
         "summonAd": [
-          34,
-          50,
-          66
+          39.1,
+          57.5,
+          75.9
         ],
         "summonArmor": 25,
         "summonMr": 25,
@@ -203,9 +197,9 @@
         "summonMs": 235,
         "auraRadius": 100,
         "auraDps": [
-          18,
-          25,
-          32
+          20.7,
+          28.75,
+          36.8
         ]
       },
       "display": {

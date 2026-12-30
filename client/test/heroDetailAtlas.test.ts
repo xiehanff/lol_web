@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {syncDetailAtlases,heroDetailAtlas,type DetailSpec} from '../src/heroDetailAtlas.ts';
+import {syncDetailAtlases,heroDetailAtlas,setHeroDetailTextureLimit,type DetailSpec} from '../src/heroDetailAtlas.ts';
 class MockImage {
   naturalWidth=0;naturalHeight=0;onload:(()=>void)|null=null;onerror:(()=>void)|null=null;src='';
   constructor(){images.push(this);}
@@ -124,4 +124,19 @@ test('decode timeout does not release the active slot before the bitmap promise 
     delete (globalThis as {createImageBitmap?:unknown}).createImageBitmap;
     t.mock.timers.reset();
   }
+});
+
+test('actual GPU dimension limit skips oversized HD sheets and preserves exactly fitting atlases',async()=>{
+  images.length=0;Object.defineProperty(globalThis,'Image',{value:MockImage,configurable:true});
+  setHeroDetailTextureLimit(4096);
+  try{
+    const fit={...vi,columns:16},oversize:DetailSpec={...vi,id:'swain',columns:24};
+    const done=syncDetailAtlases([oversize,fit]);
+    assert.equal(images.length,1);assert.match(images[0].src,/vi-v2/);
+    images[0].finish(fit);await done;assert.ok(heroDetailAtlas('vi'));assert.equal(heroDetailAtlas('swain'),undefined);
+    await syncDetailAtlases([]);setHeroDetailTextureLimit(Infinity);
+    const retry=syncDetailAtlases([oversize]);assert.equal(images.length,2);images[1].onerror?.();await retry;
+    const again=syncDetailAtlases([oversize]);assert.equal(images.length,3);images[2].finish(oversize);await again;assert.ok(heroDetailAtlas('swain'));
+    await syncDetailAtlases([]);
+  }finally{setHeroDetailTextureLimit(Infinity);delete (globalThis as {Image?:unknown}).Image;}
 });

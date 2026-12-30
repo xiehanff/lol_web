@@ -2,7 +2,7 @@ import {pointInView,type WorldViewport} from './worldViewport';
 import {softDisc} from './skillVisualField';
 import {drawAkaliV2Shuriken,drawAkaliV2Smoke} from './akaliV2Effects';
 import {drawJinxRocketV2,drawJinxV2Aura} from './jinxV2Effects';
-import {drawLeonaV2Zone,drawLeonaV2Aura} from './leonaV2Effects';
+import {drawLeonaV2Zone,drawLeonaV2Aura,drawLeonaV2Projectile} from './leonaV2Effects';
 import {drawMaokaiV2Projectile,drawMaokaiV2Zone} from './maokaiV2Effects';
 import {drawYiV2Aura} from './yiV2Effects';
 import {drawPantheonV2Zone} from './pantheonV2Effects';
@@ -12,7 +12,7 @@ import type {GameRenderer} from './renderer';
 import type {SnapshotProjectile,SnapshotZone} from './protocol';
 import {drawBraumProjectile,drawBraumZone} from './braumEffects';
 import {drawMorganaProjectile,drawMorganaZone} from './morganaEffects';
-import {drawJinxWProjectile,drawJinxWGuide} from './jinxWArt';
+import {drawJinxWProjectile} from './jinxWArt';
 import {drawAkaliRing,drawAkaliAura} from './akaliEffects';
 import {drawSyndraThrow} from './syndraCarryArt';
 const effectHeroIds=['missfortune','jinx','tryndamere','pantheon','syndra','veigar','akali','masteryi','maokai','leona','morgana','braum'] as const;
@@ -49,7 +49,7 @@ function sapling(ctx:CanvasRenderingContext2D,r:number){
 export function drawRosterProjectile(ctx:CanvasRenderingContext2D,p:SnapshotProjectile):boolean{
   const v=p.visual??'',r=Math.max(.5,p.radius);
   if(!owns(v))return false;
-  if(drawAkaliV2Shuriken(ctx,p)||drawMaokaiV2Projectile(ctx,p)||drawBraumProjectile(ctx,p)||drawSyndraThrow(ctx,p)||drawMorganaProjectile(ctx,p)||drawJinxWProjectile(ctx,p)||drawJinxRocketV2(ctx,p)||drawPantheonThrownSpear(ctx,p))return true;
+  if(drawLeonaV2Projectile(ctx,p)||drawAkaliV2Shuriken(ctx,p)||drawMaokaiV2Projectile(ctx,p)||drawBraumProjectile(ctx,p)||drawSyndraThrow(ctx,p)||drawMorganaProjectile(ctx,p)||drawJinxWProjectile(ctx,p)||drawJinxRocketV2(ctx,p)||drawPantheonThrownSpear(ctx,p))return true;
   ctx.save();
   if(v.startsWith('missfortune_')){
     arrow(ctx,r,v.endsWith('_bounce')?'#ffe7ba':'#ffbb81','#fff4ca','rgba(255,171,96,.42)');
@@ -79,8 +79,6 @@ export function drawRosterProjectile(ctx:CanvasRenderingContext2D,p:SnapshotProj
       polygon(ctx,[[-r*1.4,-r*.6],[-r*.4,-r],[r*.7,-r*.7],[r,0],[r*.7,r*.7],[-r*.4,r],[-r*1.4,r*.6]],'#6e8e55','#bee0a3');
       polygon(ctx,[[-r,0],[r,0],[-r*.2,-r*.55],[-r*.2,r*.55]],'#b9d994');
     }else if(v==='maokai_q'){polygon(ctx,[[-r,-r*.85],[r,0],[-r,r*.85],[-r*.25,0]],'#a6bd89','#dcf0ba');polygon(ctx,[[-r*.6,-r*.4],[r*.45,0],[-r*.6,r*.4],[-r*.2,0]],'#75975c');}else sapling(ctx,r);
-  }else if(v.startsWith('leona_')){
-    arrow(ctx,r,'#f9d272','#fff9d0','rgba(255,194,83,.50)');
   }
   ctx.restore();return true;
 }
@@ -145,7 +143,6 @@ export function drawRosterAuras(owner:GameRenderer,ctx:CanvasRenderingContext2D,
     if(view&&!pointInView(view,v.x,v.y,Math.max(180,...Object.values(skill).flatMap(s=>typeof s==='object'&&s?.active?[s.geometry?.range??0]:[]))+80))continue;
     ctx.save();
     const r=Math.max(1,p.radius);
-    drawJinxWGuide(ctx,p,v,owner.animClock);
     drawJinxV2Aura(ctx,p,v,owner.animClock);
     drawAkaliAura(ctx,p,v,owner.animClock);
     if(p.championId==='tryndamere')drawTryndRageAura(ctx,p,v.x,v.y,owner.animClock);else if(p.championId==='pantheon'&&skill.E.active){
@@ -155,11 +152,6 @@ export function drawRosterAuras(owner:GameRenderer,ctx:CanvasRenderingContext2D,
       drawYiV2Aura(ctx,p,{...v,z:0},owner.animClock);
     }
     drawLeonaV2Aura(ctx,p,v,owner.animClock);
-    if(p.championId==='missfortune'&&skill.R.active){
-      // Two short muzzle trails only; full cone is drawn by authoritative range indicator.
-      ctx.translate(v.x,v.y);ctx.rotate(skill.R.aimAngle??p.facing);ctx.strokeStyle='rgba(255,195,136,.8)';ctx.lineWidth=2;
-      ctx.beginPath();ctx.moveTo(r,-8);ctx.lineTo(r+23,-8);ctx.moveTo(r,8);ctx.lineTo(r+23,8);ctx.stroke();
-    }
     ctx.restore();
   }
 }

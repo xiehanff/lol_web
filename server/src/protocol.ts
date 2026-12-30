@@ -99,9 +99,11 @@ export interface SnapshotPlayer {
   braumStacks?:number;
   braumMaxStacks?:number;
   attackPhase?: 'windup' | 'attack' | 'recover';
+  attackEmpowered?: boolean;
   castSkill?: SkillKey;
   dashKind?: 'vayne_q' | 'malphite_r' | 'vi_q' | 'vi_r' | 'knockback' | 'hero_dash';
   dashProgress?: number;
+  tryndESpin?: boolean;
   dashAngle?:number;
   leeArtAction?:'dashQ'|'dashW'|'castE2';
   hp: number;
@@ -169,7 +171,9 @@ export interface SnapshotPlayer {
   blitzEAttack?: boolean;
   syndraArtCast?: {skill:'Q'|'W'|'E'|'R';facing:number};
   lucianQArtFacing?:number;
+  luxRArtFacing?:number;
   veigarArtCast?: {skill:'Q'|'W'|'E'|'R';facing:number};
+  instantArtCast?: {skill:'Q'|'W'|'E'|'R';facing:number};
   viWAsBuff: number;
   armorShredded: number;
   slowed: number;
@@ -235,6 +239,7 @@ export interface SnapshotStructure {
 
 export interface ProjectileLaunch {tick:number;x:number;y:number;fromCaster:boolean;facing?:number;distance?:number;championId?:ChampionId;targetKind?:'player'|'minion'|'structure';aimDistance?:number;returnOrigin?:{visual:string;facing:number;distance:number;aimDistance:number;traveled:number}}
 export interface SnapshotProjectile {
+  visualHeight?:number;
   launch?:ProjectileLaunch;
   endedAtTick?:number;
   id: string;
@@ -296,6 +301,7 @@ export interface VfxEvent {
   y: number;
   x2?: number;
   y2?: number;
+  aimDistance?:number;
   angle?: number;
   halfAngle?: number;
   radius?: number;

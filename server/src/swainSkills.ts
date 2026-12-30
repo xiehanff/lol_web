@@ -51,7 +51,7 @@ function castDeathHand(room: GameRoomContext, p: PlayerEntity, tx: number, ty: n
     for (const target of lineTargets(room, p, x2, y2, QP.range, QP.corridorRadius)) {
       hitCount.set(target, (hitCount.get(target) ?? 0) + 1);
     }
-    room.emitEffect({kind:'hero_line',visual:'swain_q', x:p.x,y:p.y,x2,y2,radius:QP.corridorRadius,color:p.themeColor.light});
+    room.emitEffect({kind:'hero_line',visual:(p.heroState.rRemaining??0)>0?'swain_r_q':'swain_q',angle, x:p.x,y:p.y,x2,y2,radius:QP.corridorRadius,color:p.themeColor.light});
   }
   for (const [target, count] of hitCount) {
     applyDamage(room, p, target, QP.dmg[rank] * (1 + (count - 1) * QP.extraBoltDamageRatio), 'magic', 'skill');
@@ -125,7 +125,7 @@ function castNevermove(room: GameRoomContext, p: PlayerEntity, tx: number, ty: n
   p.facing=direction(p,tx,ty).angle;
   state.eFlying=1;
   launchLine(room,p,{
-    tx,ty,range:EP.range,radius:EP.corridorRadius,speed:EP.outSpeed,visual:'swain_e_out',
+    tx,ty,range:EP.range,radius:EP.corridorRadius,speed:EP.outSpeed,visual:(state.rRemaining??0)>0?'swain_r_e_out':'swain_e_out',
     onHit:target=>applyDamage(room,p,target,EP.outDamage[rank],'magic','skill'),
     onEnd:(x,y,source)=>{
       if(room.getUnit(p.id)!==p || p.heroState!==state){return;}
@@ -155,13 +155,15 @@ function castNevermove(room: GameRoomContext, p: PlayerEntity, tx: number, ty: n
 }
 
 function drainPulse(room: GameRoomContext,p:PlayerEntity,rank:number):void{
-  let champions=0,minions=0;
+  let champions=0,minions=0;const life=p.heroState;
   for(const target of enemiesInRadius(room,p,p.x,p.y,RP.radius)){
+    if(!p.alive||p.heroState!==life||room.getUnit(p.id)!==p)return;
     const dealt=applyDamage(room,p,target,RP.damagePerSecond[rank]*RP.tickSeconds,'magic','skill');
     if(dealt<=0)continue;
     if(target.kind==='player')champions++;
     else minions++;
   }
+  if(!p.alive||p.heroState!==life||room.getUnit(p.id)!==p)return;
   applyHeal(room,p,RP.healPerChampionPerSecond[rank]*RP.tickSeconds*
     (champions+Math.min(minions,RP.maxMinionHealTargets)*RP.minionHealRatio));
 }
@@ -189,7 +191,7 @@ function castAscension(room:GameRoomContext,p:PlayerEntity,rank:number):boolean{
       if(!zone)return;
       zone.x=p.x;zone.y=p.y;state.rRemaining=Math.max(0,zone.remaining);
       accumulated+=Math.max(0,dt);
-      while(accumulated+1e-9>=RP.tickSeconds&&p.alive){
+      while(accumulated+1e-9>=RP.tickSeconds&&p.alive&&p.heroState===state&&room.getUnit(p.id)===p){
         accumulated=Math.max(0,accumulated-RP.tickSeconds);
         drainPulse(room,p,rank);
       }
@@ -200,7 +202,9 @@ function castAscension(room:GameRoomContext,p:PlayerEntity,rank:number):boolean{
       if(!p.alive||p.heroState!==state||room.getUnit(p.id)!==p||room.matchState==='ended')return;
       room.emitEffect({kind:'hero_area',visual:'swain_r',x:p.x,y:p.y,radius:RP.radius,color:p.themeColor.light});
       for(const target of enemiesInRadius(room,p,p.x,p.y,RP.radius)){
+        if(!p.alive||p.heroState!==state||room.getUnit(p.id)!==p)return;
         applyDamage(room,p,target,RP.burstDamage[rank],'magic','skill');
+        if(!p.alive||p.heroState!==state||room.getUnit(p.id)!==p)return;
         if(target.alive)applyCC(room,target,'slow',RP.burstSlowDuration,RP.burstSlowPct,p.id);
       }
     },
@@ -218,6 +222,7 @@ export const swainKit: HeroKit = {
     // Fully derived on every recompute, never increment existing stats.
     stats.maxHp+=soulCount(p)*P.params.maxHpPerSoul;
   },
+  onAttack(_room,p){if((p.heroState.rRemaining??0)>0)return {visual:'swain_r_aa'};},
   onTakedown(room,p){
     // Kills and assists already contribute to soulCount through their shared
     // authoritative counters. This event supplies only the one-time healing.

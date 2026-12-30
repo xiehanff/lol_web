@@ -125,12 +125,12 @@ function firstE(room:GameRoomContext,p:PlayerEntity,rank:number):boolean {
   activatePassive(p);
   p.heroState.leeArtE=1;
   clearE(p);
-  const damage=E.damage[rank]+p.stats.bonusAd*E.bonusAdRatio;
+  const damage=E.damage[rank]+p.stats.bonusAd*E.bonusAdRatio,life=p.heroState;
   for(const target of enemiesInRadius(room,p,p.x,p.y,E.range)){
     applyDamage(room,p,target,damage,'magic','skill');
-    if(target.alive)p.heroMarks.set(target.id,room.time+E.recastWindow);
+    if(target.alive&&p.alive&&p.heroState===life)p.heroMarks.set(target.id,room.time+E.recastWindow);
   }
-  if(p.heroMarks.size>0)p.heroState.leeERemaining=E.recastWindow;
+  if(p.alive&&p.heroState===life&&p.heroMarks.size>0)life.leeERemaining=E.recastWindow;
   room.emitEffect({kind:'hero_area',visual:'leesin_e',x:p.x,y:p.y,radius:E.range,color:p.themeColor.light});
   return true;
 }

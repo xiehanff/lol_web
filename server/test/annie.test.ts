@@ -54,7 +54,7 @@ test('Annie W charged stun hits cone targets only, and E shields ally without co
   const reflected = inside.hp;
   assert.ok(reflected < before);
   applyDamage(room, inside, ally, 6, 'physical', 'aa');
-  assert.equal(inside.hp, reflected, 'Each attacker can trigger the same shield only once');
+  assert.ok(inside.hp<reflected,'Every hit while the shield survives reflects');
   assert.ok(executeCast(room, p, 'W', inside.x, inside.y));
   assert.equal(p.heroState.annieStacks, 0);
   assert.equal(inside.ccHardType, 'stun');
@@ -79,4 +79,30 @@ test('Annie R applies charged AoE and creates a timed autonomous summon', () => 
   assert.ok(target.hp < afterLanding, 'Tibbers should deal burn or attack damage autonomously');
   annieKit.reset?.(p);
   assert.equal(p.heroState.annieStacks, 4);
+});
+
+test('Annie E reflects every actual mitigated hit, including skills, until its shield breaks',()=>{
+  const room=new GameRoom(),p=player(room,'annie','blue',3000),enemy=player(room,'vayne','red',3100);
+  assert.ok(executeCast(room,p,'E',p.x,p.y,p.id));
+  const before=enemy.hp,own=p.hp;
+  const a=applyDamage(room,enemy,p,10,'physical','aa');
+  const b=applyDamage(room,enemy,p,15,'magic','skill');
+  assert.ok(Math.abs(before-enemy.hp-a-b)<1e-6);
+  assert.equal(p.hp,own);assert.ok(p.shields.length);
+  const prior=enemy.hp,c=applyDamage(room,enemy,p,100,'true','skill');
+  assert.equal(c,100);assert.ok(Math.abs(prior-enemy.hp-100)<1e-6);assert.equal(p.shields.length,0);assert.ok(p.hp<own);
+  const after=enemy.hp;applyDamage(room,enemy,p,10,'true','skill');assert.equal(enemy.hp,after);
+});
+
+test('Annie E does not reflect reflected damage, multiply overlapping shields, or reflect after expiry',()=>{
+  const room=new GameRoom(),p=player(room,'annie','blue',3000),enemy=player(room,'annie','red',3100);
+  assert.ok(executeCast(room,p,'E'));p.cooldowns.E=0;assert.ok(executeCast(room,p,'E'));
+  assert.ok(executeCast(room,enemy,'E'));
+  const before=enemy.shields[0].amount;
+  applyDamage(room,enemy,p,10,'true','skill');
+  assert.equal(enemy.shields[0].amount,before-10);
+  assert.equal(p.shields.reduce((n,s)=>n+s.amount,0),110);
+  for(const s of p.shields)s.remaining=0;
+  const after=enemy.shields[0].amount;
+  applyDamage(room,enemy,p,10,'true','skill');assert.equal(enemy.shields[0].amount,after);
 });

@@ -10,7 +10,7 @@ export interface ShieldEntry {
   magicOnly?:boolean;
   blocksControl?:boolean;
   amount: number;
-  reflect?:{sourceId:string;damage:number;hitIds:Set<string>};
+  reflect?:{sourceId:string;ratio:number};
   contributorId?:string;
   remaining: number; // Infinity for persistent until broken (Malphite passive)
 }
@@ -271,6 +271,7 @@ export type CombatUnit = PlayerEntity | MinionEntity | StructureEntity;
 
 export interface ProjectileEntity {
   visualLaunch?:import('./protocol.js').ProjectileLaunch;
+  visualHeight?:number;
   followEpoch?:number|null;
   ownerLife?:PlayerEntity['heroState'];
   id: string;

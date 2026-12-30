@@ -31,6 +31,6 @@ test('Active area warnings and vision retain visual energy without an exact peri
   const q=record();assert.ok(draw(q.ctx,{...z,visual},.3),visual);assert.equal(exactEdge(q.strokes,z.radius),false,visual);assert.equal(q.dashes.length,0,visual);assert.ok(q.stops.some(s=>s[1]==='transparent'),visual);
  }
  for(const visual of ['swain_w','swain_r']){
-  const q=record();assert.ok(drawSwainV2Zone({animClock:.3} as GameRenderer,q.ctx,{...z,visual}));assert.equal(exactEdge(q.strokes,z.radius),false);assert.equal(q.dashes.length,0);assert.ok(q.stops.some(s=>s[1]==='transparent'));
+  const q=record();assert.ok(drawSwainV2Zone({animClock:.3} as GameRenderer,q.ctx,{...z,visual}));assert.equal(exactEdge(q.strokes,z.radius),false);if(visual==='swain_r')assert.ok(!q.strokes.some(path=>path.some(a=>Array.isArray(a)&&a[0]==='arc')),'R must not paint perimeter arcs');assert.equal(q.dashes.length,0);assert.ok(q.stops.some(s=>s[1]==='transparent'));
  }
 });

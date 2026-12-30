@@ -5,8 +5,8 @@
   "baseStats": {
     "radius": 26,
     "ms": 325,
-    "hp": 650,
-    "hpPerLv": 132,
+    "hp": 715,
+    "hpPerLv": 145,
     "mp": 267,
     "mpPerLv": 40,
     "hpRegen": 7.5,
@@ -16,7 +16,13 @@
     "armor": 38,
     "armorPerLv": 5.2,
     "mr": 32,
-    "mrPerLv": 2.8
+    "mrPerLv": 2.8,
+    "lateGrowth": {
+      "afterLevel": 11,
+      "hpPerLevel": 45,
+      "armorPerLevel": 2,
+      "mrPerLevel": 2.5
+    }
   },
   "basicAttack": {
     "range": 66,

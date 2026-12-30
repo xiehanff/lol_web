@@ -1,3 +1,4 @@
+import {instantArtCast} from './instantArtCast.js';
 import {canTurretTarget} from './worldVisibility.js';
 import {projectileEnds,projectileForTeam,snapshotProjectile,pendingProjectileEnds,markProjectileEndsSent} from './projectileTimeline.js';
 import {castBlocksWalking,preservesWalkOnCast} from './castMobility.js';
@@ -236,9 +237,11 @@ export function broadcastSnapshots(ctx: GameRoom): void {
           radius: p.radius,
           animTimer: p.animTimer,
           ranged:!!basicAttackOf(p.championId).projectile,untargetable:isUntargetable(p),resourceType:resourceTypeOf(p.championId),deathVisual:!p.alive&&!p.trainingDummy&&p.respawnTimer>respawnSeconds(p.level)-2,
+          attackEmpowered:p.anim==='attack'&&p.animTimer>0?!!p.aaEmpoweredSnapshot:undefined,
           attackPhase: p.anim === 'attack' && p.animTimer > 0 ? (p.aaWindup > 0 ? 'windup' : p.animTimer > basicAttackOf(p.championId).animationSeconds*.32 ? 'attack' : 'recover') : undefined,
           castSkill: p.anim === 'cast' ? p.castSkill : undefined,
           dashKind: p.dash?.kind,
+          tryndESpin:p.championId==='tryndamere'&&p.dash?.kind==='hero_dash'&&!p.dash.targetId||undefined,
           ...(p.championId==='leesin'&&p.dash?.kind==='hero_dash'?{leeArtAction:p.heroState.leeArtDash===2?'dashW' as const:'dashQ' as const}:p.championId==='leesin'&&p.anim==='cast'&&p.castSkill==='E'&&p.heroState.leeArtE===2?{leeArtAction:'castE2' as const}:{}),
           dashAngle: p.dash ? (p.dash.targetId ? p.facing : Math.atan2(p.dash.dirY,p.dash.dirX)) : undefined,
           dashProgress: p.dash ? Math.min(1,p.dash.traveled / Math.max(1,p.dash.maxDist)) : undefined,
@@ -303,6 +306,8 @@ export function broadcastSnapshots(ctx: GameRoom): void {
           viEAttack: p.championId==='vi'&&p.anim==='attack'&&p.animTimer>0&&p.aaEmpoweredSnapshot||undefined,
           syndraArtCast:p.championId==='syndra'&&p.alive&&(p.heroState.syndraArtUntil??0)>ctx.time?{skill:(['Q','W','E','R'] as const)[(p.heroState.syndraArtCode??1)-1],facing:p.heroState.syndraArtFacing??p.facing}:undefined,
           lucianQArtFacing:p.championId==='lucian'&&p.alive&&(p.heroState.lucianQArtUntil??0)>ctx.time?p.heroState.lucianQArtFacing:undefined,
+          luxRArtFacing:p.championId==='lux'&&p.alive&&(p.heroState.luxRArtUntil??0)>ctx.time?p.heroState.luxRArtFacing:undefined,
+          instantArtCast:instantArtCast(p,ctx.time),
           veigarArtCast:p.championId==='veigar'&&p.alive&&(p.heroState.veigarArtUntil??0)>ctx.time?{skill:(['Q','W','E','R'] as const)[(p.heroState.veigarArtCode??1)-1],facing:p.heroState.veigarArtFacing??p.facing}:undefined,
           blitzEAttack: p.championId==='blitzcrank'&&p.anim==='attack'&&p.animTimer>0&&p.aaEmpoweredSnapshot||undefined,
           viWAsBuff: Number(p.viWAsBuffTimer.toFixed(1)),

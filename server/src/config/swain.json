@@ -79,7 +79,7 @@
         "delay": 1.25,
         "damage": [80, 115, 150, 185, 220],
         "slowPct": [0.3, 0.35, 0.4, 0.45, 0.5],
-        "slowDuration": 1.5,
+        "slowDuration": 2.5,
         "revealDuration": 2.5,
         "minionDamageRatio": 0.5,
         "castSeconds": 0.18
@@ -135,7 +135,7 @@
         "maxMinionHealTargets": 4,
         "burstDamage": [115, 170, 225],
         "burstSlowPct": 0.4,
-        "burstSlowDuration": 1.25,
+        "burstSlowDuration": 2.25,
         "castSeconds": 0.12
       },
       "display": {

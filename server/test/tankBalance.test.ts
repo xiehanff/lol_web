@@ -7,14 +7,15 @@ import {CHAMPIONS,FARM_GROWTH,growthOf,type ChampionId} from '../src/champions.j
 import {growthPoints} from '../src/growthStats.js';
 
 const tanks={
-  braum:{base:670,perLevel:134,perPoint:34},
-  leona:{base:650,perLevel:130,perPoint:33},
-  maokai:{base:660,perLevel:128,perPoint:33},
-  blitzcrank:{base:650,perLevel:132,perPoint:33},
-  malphite:{base:644,perLevel:132,perPoint:36},
+  braum:{base:737,perLevel:147,perPoint:34},
+  leona:{base:715,perLevel:143,perPoint:33},
+  maokai:{base:726,perLevel:141,perPoint:33},
+  blitzcrank:{base:715,perLevel:145,perPoint:33},
+  malphite:{base:708,perLevel:145,perPoint:36},
 } as const;
 const tankIds=Object.keys(tanks) as (keyof typeof tanks)[];
-const levels=[3,6,11,18] as const;
+const levels=[3,6,11,12,18] as const;
+const lateLevels=(lv:number)=>Math.max(0,lv-11);
 
 function player(id:ChampionId){
   const room=new GameRoom(),ws={readyState:1,send(){}} as unknown as WebSocket,pid=room.handleConnect(ws);
@@ -25,7 +26,7 @@ function player(id:ChampionId){
   return {room,p};
 }
 
-test('tanks gain more health per level without changing starting HP or participation awards',()=>{
+test('tanks gain ~10% base and linear HP; after level 11 retain +45 HP, +2 armor and +2.5 MR per level',()=>{
   for(const id of tankIds){
     const expected=tanks[id],{room,p}=player(id);
     assert.equal(CHAMPIONS[id].hp,expected.base);
@@ -33,7 +34,9 @@ test('tanks gain more health per level without changing starting HP or participa
     assert.equal(growthOf(id).perKill.maxHp,expected.perPoint);
     for(let level=1;level<=18;level++){
       p.level=level;computeStats(p,room);
-      assert.equal(p.stats.maxHp,expected.base+expected.perLevel*(level-1),id+' at level '+level);
+      assert.equal(p.stats.maxHp,expected.base+expected.perLevel*(level-1)+45*lateLevels(level),id+' at level '+level);
+      assert.equal(p.stats.armor,CHAMPIONS[id].armor+CHAMPIONS[id].armorPerLv*(level-1)+2*lateLevels(level));
+      assert.equal(p.stats.mr,CHAMPIONS[id].mr+CHAMPIONS[id].mrPerLv*(level-1)+2.5*lateLevels(level));
     }
   }
 });
@@ -44,7 +47,7 @@ test('equal-level tanks have a distinct health advantage over the strongest figh
     const {room,p}=player(id);
     for(const level of levels){
       p.level=level;fighter.p.level=level;computeStats(p,room);computeStats(fighter.p,fighter.room);
-      const minimumLead=level===3?9:level===6?60:level===11?140:250;
+      const minimumLead=level===3?90:level===6?175:level<=12?300:800;
       assert.ok(p.stats.maxHp-fighter.p.stats.maxHp>=minimumLead,id+' at level '+level);
     }
   }
@@ -66,7 +69,7 @@ test('weighted participation and farming still add only their existing health re
         Object.assign(p,counters);
         assert.ok(Math.abs(growthPoints(p)-points)<1e-9);
         computeStats(p,room);
-        const base=expected.base+expected.perLevel*(level-1);
+        const base=expected.base+expected.perLevel*(level-1)+45*lateLevels(level);
         const farm=(20+2*3)*FARM_GROWTH.maxHp;
         assert.equal(p.stats.maxHp,Math.round(base+farm+points*expected.perPoint),id+' at level '+level+' / '+points+' points');
       }

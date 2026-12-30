@@ -19,7 +19,7 @@
     "mrPerLv": 2.25
   },
   "basicAttack": {
-    "range": 64,
+    "range": 69,
     "ad": 65,
     "adPerLv": 3.8,
     "as": 0.625,
@@ -68,20 +68,20 @@
         "empowerDuration": 4,
         "bonusRange": 12,
         "bonusDmg": [
-          30,
-          47,
-          64,
-          81,
-          98
+          40.32,
+          63.17,
+          86.02,
+          108.86,
+          131.71
         ],
-        "adRatio": 0.4,
-        "silenceDuration": 1.5
+        "adRatio": 0.54,
+        "silenceDuration": 2
       },
       "display": {
         "name": "致命打击",
         "shortDesc": "解除减速并加速，重置普攻后强化一击沉默",
         "details": "立即移除当前移速减速，提升{pct:speedPct}移动速度，并重置普攻。下一次普通攻击额外伤害并沉默敌方英雄{silenceDuration}s；强化有效{empowerDuration}s，额外射程{bonusRange}。",
-        "stats": "CD {cd}s | 加速时长 {speedDuration}s | 附伤 {bonusDmg} + {pct:adRatio} AD",
+        "stats": "CD {cd}s | 加速时长 {speedDuration}s | 附伤 {bonusDmg} + {pct:adRatio} AD | 沉默 {silenceDuration}s",
         "castType": "self"
       }
     },
@@ -132,13 +132,13 @@
         "tickCount": 6,
         "cancelAfter": 0.75,
         "dmgPerTick": [
-          16,
-          20,
-          24,
-          28,
-          32
+          17.92,
+          22.4,
+          26.88,
+          31.36,
+          35.84
         ],
-        "adRatio": 0.24,
+        "adRatio": 0.269,
         "nearestBonusPct": 0.25
       },
       "display": {
@@ -160,9 +160,9 @@
         ],
         "range": 165,
         "damage": [
-          125,
-          200,
-          275
+          140,
+          224,
+          308
         ],
         "missingHpRatio": [
           0.18,

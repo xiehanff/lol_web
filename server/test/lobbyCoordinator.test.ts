@@ -440,3 +440,34 @@ test('unsupported binary frames consume the same rate-limit budget as text',asyn
  const [code]=await closed;
  assert.equal(code,1013);assert.equal(lobby.playerCount,0);
 });
+
+test('online roster tracks established sessions, nicknames, disconnects, and resumed guests exactly once',async t=>{
+  const {lobby,client}=await fixture(t);
+  const {c:a,welcome:wa}=await client(),before=a.messages.length;
+  const {c:b,welcome:wb}=await client();
+  assert.deepEqual(wb.onlinePlayers,[{guestId:wa.guestId,username:wa.username},{guestId:wb.guestId,username:wb.username}]);
+  lobby.sweep();
+  await a.next('online_players',before,m=>m.players.length===2);
+  const renamed=a.messages.length;
+  await b.next('guest_updated',b.send({type:'guest_name',username:'在线测试'}));
+  lobby.sweep();
+  const roster=await a.next('online_players',renamed,m=>m.players.some((p:any)=>p.username==='在线测试'));
+  assert.deepEqual(roster.players[1],{guestId:wb.guestId,username:'在线测试'});
+  assert.ok(!JSON.stringify(roster).includes(wb.resumeToken));
+  // A connected guest remains online even inside a private training room.
+  await b.state(b.send({type:'room_create',training:true}),r=>!!r?.training);
+  const from=a.messages.length;
+  await b.close();await until(()=>lobby.playerCount===1,'player disconnected');
+  lobby.sweep();
+  await a.next('online_players',from,m=>m.players.length===1);
+  const resumedFrom=a.messages.length;
+  const {c:resumed,welcome:wr}=await client(wb.resumeToken);
+  assert.equal(wr.guestId,wb.guestId);
+  lobby.sweep();
+  await a.next('online_players',resumedFrom,m=>m.players.length===2&&m.players[1].username==='在线测试');
+  const replaced=once(resumed.ws,'close');
+  const {welcome:replacement}=await client(wb.resumeToken);
+  await replaced;
+  assert.equal(replacement.onlinePlayers.length,2);
+  assert.equal(replacement.onlinePlayers.filter((p:any)=>p.guestId===wb.guestId).length,1);
+});

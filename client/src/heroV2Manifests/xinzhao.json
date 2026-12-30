@@ -1,7 +1,7 @@
 {
   "id": "xinzhao",
   "columns": 12,
-  "revision": "3",
+  "revision": "4-axis",
   "poses": {
     "idle": 0,
     "windup": 1,

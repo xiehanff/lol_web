@@ -5,7 +5,7 @@ import { GameRoom } from '../src/gameRoom.js';
 import lux from '../src/config/lux.json' with {type:'json'};
 import { executeCast } from '../src/skills.js';
 import { DT, BRIDGE_TOP } from '../src/constants.js';
-import { abilitySnapshot } from '../src/heroRuntime.js';
+import { abilitySnapshot,findZone,updateAbilityRuntime } from '../src/heroRuntime.js';
 import { applyDamage } from '../src/combat.js';
 import { getSkillGeometry,type ChampionId } from '../src/champions.js';
 import type { PlayerEntity } from '../src/types.js';
@@ -221,25 +221,58 @@ test('Lux R reduces late-game artillery uptime without changing early cooldown o
 });
 
 
-test('Lux R uses doubled range and further 10% narrower hit corridor for the aim, telegraph and impact',()=>{
-  const room=new GameRoom(),p=player(room,'lux','blue',2600,560);
-  const params=lux.skills.R.params;
+test('Lux R keeps range and corridor width while damage follows the committed muzzle-to-cursor ray',()=>{
+  const room=new GameRoom(),p=player(room,'lux','blue',2600,560),params=lux.skills.R.params;
   assert.equal(params.range,1300);assert.equal(params.corridorRadius,36.45);
   const geometry=getSkillGeometry('lux','R')!;
   assert.equal(geometry.range,1300);assert.equal(geometry.corridorRadius,36.45);
-  const far=player(room,'vayne','red',p.x+1100,560);
-  const inside=player(room,'vayne','red',3000,560);
-  inside.y=560+params.corridorRadius+inside.radius-1;
-  const outside=player(room,'vayne','red',3000,560);
-  outside.y=560-params.corridorRadius-outside.radius-1;
-  const beyond=player(room,'vayne','red',p.x+params.range+80,560);
+  const cursor={x:2800,y:560};
+  assert.ok(executeCast(room,p,'R',cursor.x,cursor.y));
+  const guide=room.effects.find(e=>e.visual==='lux_r'&&e.telegraph)!;
+  assert.ok(guide&&guide.x2!==undefined&&guide.y2!==undefined);
+  const dx=guide.x2-guide.x,dy=guide.y2-guide.y,len=Math.hypot(dx,dy);
+  assert.ok(Math.abs((cursor.x-guide.x)*dy-(cursor.y-guide.y)*dx)/len<1e-6);
+  assert.ok(Math.abs(Math.hypot(guide.x2-p.x,guide.y2-p.y)-params.range)<1e-6);
+  assert.equal(guide.radius,36.45);
+  const at=(d:number,side:number)=>({x:guide.x+dx/len*d-dy/len*side,y:guide.y+dy/len*d+dx/len*side});
+  const target=(d:number,side:number)=>{const pos=at(d,side);return player(room,'vayne','red',pos.x,pos.y);};
+  const far=target(1100,0),inside=target(400,params.corridorRadius+22-1),outside=target(400,-(params.corridorRadius+22+1)),beyond=target(len+80,0);
   const farHp=far.hp,insideHp=inside.hp,outsideHp=outside.hp,beyondHp=beyond.hp;
-  assert.ok(executeCast(room,p,'R',2800,560));
-  const guide=room.effects.find(e=>e.visual==='lux_r'&&e.telegraph);
-  assert.ok(guide);assert.equal(guide.x2,p.x+1300);assert.equal(guide.y2,p.y);assert.equal(guide.radius,36.45);
   for(let i=0;i<Math.ceil(params.castSeconds/DT)+2;i++)room.step(DT,false);
-  const impact=room.effects.find(e=>e.visual==='lux_r'&&!e.telegraph);
-  assert.ok(impact);assert.equal(impact.x2,guide.x2);assert.equal(impact.y2,guide.y2);assert.equal(impact.radius,guide.radius);
-  assert.ok(far.hp<farHp);assert.ok(inside.hp<insideHp);
-  assert.ok(outside.hp>=outsideHp);assert.ok(beyond.hp>=beyondHp);
+  const impact=room.effects.find(e=>e.visual==='lux_r'&&!e.telegraph)!;
+  assert.ok(impact);assert.deepEqual([impact.x,impact.y,impact.x2,impact.y2,impact.radius],[guide.x,guide.y,guide.x2,guide.y2,guide.radius]);
+  assert.equal(p.heroState.luxRArtFacing,0);assert.ok(p.heroState.luxRArtUntil>room.time);
+  assert.ok(far.hp<farHp);assert.ok(inside.hp<insideHp);assert.ok(outside.hp>=outsideHp);assert.ok(beyond.hp>=beyondHp);
+});
+
+
+test('Lux R charge is internal for both teams while committed public warning and beam remain',()=>{
+  const room=new GameRoom(),p=player(room,'lux','blue',3000),enemy=player(room,'vayne','red',3200);
+  const hp=enemy.hp;assert.ok(executeCast(room,p,'R',3400,560));
+  assert.ok(findZone(room,p,'lux_r_charge'));
+  for(const team of ['blue','red'] as const)assert.ok(!abilitySnapshot(room,team).zones.some(z=>z.visual==='lux_r_charge'));
+  const warning=room.effects.find(e=>e.visual==='lux_r'&&e.telegraph);assert.ok(warning);
+  updateAbilityRuntime(room,lux.skills.R.params.castSeconds);
+  assert.ok(room.effects.some(e=>e.visual==='lux_r'&&!e.telegraph));assert.ok(enemy.hp<hp);
+});
+
+test('Lux delayed E stops later damage and marks when an Annie shield reflects a lethal hit',()=>{
+  const room=new GameRoom(),p=player(room,'lux','blue',3000),annie=player(room,'annie','red',3200),other=player(room,'vayne','red',3225);
+  p.hp=1;assert.ok(executeCast(room,annie,'E',annie.x,annie.y,annie.id));
+  const otherHp=other.hp;
+  assert.ok(executeCast(room,p,'E',3210,560));updateAbilityRuntime(room,1);
+  assert.ok(executeCast(room,p,'E',3210,560));
+  assert.equal(p.alive,false);assert.equal(other.hp,otherHp);assert.equal(p.heroMarks.size,0);
+});
+
+test('Lux R passive reflection stops primary beam damage and later victims after owner death',()=>{
+  const room=new GameRoom(),p=player(room,'lux','blue',3000),annie=player(room,'annie','red',3200),other=player(room,'vayne','red',3400);
+  p.hp=1;assert.ok(executeCast(room,annie,'E',annie.x,annie.y,annie.id));
+  p.heroMarks.set(annie.id,room.time+lux.skills.P.params.duration);
+  const missingHp=annie.stats.maxHp-annie.hp,otherHp=other.hp;
+  assert.ok(executeCast(room,p,'R',3600,560));updateAbilityRuntime(room,lux.skills.R.params.castSeconds);
+  assert.equal(p.alive,false);assert.equal(other.hp,otherHp);
+  assert.equal(annie.stats.maxHp-annie.hp,missingHp,'only the mark was absorbed (kill XP may increase max HP); beam must not also hit');
+  assert.ok(annie.shields.some(s=>s.reflect&&s.amount>0));
+  assert.equal(p.heroMarks.size,0);
 });

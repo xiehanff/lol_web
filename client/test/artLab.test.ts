@@ -41,3 +41,13 @@ test('pose clips preserve actual runtime poses and slow motion/step timing',()=>
   assert.ok(clipsFor('xinzhao').some(c=>c.frames.includes('castWThrust')));
   assert.ok(clipsFor('swain').some(c=>c.frames.includes('demonWalk1')));
 });
+
+test('Vayne R has separate inspection clips for stance, gait, bolt attack, roll and activation',()=>{
+  const clips=clipsFor('vayne');
+  const rWalk=clips.find(c=>c.label==='R 重弩移动')!;
+  assert.deepEqual(rWalk.frames,['vayneRWalk1','vayneRWalk2','vayneRWalk3','vayneRWalk4']);
+  assert.deepEqual(clips.find(c=>c.label==='R 重弩待机')!.frames,['vayneRIdle']);
+  assert.ok(clips.find(c=>c.label==='R 重弩普攻')!.frames.includes('vayneRAttack'));
+  assert.ok(clips.find(c=>c.label==='R 重弩 Q 翻滚')!.frames.includes('vayneRDashQ'));
+  assert.ok(clips.find(c=>c.label==='R 开启')!.frames.includes('vayneRCastR'));
+});

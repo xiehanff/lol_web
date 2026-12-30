@@ -119,7 +119,7 @@ test('Lucian E caps movement by range, clips map edge, rejects completely blocke
 });
 test('Lucian R preserves fixed direction while moving, finite shots, each intercepts one target',()=>{
   const room=new GameRoom(),p=player(room,'lucian','blue',3000);
-  const blocker=player(room,'vayne','red',3190,LANE_Y+R.corridorRadius+21);
+  const blocker=player(room,'vayne','red',3190,LANE_Y);
   const behind=player(room,'vi','red',3300);
   blocker.hp=100000;behind.hp=100000;
   assert.ok(executeCast(room,p,'R',3650,LANE_Y));
@@ -131,7 +131,7 @@ test('Lucian R preserves fixed direction while moving, finite shots, each interc
   for(let t=0;t<R.duration;t+=DT)lucianKit.tick!(room,p,DT);
   const shots=abilitySnapshot(room,'blue').projectiles;
   assert.equal(shots.length,R.bulletCount[0]);assert.equal(p.heroState.lucianREmitted,R.bulletCount[0]);
-  assert.ok(shots.every(s=>s.visual==='lucian_r'&&s.radius===R.corridorRadius&&s.vx>0&&Math.abs(s.vy)<1e-6));
+  assert.ok(shots.every(s=>s.visual==='lucian_r'&&s.radius===R.corridorRadius&&s.vx>0&&Math.abs(s.vx-shots[0].vx)<1e-6&&Math.abs(s.vy-shots[0].vy)<1e-6));
   assert.equal(getSkillGeometry('lucian','R')?.corridorRadius,R.corridorRadius);
   lucianKit.tick!(room,p,1);
   assert.equal(abilitySnapshot(room,'blue').projectiles.length,R.bulletCount[0]);
@@ -186,7 +186,7 @@ test('Lucian R permits E reposition and snapshot aim remains fixed; Q/W are bloc
   assert.equal(lucianKit.skillState!(p,'R').aimAngle,angle);
   lucianKit.tick!(room,p,.5);
   const shots=abilitySnapshot(room,'blue').projectiles;
-  assert.ok(shots.length>1&&shots.every(s=>s.vx>0&&Math.abs(s.vy)<1e-6));
+  assert.ok(shots.length>1&&shots.every(s=>s.vx>0&&Math.abs(s.vx-shots[0].vx)<1e-6&&Math.abs(s.vy-shots[0].vy)<1e-6));
 });
 test('Lucian R charm and death cancel remaining volleys, and death clears armed state',()=>{
   for(const kind of ['charm','death'] as const){

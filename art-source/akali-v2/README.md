@@ -1,10 +1,17 @@
-# 阿卡丽 V2 候选资源
+# Akali V2 crouch redraw
 
-- 生成：2026-12-29，内置 Image Generation 四次，未调用外部 API。
-- combat.png：黑色高马尾与面罩、绿衣、两把不同兵器（镰形 kama、苦无），四向待机/前摇/挥斩/收招。
-- walk.png：参考 combat，每向接触/抬膝/另一脚接触/抬膝；不用整体平移补帧。
-- skills.png：同一参考，Q 投掷、W 投烟丸、E 后翻、R 冲斩；W 手持烟丸符合投放动作。
-- extra-passive.png：参考 combat，仅将双刃改成翠绿亮边；四向四个强化普攻动作。
-- 构建：`uv run --with pillow python scripts/build-hero-v2-sprites.py akali`，四向 16 列共 64 帧，64px 原生图；manifest 登记强化帧与位移。
-- QC：左向 E 伸腿一帧需向右注册 3px 保留完整轮廓。走路各方向四帧全部不同；技能画面不直接决定命中。
-- 当前为待 Hax 验收候选，未提交/推送。实战确认 Q、被动圆环与强化/消耗、W 烟雾、E 弹道和二段、R 命中。强化移动通过现有被动 aura 指示，独立强化贴图覆盖待机与普攻动作。
+All normal and empowered frames are re-authored around a low ready stance. Olive cloth, charcoal/plum hair and trousers, shoulder tattoos, silver kama (right hand), and a smaller kunai (left hand) are consistent through idle, attack and locomotion. Passive uses the registered normal combat silhouette with a jade weapon treatment instead of switching anatomy/pose.
+
+Sources:
+- `crouch-combat.png`: idle, windup, attack, recover, down/right/up/left.
+- `crouch-walk.png`: front alternating contact/passing steps.
+- `crouch-walk-refined.png`: revised side and rear steps, consistent hand ownership.
+- `crouch-skills.png`: Q/W/E/R with authored rear row hand correction.
+- `crouch-throw.png`: refined four-direction E pose.
+- `crouch-down-throws.png` and `crouch-up-throws.png`: orthogonal Q/E foreshortened chest/high-center weapon poses. They replace the original front/back Q/E cells so the weapon tip does not point toward the feet or sideways.
+
+Rebuild: `uv run --with pillow python scripts/build-akali-crouch-atlas.py`.
+
+The atlas is 16 columns × 4 directions, 64 logical pixels, a native 256px detail cell (4096×1024) and 128px fallback cell (2048×512). Independent PNG sources remain intact; extraction assigns connected alpha regions and drops isolated chromatic fringe. One shared registration scale is used for main sheets, with a fixed ground pivot and measured orthogonal cast corrections. No gameplay stats, skill radius, cooldown, or collision rules changed here.
+
+Actual room checks use an isolated art-lab; logs and real screenshot paths are recorded in qa.json. Never instrument a live checkout for QA.

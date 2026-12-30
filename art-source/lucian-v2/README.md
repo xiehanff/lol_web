@@ -1,10 +1,8 @@
-# 卢锡安 V2 重新绘制稿
+# Lucian · coherent chibi gunslinger
+New four-direction combat, natural walking and skill art for the same gray-blue coat, dark skin, silver twin relic pistols. Idle and walk both visibly hold the guns upright toward the sky; ordinary attack is a centered parallel two-gun pose; Q/W independent single-gun poses, E low dash, R sustained dual-gun firing. Front and rear muzzle axes are now central instead of sideways, no baked effects.
 
-依照 2026-12-29 Hax 反馈，弃用旧暖白风衣及背景残留原稿，内置 Image Generation 重新生成全套三张 RGBA 透明原稿。使用同源新色稿作为身份参考，不执行旧图抠白或重新染色。灰蓝白冷色风衣、深色护甲、双枪、发型与脸部辨识度一致。
-
-- `combat.png`：四方向，待机双脚落地、普攻前摇、命中、收招。
-- `walk.png`：四方向每方向四张实绘接地和过步动作，风衣随步态摆动。
-- `skills.png`：四方向，Q 瞄准、W 抬枪、E 低姿突进、R 双枪持续扫射。
-- 原稿全部具备真实 alpha 通道，空背景直接透明；正常导图只做既有图集注册与缩放，不对旧图进行阈值抠图。48 张原始关键帧，128px 常规图集和 256px 无损高清图集。各张原稿在深色底上逐帧核验，保持角色逻辑尺寸与技能数值不变。
-- 生成提示词：严格 4×4 网格、下右上左四方向、冷灰蓝白风衣、深色护甲、双银枪、真实透明负空间及不得有白边/底色；战斗和技能按上述姿态列分别生成，同源风格重绘。使用内置 Image Generation，不调用外部付费 API。
-- 重新导出：`python scripts/build-hero-v2-sprites.py lucian`；全量高清可运行 `python scripts/build-all-hero-v2-sprites.py --detail`。
+Rebuild `python3 scripts/marksman-redraw-atlas.py lucian` (Pillow). 64px logical cell, 92 world sprite size at 2.55 scale. Measurements from 320px inspection grid:
+- AA: down (139,166)/(186,166), right (307,132)/(295,155), up (146,31)/(181,31), left (19,141)/(41,163).
+- Q: down (135,135), right (280,129), up (188,15), left (7,131).
+- W: down (123,138), right (259,125), up (195,23), left (36,134).
+- R/P empowered dual shot: down (121,150)/(195,150), right (287,133)/(282,159), up (139,18)/(182,18), left (29,132)/(31,158).

@@ -10,6 +10,7 @@ const passive=P.params,q=Q.params,w=W.params,e=E.params,r=R.params;
 const state=(p:PlayerEntity,key:string)=>p.heroState[key]??0;
 const rocket=(p:PlayerEntity)=>p.ranks.Q>0&&state(p,'jinxRocket')>0&&p.mp>=q.rocketMana;
 const GOLD='#ffb05b';
+const ZAP_RELEASE_ART_SECONDS=.12;
 
 function activatePassive(room:GameRoomContext,p:PlayerEntity):void{
   if(!p.alive)return;
@@ -29,6 +30,7 @@ function clearZap(p:PlayerEntity):void{
 function zap(room:GameRoomContext,p:PlayerEntity,angle:number,rank:number,damage:number):void{
   const tx=p.x+Math.cos(angle)*w.range,ty=p.y+Math.sin(angle)*w.range;
   p.facing=angle;
+  p.heroState.jinxZapReleaseArt=ZAP_RELEASE_ART_SECONDS;
   launchLine(room,p,{
     tx,ty,range:w.range,aimDistance:p.heroState.jinxZapAimDistance,radius:w.corridorRadius,speed:w.missileSpeed,visual:'jinx_w',maxHits:1,
     onHit(target){
@@ -87,10 +89,10 @@ function castRocket(room:GameRoomContext,p:PlayerEntity,tx:number,ty:number,rank
 
 export const jinxKit:HeroKit={
   reset(p){
-    for(const name of ['jinxRocket','jinxStacks','jinxStackTimer','jinxExcited','jinxMoveTimer','jinxZap'])p.heroState[name]=0;
+    for(const name of ['jinxRocket','jinxStacks','jinxStackTimer','jinxExcited','jinxMoveTimer','jinxZap','jinxZapReleaseArt'])p.heroState[name]=0;
   },
   tick(room,p,dt){
-    for(const name of ['jinxStackTimer','jinxExcited','jinxMoveTimer'])p.heroState[name]=Math.max(0,state(p,name)-dt);
+    for(const name of ['jinxStackTimer','jinxExcited','jinxMoveTimer','jinxZapReleaseArt'])p.heroState[name]=Math.max(0,state(p,name)-dt);
     if(state(p,'jinxStackTimer')<=0)p.heroState.jinxStacks=0;
     if(p.mp<q.rocketMana)p.heroState.jinxRocket=0;
     if(state(p,'jinxZap')>0){
@@ -155,6 +157,7 @@ export const jinxKit:HeroKit={
     if(skill==='W'&&chargingZap(p))return{
       active:true,activeTimer:state(p,'jinxZap'),activeDuration:w.castSeconds,aimAngle:state(p,'jinxZapAngle'),aimDistance:state(p,'jinxZapAimDistance'),
     };
+    if(skill==='W'&&p.alive&&state(p,'jinxZapReleaseArt')>0)return{aimAngle:state(p,'jinxZapAngle')};
     return {};
   },
   cast(room,p,skill,tx,ty,rank){
@@ -170,7 +173,7 @@ export const jinxKit:HeroKit={
         if(!beginCast(p,skill,w.mana,w.cd[rank],w.castSeconds))return false;
         // Capture aim once. Both the snapshot guide and eventual projectile use it.
         p.facing=direction(p,tx,ty).angle;
-        p.heroState.jinxZap=w.castSeconds;p.heroState.jinxZapAngle=p.facing;p.heroState.jinxZapAimDistance=Math.hypot(tx-p.x,ty-p.y);
+        p.heroState.jinxZapReleaseArt=0;p.heroState.jinxZap=w.castSeconds;p.heroState.jinxZapAngle=p.facing;p.heroState.jinxZapAimDistance=Math.hypot(tx-p.x,ty-p.y);
         p.heroState.jinxZapRank=rank;p.heroState.jinxZapDamage=w.damage[rank]+p.stats.ad*w.adRatio;
         return true;
       case 'E':

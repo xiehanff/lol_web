@@ -37,7 +37,7 @@ function effectTheme(v:ActiveVfx):FxTheme{
   const theme=fxTheme(v.visual??v.kind,v.color);
   switch(v.visual){
     case 'missfortune_r':return {...theme,motif:'bullet'};
-    case 'swain_q':return {...theme,motif:'spark'};
+    case 'swain_q':case 'swain_r_q':return {...theme,motif:'spark'};
     case 'xinzhao_w':case 'pantheon_q':return {...theme,motif:'spear'};
     case 'pantheon_r':return {...theme,motif:'flame'};
     case 'blitzcrank_r':case 'blitzcrank_e':return {core:'#8fd6fb',edge:'#edfcff',motif:'spark'};

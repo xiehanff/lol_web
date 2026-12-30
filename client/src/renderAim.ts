@@ -20,8 +20,9 @@ export function drawAim(owner:GameRenderer,ctx:CanvasRenderingContext2D,authorit
   const action=owner.aimedSkill??owner.hoveredSkill;
   const ally=(authority.championId==='leesin'||authority.championId==='braum')&&action==='W'?owner.findAllyUnitAt(cursor.x,cursor.y):
     (authority.championId==='annie'||authority.championId==='morgana')&&action==='E'?owner.findAllyAt(cursor.x,cursor.y):undefined;
+  const target=owner.findEnemyAt(cursor.x,cursor.y);
   drawSkillIndicators({map:owner.map,snapshot:owner.snapshot,interp:owner.interp,cursor,
-    target:owner.findEnemyAt(cursor.x,cursor.y),ally,mouseInCanvas:owner.mouseInCanvas,
+    target,ally,mouseInCanvas:owner.mouseInCanvas,
     aimedSkill:owner.aimedSkill,hoveredSkill:owner.hoveredSkill},ctx,authority);
 }
 

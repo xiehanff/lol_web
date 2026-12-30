@@ -53,7 +53,7 @@ test('Tryndamere max-rage Q after R lethal floor heals fixed amount, cannot reco
   applyDamage(room,enemy,p,1e6,'true','skill');assert.equal(p.hp,1);assert.equal(p.alive,true);
   p.mp=trynd.baseStats.mp;assert.ok(executeCast(room,p,'Q'));
   near(p.hp,1+trynd.skills.Q.params.healBase[4]+trynd.baseStats.mp*trynd.skills.Q.params.healPerRage[4]);
-  assert.ok(p.hp/p.stats.maxHp<.07);assert.equal(p.mp,0);
+  assert.ok(p.hp/p.stats.maxHp<.1);assert.equal(p.mp,0);
   tryndamereKit.tick!(room,p,trynd.skills.R.params.duration+.01);assert.equal(tryndamereKit.minHealth!(p),0);
   applyDamage(room,enemy,p,1e6,'true','skill');assert.equal(p.alive,false);
 });

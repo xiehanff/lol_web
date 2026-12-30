@@ -1,3 +1,4 @@
+import {offsetFromRay,radialContact} from './projectileRayFixture.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { WebSocket } from 'ws';
@@ -72,7 +73,7 @@ test('Jinx W authoritative windup locks aim and movement, then fires only after 
   assert.equal(room.buildSkillState(p,'W').active,undefined);
   const projectile=abilitySnapshot(room,p.team).projectiles.find(pr=>pr.visual==='jinx_w');
   assert.ok(projectile);
-  near(projectile.vx,W.params.missileSpeed);near(projectile.vy,0);
+  near(Math.hypot(projectile.vx,projectile.vy),W.params.missileSpeed);
   for(let i=0;i<Math.ceil(W.params.range/W.params.missileSpeed/DT);i++)room.step(DT);
   assert.ok(target.hp<hp);
 });
@@ -148,8 +149,9 @@ test('Jinx R ignores minions, scales damage with distance and missing HP, splash
   spawnMinionWave(room);const m=[...room.minions.values()].find(m=>m.team==='red')!;m.x=p.x+100;m.y=p.y;
   const hpA=a.hp,hpB=b.hp,hpOff=off.hp,hpM=m.hp;
   assert.ok(executeCast(room,p,'R',p.x+R.params.range,p.y));
+  const shot=abilitySnapshot(room,p.team).projectiles.find(pr=>pr.visual==='jinx_r')!;
+  const traveled=radialContact(shot,p,a);
   advance(room,R.params.range/R.params.missileSpeed);
-  const traveled=600-a.radius-R.params.corridorRadius;
   const base=(R.params.damage[0]+p.stats.ad*R.params.adRatio)*(R.params.minDistanceMultiplier+(1-R.params.minDistanceMultiplier)*traveled/R.params.maxDamageDistance);
   near(a.hp,hpA-(base+(a.stats.maxHp-hpA)*R.params.missingHpRatio[0])*(1+p.stats.skillAmpPct)*100/(100+a.stats.armor));
   near(b.hp,hpB-base*R.params.splashDamageRatio*(1+p.stats.skillAmpPct)*100/(100+b.stats.armor));
@@ -175,4 +177,35 @@ test('Jinx P triggers from real destruction of an enemy turret she damages',()=>
   applyDamage(room,p,turret,100000,'true','aa');
   assert.equal(turret.alive,false);
   assert.equal(kit.passive!(p).active,true);
+});
+
+test('Jinx W widened by 25%: guide, actual projectile and lateral hit boundary agree',()=>{
+  for(const hit of [true,false]){
+    const room=new GameRoom(),p=player(room),target=player(room,'red');
+    room.minions.clear();room.structures.clear();
+    target.x+=350;
+
+    const hp=target.hp;
+    assert.ok(executeCast(room,p,'W',p.x+624,p.y));
+    near(room.buildSkillState(p,'W').geometry!.corridorRadius!,13.75);
+    advance(room,W.params.castSeconds+.04,p);
+    const shot=abilitySnapshot(room,p.team).projectiles.find(pr=>pr.visual==='jinx_w')!;
+    near(shot.radius,13.75);near(Math.hypot(shot.vx,shot.vy),900);offsetFromRay(shot,target,target.radius+(hit?12.5:14.25));
+    advance(room,1,p);
+    assert.equal(target.hp<hp,hit);
+  }
+});
+
+test('Jinx W release keeps pistol art briefly without holding movement or attack',()=>{
+  const room=new GameRoom(),p=player(room);
+  room.minions.clear();room.structures.clear();
+  assert.ok(executeCast(room,p,'W',p.x+W.params.range,p.y));
+  advance(room,W.params.castSeconds,p);
+  const released=kit.skillState!(p,'W');
+  assert.equal(released.active,undefined);
+  near(released.aimAngle!,0);
+  assert.equal(kit.canMove!(p),true);
+  assert.equal(kit.canAttack!(p),true);
+  advance(room,.2,p);
+  assert.equal(kit.skillState!(p,'W').aimAngle,undefined);
 });

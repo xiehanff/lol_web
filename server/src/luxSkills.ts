@@ -1,4 +1,5 @@
 import lux from './config/lux.json' with { type: 'json' };
+import {freeProjectileRay} from './projectilePlane.js';
 import { applyCC, applyDamage } from './combat.js';
 import type { HeroKit } from './heroKit.js';
 import {
@@ -13,7 +14,7 @@ const ZONE = 'lux_e';
 const BEAM = 'lux_r_charge';
 
 function mark(room: GameRoomContext, p: PlayerEntity, target: CombatUnit): void {
-  if (target.alive && target.kind !== 'structure') {
+  if (p.alive && target.alive && target.kind !== 'structure') {
     p.heroMarks.set(target.id, room.time + P.params.duration);
     room.emitEffect({ kind: 'hero_area',visual:'lux_p', x: target.x, y: target.y, radius: target.radius, color: LIGHT },target.kind==='player'?{subjectId:target.id}:undefined);
   }
@@ -101,8 +102,9 @@ function castSingularity(room: GameRoomContext, p: PlayerEntity, tx: number, ty:
         state.luxE = 0;
         room.emitEffect({ kind: 'hero_area',visual:'lux_e', x, y, radius: e.radius, color: LIGHT });
         for (const target of enemiesInRadius(room, p, x, y, e.radius)) {
+          if (!isCurrent()) return;
           applyDamage(room, p, target, e.damage[rank], 'magic', 'skill');
-          mark(room, p, target);
+          if (isCurrent()) mark(room, p, target);
         }
       },
     });
@@ -126,22 +128,28 @@ function castSingularity(room: GameRoomContext, p: PlayerEntity, tx: number, ty:
 function castFinalSpark(room: GameRoomContext, p: PlayerEntity, tx: number, ty: number, rank: number): boolean {
   const r = R.params;
   if (findZone(room, p, BEAM) || !beginCast(p, 'R', r.mana, r.cd[rank], r.castSeconds)) return false;
-  const x = p.x, y = p.y;
-  const { dx, dy, angle } = direction(p, tx, ty);
-  p.facing = angle;
-  const x2 = x + dx * r.range, y2 = y + dy * r.range;
-  room.emitEffect({ kind: 'hero_line',visual:'lux_r', x, y, x2, y2, radius: r.corridorRadius, color: '#c2b572', duration:r.castSeconds,telegraph:true });
-  addZone(room, p, {
-    x, y, radius: r.telegraphRadius, duration: r.castSeconds, visual: BEAM,
-    onEnd: () => {
-      if (!p.alive || room.getUnit(p.id) !== p) return;
-      // Keep the indicated direction and origin fixed throughout the windup.
-      const origin = { ...p, x, y };
-      room.emitEffect({ kind: 'hero_line',visual:'lux_r', x, y, x2, y2, radius: r.corridorRadius, color: '#fff3ac' });
-      for (const target of lineTargets(room, origin, x2, y2, r.range, r.corridorRadius)) {
+  const caster={x:p.x,y:p.y},state=p.heroState;
+  const isCurrent=()=>p.alive&&p.heroState===state&&room.getUnit(p.id)===p;
+  const {angle}=direction(p,tx,ty);
+  const aimDistance=Math.hypot(tx-p.x,ty-p.y),ray=freeProjectileRay(caster,'lux_r',angle,aimDistance,r.range)!;
+  p.facing=angle;
+  // Transmit the actual collision plane once. Client preview, warning, beam
+  // and damage share this fixed muzzle-to-cursor ray throughout windup.
+  const {x,y}=ray,x2=x+ray.dx*ray.length,y2=y+ray.dy*ray.length;
+  room.emitEffect({kind:'hero_line',visual:'lux_r',x,y,x2,y2,angle,aimDistance,radius:r.corridorRadius,color:'#c2b572',duration:r.castSeconds,telegraph:true});
+  addZone(room,p,{
+    ...caster,radius:r.telegraphRadius,duration:r.castSeconds,visual:BEAM,visibility:'internal',cancelWhenOwnerReset:true,
+    onEnd:()=>{
+      if(!isCurrent())return;
+      const origin={...p,x,y};
+      p.heroState.luxRArtUntil=room.time+.20;p.heroState.luxRArtFacing=angle;
+      room.emitEffect({kind:'hero_line',visual:'lux_r',x,y,x2,y2,angle,aimDistance,radius:r.corridorRadius,color:'#fff3ac'});
+      for(const target of lineTargets(room,origin,x2,y2,ray.length,r.corridorRadius)){
+        if(!isCurrent())return;
         detonateMark(room, p, target);
+        if(!isCurrent())return;
         applyDamage(room, p, target, r.damage[rank], 'magic', 'skill');
-        mark(room, p, target);
+        if(isCurrent())mark(room, p, target);
       }
     },
   });

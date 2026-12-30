@@ -1,3 +1,5 @@
+import {usesBodyAim,PROJECTILE_HEIGHT} from '../../server/src/projectilePlane';
+import {drawProjectileAim} from './projectileAimIndicator';
 import {drawSwainV2Aim} from './swainV2Effects';
 import {drawAhriV2LineAim,drawAhriV2RushAim} from './ahriV2Effects';
 import {drawAkaliV2FanAim} from './akaliV2Effects';
@@ -8,7 +10,7 @@ import {drawBraumV2LineAim} from './braumV2Effects';
 import {drawGarenExecuteLock} from './garenV2Effects';
 import {drawJinxLineAim,drawJinxTrapAim} from './jinxV2Effects';
 import {drawLeeV2LineAim} from './leeV2Effects';
-import {drawLeonaSunAim,drawLeonaTargetAim} from './leonaV2Effects';
+import {drawLeonaSunAim} from './leonaV2Effects';
 import {drawLucianV2Aim} from './lucianV2Art';
 import {drawLuxLineAim,drawLuxGroundAim} from './luxV2Indicators';
 import {drawMalphiteV2Aim} from './malphiteV2Effects';
@@ -59,17 +61,21 @@ export function drawSkillIndicators(owner:SkillIndicatorFrame,ctx:CanvasRenderin
       ? {kind:'target' as const,range:summoner.markedCast.range} : summoner?.geometry??(skill?me.skills[skill].geometry:undefined);
     const cyan='#93eafb',faint='rgba(79,208,232,.075)';
     ctx.save();
+    if(g&&drawProjectileAim(ctx,owner,me,skill,g,summoner?.id==='snowball'&&!summoner.markedCast)){ctx.restore();return;}
     if(g&&skill&&drawBlitzV2Aim(ctx,owner,me,skill,g)){ctx.restore();return;}
     if(g&&skill&&drawBraumV2LineAim(ctx,owner,me,skill,g)){ctx.restore();return;}
     if(g&&skill&&drawMalphiteV2Aim(ctx,owner,me,skill,g,enemy)){ctx.restore();return;}
     if(g&&skill&&drawMaokaiV2Aim(ctx,owner,me,skill,g)){ctx.restore();return;}
     if (g) {
+      const bodyAim=!!skill&&usesBodyAim(me.championId,skill);
+      const bodyPoint={x:mp.x,y:mp.y-(bodyAim?PROJECTILE_HEIGHT:0)};
+      const pointer=bodyAim?{x:cursor.x,y:cursor.y+PROJECTILE_HEIGHT}:cursor;
       const aim=owner.mouseInCanvas
-        ?direction(me,cursor,pantheonQ?.aimAngle??me.facing)
+        ?direction(me,pointer,pantheonQ?.aimAngle??me.facing)
         :pantheonQ&&pantheonQ.aimAngle!==undefined
           ?{dx:Math.cos(pantheonQ.aimAngle),dy:Math.sin(pantheonQ.aimAngle),distance:g.range}
           :direction(me,{x:me.x+Math.cos(me.facing)*100,y:me.y+Math.sin(me.facing)*100},me.facing);
-      if(me.championId==='swain'&&skill&&drawSwainV2Aim(ctx,skill,g,mp.x,mp.y,Math.atan2(aim.dy,aim.dx),g.kind==='ground'?groundSpellPoint(owner.map,me,owner.mouseInCanvas?cursor:{x:me.x+aim.dx*g.range,y:me.y+aim.dy*g.range},g.range):undefined)){
+      if(me.championId==='swain'&&skill&&drawSwainV2Aim(ctx,skill,g,bodyPoint.x,bodyPoint.y,Math.atan2(aim.dy,aim.dx),g.kind==='ground'?groundSpellPoint(owner.map,me,owner.mouseInCanvas?cursor:{x:me.x+aim.dx*g.range,y:me.y+aim.dy*g.range},g.range):undefined)){
         // Swain-specific authority geometry rendered above.
       }else if(g.kind==='dash'){
         const max=g.minRange!==undefined && me.viQCharge?.active?g.minRange+(g.range-g.minRange)*me.viQCharge.ratio:g.range;
@@ -112,10 +118,11 @@ export function drawSkillIndicators(owner:SkillIndicatorFrame,ctx:CanvasRenderin
         if(me.championId==='jinx'&&(skill==='W'||skill==='R'))drawJinxLineAim(ctx,mp,Math.atan2(aim.dy,aim.dx),len,half,skill==='R');
         else if(me.championId==='morgana'&&skill==='Q')drawMorganaV2LineAim(ctx,mp,Math.atan2(aim.dy,aim.dx),len,half);
         else{
-        if(me.championId==='xinzhao'&&skill==='W'&&g.secondaryRange&&g.halfAngle){drawXinWIndicator(ctx,mp,Math.atan2(aim.dy,aim.dx),len,half,g.secondaryRange,g.halfAngle);ctx.restore();return;}
+        if(me.championId==='xinzhao'&&skill==='W'&&g.secondaryRange&&g.halfAngle){drawXinWIndicator(ctx,bodyPoint,Math.atan2(aim.dy,aim.dx),len,half,g.secondaryRange,g.halfAngle);ctx.restore();return;}
         if(g.closeRadius)drawRangeCircle(ctx,mp.x,mp.y,g.closeRadius,cyan,faint);
         ctx.save();ctx.translate(mp.x,mp.y);ctx.rotate(Math.atan2(aim.dy,aim.dx));
-        ctx.fillStyle=pantheonQ?'rgba(244,187,104,.18)':'rgba(79,208,232,.14)';ctx.strokeStyle=pantheonQ?'#ffcf81':cyan;ctx.lineWidth=1.6;
+        const golden=pantheonQ||me.championId==='leona'&&skill==='E';
+        ctx.fillStyle=golden?'rgba(244,187,104,.18)':'rgba(79,208,232,.14)';ctx.strokeStyle=golden?'#ffcf81':cyan;ctx.lineWidth=1.6;
         ctx.fillRect(0,-half,len,half*2);ctx.strokeRect(0,-half,len,half*2);
         if(me.championId==='ahri'&&(skill==='Q'||skill==='E'))drawAhriV2LineAim(ctx,len,half,skill==='Q');
         if(me.championId==='leesin'&&skill==='Q')drawLeeV2LineAim(ctx,len,half);
@@ -133,15 +140,15 @@ export function drawSkillIndicators(owner:SkillIndicatorFrame,ctx:CanvasRenderin
         }
         }
       }else if(g.kind==='cone'&&me.championId==='annie'&&skill==='W'){
-        drawAnnieConeAim(ctx,mp.x,mp.y,Math.atan2(aim.dy,aim.dx),g.range,g.halfAngle??0,!!me.skills.passiveActive);
+        drawAnnieConeAim(ctx,bodyPoint.x,bodyPoint.y,Math.atan2(aim.dy,aim.dx),g.range,g.halfAngle??0,!!me.skills.passiveActive);
       }else if(g.kind==='cone'&&me.championId==='syndra'&&skill==='E'){
         drawSyndraConeAim(ctx,mp.x,mp.y,Math.atan2(aim.dy,aim.dx),g.range,g.halfAngle??0);
       }else if(g.kind==='cone'){
         const ang=Math.atan2(aim.dy,aim.dx),half=g.halfAngle??.4;
         if(me.championId==='ashe'&&skill==='W')drawAsheVolleyAim(ctx,mp,ang,g.range,half);
-        else if(me.championId==='missfortune'&&skill==='R')drawMissFortuneConeAim(ctx,mp,ang,g.range,half);
-        else{ctx.fillStyle='rgba(79,208,232,.12)';ctx.strokeStyle=cyan;ctx.beginPath();ctx.moveTo(mp.x,mp.y);ctx.arc(mp.x,mp.y,g.range,ang-half,ang+half);ctx.closePath();ctx.fill();ctx.stroke();}
-        if(me.championId==='akali'&&skill==='Q')drawAkaliV2FanAim(ctx,mp.x,mp.y,ang,g.range,half);
+        else if(me.championId==='missfortune'&&skill==='R')drawMissFortuneConeAim(ctx,bodyPoint,ang,g.range,half);
+        else{ctx.fillStyle='rgba(79,208,232,.12)';ctx.strokeStyle=cyan;ctx.beginPath();ctx.moveTo(bodyPoint.x,bodyPoint.y);ctx.arc(bodyPoint.x,bodyPoint.y,g.range,ang-half,ang+half);ctx.closePath();ctx.fill();ctx.stroke();}
+        if(me.championId==='akali'&&skill==='Q')drawAkaliV2FanAim(ctx,bodyPoint.x,bodyPoint.y,ang,g.range,half);
         if(g.shieldOffset!==undefined)drawBraumShieldPlane(ctx,mp.x,mp.y,ang,g,false);
       }else if(g.kind==='ground'&&me.championId==='annie'&&skill==='R'){
         drawRangeCircle(ctx,mp.x,mp.y,g.range,'#ffae78','rgba(255,112,54,.05)');
@@ -183,11 +190,11 @@ export function drawSkillIndicators(owner:SkillIndicatorFrame,ctx:CanvasRenderin
         }else{
           if(me.championId==='leona'&&skill==='Q')drawLeonaSunAim(ctx,mp.x,mp.y,aaRange);else drawRangeCircle(ctx,mp.x,mp.y,aaRange,cyan,faint);
           const ang=Math.atan2(aim.dy,aim.dx);
-          if(half>0){ctx.strokeStyle='#f2cc87';ctx.fillStyle='rgba(241,189,104,.10)';ctx.beginPath();ctx.moveTo(mp.x,mp.y);ctx.arc(mp.x,mp.y,g.range,ang-half,ang+half);ctx.closePath();ctx.fill();ctx.stroke();}
+          if(half>0){ctx.strokeStyle='#f2cc87';ctx.fillStyle='rgba(241,189,104,.10)';ctx.beginPath();ctx.moveTo(bodyPoint.x,bodyPoint.y);ctx.arc(bodyPoint.x,bodyPoint.y,g.range,ang-half,ang+half);ctx.closePath();ctx.fill();ctx.stroke();}
         }
       }else{
         if(me.championId==='vi'&&skill==='R')drawViLockRange(ctx,mp.x,mp.y,g.range);
-        else if(me.championId==='leona'&&(skill==='E'||skill==='W'))drawLeonaSunAim(ctx,mp.x,mp.y,g.range);
+        else if(me.championId==='leona'&&skill==='W')drawLeonaSunAim(ctx,mp.x,mp.y,g.range);
         else if(me.championId==='morgana'&&(skill==='R'||skill==='E'))drawMorganaV2AreaAim(ctx,mp.x,mp.y,g.range);
         else drawRangeCircle(ctx,mp.x,mp.y,g.range,cyan,faint);
         const marked=summoner?.markedCast??(skill?me.skills[skill].markedCast:undefined);
@@ -206,13 +213,12 @@ export function drawSkillIndicators(owner:SkillIndicatorFrame,ctx:CanvasRenderin
           const validAlly=canDashAlly&&Math.hypot(pos.x-me.x,pos.y-me.y)<=g.range+ally.radius;
           if(me.championId==='morgana'&&skill==='E')drawMorganaV2ShieldAim(ctx,pos.x,pos.y,ally.radius+6,validAlly);else drawRangeCircle(ctx,pos.x,pos.y,ally.radius+6,validAlly?'#bae6fd':'#ff867f','transparent');
         }else if(g.kind==='target'&&enemy){
-          const valid=(!summoner||summoner.id!=='exhaust'||target?.kind==='player')&&(!summoner?.markedCast||enemy.id===summoner.markedCast.targetId)&&!owner.snapshot.structures.some(s=>s.id===enemy.id)&&(!(['vi','garen','leesin','akali'].includes(me.championId)&&skill==='R'||me.championId==='leona'&&skill==='E')||target?.kind==='player');
+          const valid=(!summoner||summoner.id!=='exhaust'||target?.kind==='player')&&(!summoner?.markedCast||enemy.id===summoner.markedCast.targetId)&&!owner.snapshot.structures.some(s=>s.id===enemy.id)&&(!(['vi','garen','leesin','akali'].includes(me.championId)&&skill==='R')||target?.kind==='player');
           const range=marked?.targetId===enemy.id?marked.range:g.range;
           const inRange=valid&&Math.hypot(enemy.x-me.x,enemy.y-me.y)<=range+enemy.radius;
           const ep=owner.interp.get(enemy.id)??enemy;
           if(me.championId==='garen'&&skill==='R')drawGarenExecuteLock(ctx,ep.x,ep.y,enemy.radius+5,inRange&&valid);
           else if(me.championId==='vi'&&skill==='R')drawViTargetLock(ctx,{caster:mp,target:ep,radius:enemy.radius+5,inRange,valid});
-          else if(me.championId==='leona'&&skill==='E')drawLeonaTargetAim(ctx,mp,ep,enemy.radius+5,valid,inRange);
           else if(me.championId==='masteryi'&&skill==='Q')drawYiV2Target(ctx,ep.x,ep.y,enemy.radius+5,inRange);
           else drawRangeCircle(ctx,ep.x,ep.y,enemy.radius+5,inRange?'#c5fabc':'#ff867f','rgba(0,0,0,0)');
           if(valid&&g.secondaryRange&&g.corridorRadius){

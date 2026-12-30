@@ -1,7 +1,7 @@
 {
   "id": "leona",
   "columns": 12,
-  "revision": "1",
+  "revision": "coherent-2",
   "poses": {
     "idle": 0,
     "windup": 1,
@@ -19,5 +19,6 @@
   "empoweredPoses": {
     "windup": 8,
     "attack": 8
-  }
+  },
+  "cellSize": 96
 }

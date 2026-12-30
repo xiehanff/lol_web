@@ -90,9 +90,10 @@ export function computeStats(p: PlayerEntity, room?: GameRoomContext): void {
   const def = CHAMPIONS[p.championId];
   const lvScale = p.level - 1;
   const growth=participationStats(p);
+  const late=def.lateGrowth,lateLevels=late?Math.max(0,lvScale+1-late.afterLevel):0;
   const farm=p.cs+(CANNON_FARM_MULTIPLIER-1)*p.cannonCs;
 
-  const maxHp = Math.round(def.hp + def.hpPerLv * lvScale + farm * FARM_GROWTH.maxHp + growth.maxHp);
+  const maxHp = Math.round(def.hp + def.hpPerLv * lvScale + (late?.hpPerLevel??0)*lateLevels + farm * FARM_GROWTH.maxHp + growth.maxHp);
   const maxMp = Math.round(def.mp + def.mpPerLv * lvScale);
   const baseAd = def.ad + def.adPerLv * lvScale;
 
@@ -103,7 +104,7 @@ export function computeStats(p: PlayerEntity, room?: GameRoomContext): void {
   const ad = baseAd + bonusAd;
 
   // Armor calculation
-  let armor = def.armor + def.armorPerLv * lvScale + farm * FARM_GROWTH.armor + growth.armor;
+  let armor = def.armor + def.armorPerLv * lvScale + (late?.armorPerLevel??0)*lateLevels + farm * FARM_GROWTH.armor + growth.armor;
   if (p.championId === 'malphite' && p.ranks.W > 0) {
     let pct = MALPHITE_W.passiveArmorPct[p.ranks.W - 1];
     if (hasMalphiteShield(p)) {
@@ -115,7 +116,7 @@ export function computeStats(p: PlayerEntity, room?: GameRoomContext): void {
     armor *= 1 - VI_W.armorShredPct;
   }
 
-  let mr = def.mr + def.mrPerLv * lvScale + farm * FARM_GROWTH.mr + growth.mr;
+  let mr = def.mr + def.mrPerLv * lvScale + (late?.mrPerLevel??0)*lateLevels + farm * FARM_GROWTH.mr + growth.mr;
   if(p.resistanceBuff&&p.resistanceBuff.remaining>0){armor+=p.resistanceBuff.amount;mr+=p.resistanceBuff.amount;}
 
   // Attack Speed calculation

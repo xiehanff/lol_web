@@ -124,9 +124,11 @@ export interface SnapshotPlayer {
   braumStacks?:number;
   braumMaxStacks?:number;
   attackPhase?: 'windup' | 'attack' | 'recover';
+  attackEmpowered?: boolean;
   castSkill?: SkillKey;
   dashKind?: 'vayne_q' | 'malphite_r' | 'vi_q' | 'vi_r' | 'knockback' | 'hero_dash';
   dashProgress?: number;
+  tryndESpin?:boolean;
   dashAngle?:number;
   leeArtAction?:'dashQ'|'dashW'|'castE2';
   hp: number;
@@ -194,7 +196,9 @@ export interface SnapshotPlayer {
   blitzEAttack?: boolean;
   syndraArtCast?: {skill:'Q'|'W'|'E'|'R';facing:number};
   lucianQArtFacing?:number;
+  luxRArtFacing?:number;
   veigarArtCast?: {skill:'Q'|'W'|'E'|'R';facing:number};
+  instantArtCast?: {skill:'Q'|'W'|'E'|'R';facing:number};
   viWAsBuff: number;
   armorShredded: number;
   slowed: number;
@@ -260,6 +264,7 @@ export interface SnapshotStructure {
 
 export interface ProjectileLaunch {tick:number;x:number;y:number;fromCaster:boolean;facing?:number;distance?:number;championId?:ChampionId;targetKind?:'player'|'minion'|'structure';aimDistance?:number;returnOrigin?:{visual:string;facing:number;distance:number;aimDistance:number;traveled:number}}
 export interface SnapshotProjectile {
+  visualHeight?:number;
   launch?:ProjectileLaunch;
   endedAtTick?:number;
   id: string;
@@ -322,6 +327,7 @@ export interface VfxEvent {
   y: number;
   x2?: number;
   y2?: number;
+  aimDistance?:number;
   angle?: number;
   halfAngle?: number;
   radius?: number;
@@ -435,6 +441,7 @@ export interface ChampionMeta {
 
 // Guest identity and waiting-room state. Room member identity remains stable
 // across socket reconnections; playerId exists only after battle entry.
+export interface OnlinePlayer {guestId:string;username:string;}
 export interface RoomMember {
   guestId:string;
   username:string;
@@ -456,12 +463,13 @@ export interface RoomState {
 }
 export interface LobbyWelcomeMessage {
   type:'lobby_welcome';version?:string;guestId:string;resumeToken:string;resumed:boolean;username:string;
-  rooms:RoomSummary[];room:RoomState|null;champions:Record<ChampionId,ChampionMeta>;
+  rooms:RoomSummary[];onlinePlayers?:OnlinePlayer[];room:RoomState|null;champions:Record<ChampionId,ChampionMeta>;
   mapConfig:MapConfig;availableColors:ThemeColorDef[];devToolsEnabled?:boolean;
 }
 export type LobbyServerMessage=LobbyWelcomeMessage
   |{type:'guest_updated';username:string}
   |{type:'room_list';rooms:RoomSummary[]}
+  |{type:'online_players';players:OnlinePlayer[]}
   |{type:'room_state';room:RoomState|null}
   |{type:'lobby_error';code:string;message:string;action?:string};
 export type LobbyClientMessage=

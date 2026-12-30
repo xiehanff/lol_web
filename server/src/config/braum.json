@@ -5,8 +5,8 @@
   "baseStats": {
     "radius": 28,
     "ms": 320,
-    "hp": 670,
-    "hpPerLv": 134,
+    "hp": 737,
+    "hpPerLv": 147,
     "mp": 345,
     "mpPerLv": 42,
     "hpRegen": 7.5,
@@ -16,7 +16,13 @@
     "armor": 42,
     "armorPerLv": 4.8,
     "mr": 34,
-    "mrPerLv": 2.8
+    "mrPerLv": 2.8,
+    "lateGrowth": {
+      "afterLevel": 11,
+      "hpPerLevel": 45,
+      "armorPerLevel": 2,
+      "mrPerLevel": 2.5
+    }
   },
   "basicAttack": {
     "range": 65,
@@ -71,7 +77,7 @@
         ],
         "ownMaxHpRatio": 0.025,
         "slowPct": 0.5,
-        "slowDuration": 1.3,
+        "slowDuration": 2.3,
         "castSeconds": 0.14
       },
       "display": {
@@ -94,7 +100,7 @@
           10
         ],
         "range": 285,
-        "dashSpeed": 1050,
+        "dashSpeed": 550,
         "resist": [
           15,
           19,
@@ -170,7 +176,7 @@
         ],
         "secondaryKnockup": 0.55,
         "slowPct": 0.38,
-        "slowDuration": 0.4,
+        "slowDuration": 1.4,
         "slowRefreshInterval": 0.25,
         "fissureDuration": 2.4,
         "fissureSpacing": 70,

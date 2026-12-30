@@ -13,6 +13,8 @@ import {
 import { clampToBridge,sweepTerrain } from './physics.js';
 import type { SkillKey } from './protocol.js';
 import { prepareTargetCast } from './skillRules.js';
+import {PROJECTILE_HEIGHT} from './projectilePlane.js';
+import {projectileLaunch} from './projectileTimeline.js';
 import type { CombatUnit,GameRoomContext,PlayerEntity } from './types.js';
 
 export function castMalphite(room: GameRoomContext, p: PlayerEntity, skill: SkillKey, tx: number, ty: number, rIdx: number, targetId?: string): boolean {
@@ -47,7 +49,14 @@ export function castMalphite(room: GameRoomContext, p: PlayerEntity, skill: Skil
       p.anim = 'cast';
       p.animTimer = MALPHITE_Q.castSeconds;
 
+      // Collision begins at the body center, independent of the casting
+      // palm. Cosmetic clearance is handled by the client.
+      const height=PROJECTILE_HEIGHT;
+      const startX=p.x,startY=p.y;
+      const launchAngle=Math.atan2(target.y-startY,target.x-startX);
       room.projectiles.push({
+        visual:'malphite_q',visualHeight:height,
+        visualLaunch:projectileLaunch(room,startX,startY,true,p.facing,Math.hypot(target.x-startX,target.y-startY),p.championId,target.kind,p),
         id: `proj_${room.nextEntityId++}`,
         kind: 'malphite_q',
         ownerLife:p.heroState,
@@ -55,10 +64,7 @@ export function castMalphite(room: GameRoomContext, p: PlayerEntity, skill: Skil
         ownerId: p.id,
         ownerColor: p.themeColor.hex,
         targetId: target.id,
-        x: p.x,
-        y: p.y,
-        vx: 0,
-        vy: 0,
+        x:startX,y:startY,vx:Math.cos(launchAngle)*MALPHITE_Q.missileSpeed,vy:Math.sin(launchAngle)*MALPHITE_Q.missileSpeed,
         speed: MALPHITE_Q.missileSpeed,
         radius: MALPHITE_Q.missileRadius,
         damage: MALPHITE_Q.dmg[rIdx],

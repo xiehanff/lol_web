@@ -23,6 +23,7 @@ export interface ChampionStatsDef {
   armorPerLv: number;
   mr: number;
   mrPerLv: number;
+  lateGrowth?: {afterLevel:number;hpPerLevel:number;armorPerLevel:number;mrPerLevel:number};
 }
 
 // Sole source of hero balance. Mechanics live in combat.ts / skills.ts.
@@ -160,9 +161,20 @@ export function validateSkillParams(id:string,key:string,params:Record<string,nu
   const tap=num('tapThreshold'),charge=num('chargeSeconds');
   if(tap!==undefined&&charge!==undefined&&charge<=tap)throw new Error(`Invalid charge timing: ${id}.${key}`);
 }
+export function validateLateGrowth(id:string,value:unknown):void{
+  if(!value||typeof value!=='object')throw new Error('Invalid late growth config: '+id);
+  const g=value as Record<string,unknown>;
+  if(typeof g.afterLevel!=='number'||!Number.isInteger(g.afterLevel)||g.afterLevel<1||g.afterLevel>=18)
+    throw new Error('Invalid late growth threshold: '+id);
+  for(const field of ['hpPerLevel','armorPerLevel','mrPerLevel']){
+    const n=g[field];
+    if(typeof n!=='number'||!Number.isFinite(n)||n<0)throw new Error(`Invalid late growth field: ${id}.${field}`);
+  }
+}
 for(const [id,hero] of Object.entries(balance.champions)){
   validateNumbers(hero.baseStats,`${id}.baseStats`);validateNumbers(hero.basicAttack,`${id}.basicAttack`);validateNumbers(hero.growth,`${id}.growth`);
   if(hero.baseStats.hp<=0||hero.basicAttack.as<=0||hero.baseStats.radius<=0||hero.basicAttack.animationSeconds<=0)throw new Error(`Invalid base stats: ${id}`);
+  if('lateGrowth' in hero.baseStats)validateLateGrowth(id,hero.baseStats.lateGrowth);
   for(const [key,skill] of Object.entries(hero.skills)){
     validateSkillParams(id,key,skill.params as Record<string,number|number[]>);
   }

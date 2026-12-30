@@ -1,7 +1,7 @@
 {
   "id": "morgana",
-  "columns": 16,
-  "revision": "1",
+  "columns": 24,
+  "revision": "2-coherent-wing",
   "poses": {
     "idle": 0,
     "windup": 1,
@@ -17,11 +17,20 @@
     "castR": 11
   },
   "empoweredPoses": {
-    "idle": 11,
-    "breathe": 11,
-    "walk1": 12,
-    "walk2": 13,
-    "walk3": 14,
-    "walk4": 15
+    "idle": 12,
+    "breathe": 12,
+    "windup": 13,
+    "attack": 14,
+    "recover": 15,
+    "castQ": 16,
+    "castW": 17,
+    "castE": 18,
+    "castR": 19,
+    "walk1": 20,
+    "walk2": 21,
+    "walk3": 22,
+    "walk4": 23,
+    "stagger": 13,
+    "death": 12
   }
 }

@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {FX_PRESETS,PARTICLE_BUDGET,TrailCadence,isVisibleFx,projectileTrail,frostBurst,isSolarImpact,solarBurst,isParticleImpact,impactBurst} from '../src/fx/fxPresets.ts';
+import {luxRVisualLine} from '../src/luxRVisualLine.ts';
 import type {SnapshotProjectile,SnapshotZone,VfxEvent} from '../src/protocol';
 const projectile:SnapshotProjectile={id:'p1',team:'blue',kind:'hero_skillshot',visual:'morgana_q',ownerColor:'#eee',x:100,y:50,vx:504,vy:0,radius:17};
 const fissure:SnapshotZone={id:'z1',visual:'braum_r_fissure',team:'blue',color:'#a5e6ff',x:100,y:100,radius:55,remaining:2.35,duration:2.4};
@@ -20,13 +21,14 @@ test('old fissure snapshots never replay bursts; fresh spots produce at most twe
   assert.equal(burst.reduce((n,e)=>n+e.count,0),12);
   assert.ok(burst.every(e=>Math.hypot(e.x-fissure.x,e.y-fissure.y)<fissure.radius));
 });
-test('Lux R only emits after damage event, points stay within authoritative segment and budget',()=>{
+test('Lux R only emits after damage event, points stay within the projected beam segment and budget',()=>{
   assert.equal(isSolarImpact({...beam,telegraph:true}),false);
   assert.deepEqual(solarBurst({...beam,telegraph:true}),[]);
   const particles=solarBurst(beam);
   assert.ok(particles.length>0);
   assert.equal(particles.reduce((sum,p)=>sum+p.count,0),24);
-  assert.ok(particles.every(p=>p.x>beam.x&&p.x<beam.x2!&&Math.abs(p.y-beam.y)<beam.radius!));
+  const {start,dx,dy,length}=luxRVisualLine(beam)!;
+  assert.ok(particles.every(p=>{const x=p.x-start.x,y=p.y-start.y;return (x*dx+y*dy)>0&&(x*dx+y*dy)<length**2&&Math.abs(x*dy-y*dx)/length<beam.radius!;}));
   assert.deepEqual(solarBurst({...beam,x2:beam.x,y2:beam.y}),[]);
 });
 test('cadence drops stale IDs and never emits catch-up bursts after a stall',()=>{

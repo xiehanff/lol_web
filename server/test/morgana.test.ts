@@ -178,14 +178,14 @@ test('Morgana W applies 20% slow before first damage tick, refreshes while insid
   const room=new GameRoom(),p=player(room,'morgana','blue',3000);
   const target=player(room,'vayne','red',3500,780);
   const hp=target.hp;
-  assert.deepEqual(W.damage,[19,27,35,43,51]);
+  assert.deepEqual(W.damage,[17.48,24.84,32.2,39.56,46.92]);
   assert.equal(Q.range,611);assert.equal(Q.missileSpeed,504);assert.equal(W.slowPct,.2);
   assert.ok(executeCast(room,p,'W',3270,780));
   step(room,DT);near(target.slowRemaining,0);
   target.x=3270;step(room,DT);
   near(target.slowPct,W.slowPct);assert.ok(target.slowRemaining>0);near(target.hp,hp);
   // Standing inside through multiple refresh intervals cannot lose the slow.
-  step(room,W.slowDuration+.1);assert.ok(target.slowRemaining>0);near(target.slowPct,W.slowPct);
+  step(room,W.slowRefreshSeconds*2+.1);assert.ok(target.slowRemaining>0);near(target.slowPct,W.slowPct);
   target.x=3500;step(room,W.slowDuration+DT);
   near(target.slowRemaining,0);near(target.slowPct,0);
   // Re-entry is immediate even when the earlier per-target refresh timer existed.

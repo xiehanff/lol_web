@@ -19,11 +19,11 @@
     "mrPerLv": 1.95
   },
   "basicAttack": {
-    "range": 68,
+    "range": 73,
     "ad": 63,
     "adPerLv": 4.5,
     "as": 0.65,
-    "asPerLvPct": 0.026,
+    "asPerLvPct": 0.05,
     "windupMax": 0.18,
     "windupFactor": 0.22,
     "animationSeconds": 0.43,
@@ -62,13 +62,13 @@
         "attackCount": 3,
         "duration": 5,
         "bonusDmg": [
-          15,
-          25,
-          35,
-          45,
-          55
+          19.32,
+          32.2,
+          45.08,
+          57.96,
+          70.84
         ],
-        "bonusAdRatio": 0.2,
+        "bonusAdRatio": 0.2576,
         "knockupDuration": 0.75,
         "attackCooldownRefund": 0.5,
         "otherCooldownRefund": 1
@@ -103,23 +103,23 @@
         "slashRange": 115,
         "coneHalfAngleDeg": 65,
         "slashDmg": [
-          25,
-          35,
-          45,
-          55,
-          65
+          32.2,
+          45.08,
+          57.96,
+          70.84,
+          83.72
         ],
-        "slashAdRatio": 0.25,
+        "slashAdRatio": 0.322,
         "thrustDmg": [
-          45,
-          70,
-          95,
-          120,
-          145
+          57.96,
+          90.16,
+          122.36,
+          154.56,
+          186.76
         ],
-        "thrustAdRatio": 0.5,
+        "thrustAdRatio": 0.644,
         "slowPct": 0.35,
-        "slowDuration": 1.25,
+        "slowDuration": 2.25,
         "challengeDuration": 3,
         "castSeconds": 0.45,
         "thrustDelay": 0.35
@@ -147,14 +147,14 @@
         "speed": 750,
         "radius": 85,
         "damage": [
-          50,
-          75,
-          100,
-          125,
-          150
+          56,
+          84,
+          112,
+          140,
+          168
         ],
         "slowPct": 0.3,
-        "slowDuration": 1,
+        "slowDuration": 2,
         "asBonusPct": [
           0.25,
           0.3,
@@ -185,11 +185,11 @@
         ],
         "range": 180,
         "damage": [
-          75,
-          130,
-          185
+          84,
+          145.6,
+          207.2
         ],
-        "bonusAdRatio": 0.6,
+        "bonusAdRatio": 0.672,
         "currentHpRatio": 0.12,
         "knockbackDistance": 110,
         "knockbackSpeed": 650,

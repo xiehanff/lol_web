@@ -1,3 +1,5 @@
+import {championNameplateHeight} from './actorNameplates';
+import {swainUltimatePose} from './swainUltimateForm';
 import {paintBattleSprite} from './battleSprite';
 import {drawAnnieReadyAura,drawTibbersAura} from './annieV2Effects';
 import {drawAsheV2Aura} from './asheV2Art';
@@ -10,12 +12,14 @@ import {drawMalphiteV2Aura} from './malphiteV2Effects';
 import {drawMaokaiV2Aura} from './maokaiV2Effects';
 import {drawMissFortuneV2Aura} from './missFortuneV2Art';
 import {drawPantheonChargeAura} from './pantheonV2Effects';
+import {vayneUltimatePose} from './vayneUltimateForm';
 import {drawVayneV2Aura,drawVayneSilverStacks} from './vayneV2Art';
 import {drawXinV2Aura} from './xinV2Effects';
 import {directionOf} from './heroArtFrames';
 import {drawViV2Aura,drawViV2StackBadge} from './viV2Effects';
 import {drawBraumStackBadge} from './braumEffects';
 import {dashPose,drawDashTrail,drawDashSprite} from './dashMotionArt';
+import {swordSpin,drawSwordSpinTrail} from './swordSpinArt';
 import {drawLeeMarkBadge,drawLeeTargetGlow,leeQ2State,leeQ2VisualState} from './targetMarkArt';
 import {drawControlShield} from './morganaEffects';
 import {healthBarLayout,HEALTH_SHIELD_COLOR,MAGIC_SHIELD_COLOR} from './healthBar';
@@ -92,6 +96,9 @@ export function drawChampion(owner: GameRenderer, ctx: CanvasRenderingContext2D,
     const guardFacing=p.championId==='braum'&&p.skills.E.active?p.skills.E.aimAngle??facing:facing;
     const syndraCast=p.championId==='syndra'&&p.ccType!=='stun'?p.syndraArtCast:undefined;
     const lucianQFacing=p.championId==='lucian'&&!p.dashKind&&!p.skills.R.active&&!p.ccType&&(p.anim!=='cast'||p.castSkill==='Q')?p.lucianQArtFacing:undefined;
+    const jinxWArtFacing=p.championId==='jinx'&&!p.dashKind&&!p.ccType&&(p.anim==='idle'||p.anim==='cast'&&p.castSkill==='W')?p.skills.W.aimAngle:undefined;
+    const luxRFacing=p.championId==='lux'&&!p.dashKind&&!p.ccType&&(p.anim==='idle'||p.anim==='cast'&&p.castSkill==='R')?p.luxRArtFacing:undefined;
+    const instantCast=!p.dashKind&&!p.ccType&&(p.anim==='idle'||p.anim==='walk')?p.instantArtCast:undefined;
     const veigarCast=p.championId==='veigar'&&p.ccType!=='stun'?p.veigarArtCast:undefined;
     const viFacing=p.viQCharge?.active?Math.atan2(p.viQCharge.aimY-p.y,p.viQCharge.aimX-p.x):p.dashAngle??guardFacing;
     const flipX = Math.cos(guardFacing) < 0;
@@ -109,24 +116,28 @@ export function drawChampion(owner: GameRenderer, ctx: CanvasRenderingContext2D,
     if(p.championId==='ahri'&&p.dashKind==='hero_dash')frame='dashR';
     if(p.championId==='blitzcrank'&&p.blitzEAttack&&p.anim==='attack'&&frame==='attack')frame='castE';
     if(p.championId==='leesin'&&p.leeArtAction)frame=p.leeArtAction;
+    if(p.championId==='malphite'&&p.anim==='cast'&&p.castSkill==='R'&&!p.dashKind)frame='castE';
     if(p.championId==='malphite'&&p.malphiteWActive&&p.anim==='attack'&&frame==='attack')frame='castW';
     if(syndraCast)frame=(`cast${syndraCast.skill}`) as HeroPose;
     if(lucianQFacing!==undefined)frame='castQ';
+    if(luxRFacing!==undefined)frame='castR';
+    if(jinxWArtFacing!==undefined)frame='castW';
+    if(instantCast)frame=('cast'+instantCast.skill) as HeroPose;
     if(veigarCast)frame=('cast'+veigarCast.skill) as HeroPose;
     if(p.championId==='vi'&&p.viEAttack&&p.anim==='attack'&&frame==='attack')frame='castE';
-    if((p.championId==='lucian'||p.championId==='missfortune')&&p.skills.R.active&&!p.dashKind)frame='castR';
+    const rapidFire=(p.championId==='lucian'||p.championId==='missfortune')&&p.skills.R.active;
+    if(rapidFire)frame='castR';
     if(!p.dashKind&&p.championId==='pantheon'&&p.skills.E.active)frame='castE';
     if(!p.dashKind&&p.championId==='masteryi'&&p.skills.W.active)frame='castW';
-    if(!p.dashKind&&p.championId==='garen'&&p.skills.E.active)frame=(['spin1','spin2','spin3','spin4'] as const)[Math.floor(owner.animClock*14)%4];
-    if(p.championId==='swain'&&p.skills.R.active){
-      const demon=('demon'+frame[0].toUpperCase()+frame.slice(1));
-      frame=(['demonIdle','demonWalk1','demonWalk2','demonWalk3','demonWalk4','demonAttack','demonWindup','demonRecover','demonCastQ','demonCastW','demonCastE','demonCastR','demonStagger'].includes(demon)?demon:p.dashKind?'demonAttack':'demonIdle') as HeroPose;
-    }
+    const spin=swordSpin(p,owner.animClock);if(spin)frame=spin.pose;
+    if(p.championId==='swain')frame=swainUltimatePose(frame,!!p.skills.R.active,Math.floor(owner.animClock*4));
+
+    if(p.championId==='vayne')frame=vayneUltimatePose(frame,!!p.skills.R.active);
 
     const scale = p.championId === 'malphite' ? 2.8 : 2.55;
     const bladeGlow=p.championId==='masteryi'&&p.skills.E.active?1+Math.floor(owner.animClock*8)%2:0;
-    const empowered=(p.championId==='lucian'&&p.skills.passiveActive)||(p.championId==='jinx'&&!!p.skills.Q.active)||(p.championId==='tryndamere'&&!!p.skills.R.active)||(p.championId==='pantheon'&&!!(p.skills.passiveActive||p.skills.W.active||p.skills.E.active))||(p.championId==='masteryi'&&!!p.skills.E.active)||(p.championId==='leona'&&!!p.skills.Q.active)||(p.championId==='akali'&&p.skills.passiveActive)||(p.championId==='maokai'&&p.skills.passiveActive)||(p.championId==='syndra'&&p.skills.passiveActive)||(p.championId==='veigar'&&p.skills.passiveActive)||(p.championId==='braum'&&!!p.skills.E.active)||(p.championId==='vi'&&!!(p.viEEmpowered||p.viEAttack))||(p.championId==='garen'&&!!p.skills.Q.active)||(p.championId==='morgana'&&!!p.skills.R.active)||(p.championId==='vayne'&&p.vayneQEmpowered)||(p.championId==='xinzhao'&&!!p.skills.Q.active);
-    const spriteDirection=directionOf(p.championId==='vi'?viFacing:p.championId==='lucian'||p.championId==='vayne'?p.dashAngle??lucianQFacing??guardFacing:syndraCast?.facing??veigarCast?.facing??guardFacing);
+    const empowered=(p.championId==='lucian'&&p.skills.passiveActive)||(p.championId==='jinx'&&!!p.skills.Q.active)||(p.championId==='tryndamere'&&!!p.skills.R.active)||(p.championId==='pantheon'&&!!(p.skills.passiveActive||p.skills.W.active||p.skills.E.active))||(p.championId==='masteryi'&&!!p.skills.E.active)||(p.championId==='leona'&&!!p.skills.Q.active)||(p.championId==='akali'&&p.skills.passiveActive)||(p.championId==='maokai'&&p.skills.passiveActive)||(p.championId==='syndra'&&p.skills.passiveActive)||(p.championId==='veigar'&&p.skills.passiveActive)||(p.championId==='braum'&&!!p.skills.E.active)||(p.championId==='vi'&&!!(p.viEEmpowered||p.viEAttack))||(p.championId==='garen'&&!!p.skills.Q.active)||(p.championId==='morgana'&&!!p.skills.R.active)||(p.championId==='vayne'&&(p.anim==='attack'?!!p.attackEmpowered:!!p.vayneQEmpowered))||(p.championId==='xinzhao'&&!!p.skills.Q.active);
+    const spriteDirection=spin?.direction??directionOf(rapidFire?guardFacing:p.championId==='vi'?viFacing:p.championId==='lucian'||p.championId==='vayne'?p.dashAngle??lucianQFacing??guardFacing:jinxWArtFacing??luxRFacing??syndraCast?.facing??veigarCast?.facing??instantCast?.facing??guardFacing);
     const dummy=p.trainingDummy?getTrainingDummySprite():null;
     const sprite=dummy?{image:dummy,width:dummy.width,height:dummy.height}:getBattleChampionSprite(p.championId,p.themeColor,frame,flipX,scale*density,empowered,bladeGlow,spriteDirection);
 
@@ -157,7 +168,8 @@ export function drawChampion(owner: GameRenderer, ctx: CanvasRenderingContext2D,
     drawUnitMarkGround(owner,ctx,p,ip,marks);
     drawVayneV2Aura(ctx,p,ip,owner.animClock);
 
-    drawDashTrail(ctx,p,ip,owner.animClock);
+    if(spin)drawSwordSpinTrail(ctx,spin,ip.x,ip.y,ip.z);
+    else drawDashTrail(ctx,p,ip,owner.animClock);
     // Invisibility shimmer (only visible to self/allies)
     if (p.invisible||p.untargetable) {
       ctx.globalAlpha = 0.42;
@@ -169,19 +181,19 @@ export function drawChampion(owner: GameRenderer, ctx: CanvasRenderingContext2D,
     const lunge=meleeAttack?(frame==='attack'||frame==='castE'?13:frame==='windup'?-5:0):0;
     const spriteW=sprite.width/density,spriteH=sprite.height/density;
     const spriteX=ip.x-spriteW/2+Math.cos(p.facing)*lunge,spriteY=ip.y-spriteH*(rolling?.80:.91)-ip.z+4+Math.sin(p.facing)*lunge;
-    if(p.dashKind)drawDashSprite(ctx,p,sprite,spriteX,spriteY,spriteW,spriteH);
+    if(p.dashKind&&!spin&&!rapidFire)drawDashSprite(ctx,p,sprite,spriteX,spriteY,spriteW,spriteH);
     else paintBattleSprite(ctx,sprite,spriteX,spriteY,spriteW,spriteH);
     if(pantheonCharging)drawPantheonChargeAura(ctx,ip.x,ip.y,p.skills.Q.aimAngle??p.facing,p.skills.Q.chargeRatio??0,owner.animClock);
     drawSyndraCarry(ctx,p,ip,owner.animClock,flipX);
     // Small ground accents and weapon flashes communicate action without obscuring hitboxes.
-    if(p.anim==='walk'){
+    if(p.anim==='walk'&&!(p.championId==='swain'&&p.skills.R.active)){
       const foot=(phase%2?-1:1)*9;
       ctx.globalAlpha=.6;ctx.fillStyle='#a9baca';
       ctx.fillRect(ip.x-foot-2,ip.y+5,4,3);ctx.fillRect(ip.x-foot-8,ip.y+8,2,2);
       ctx.globalAlpha=1;
     }
     if(p.anim==='attack'&&(frame==='attack'||frame==='castE')){
-      ctx.save();ctx.translate(ip.x+(flipX?-22:22),ip.y-36-ip.z);ctx.rotate(p.facing);
+      ctx.save();ctx.translate(ip.x+Math.cos(p.facing)*20,ip.y-40+Math.sin(p.facing)*20-ip.z);ctx.rotate(p.facing);
       ctx.fillStyle=p.championId==='vayne'?'#fff2ba':p.themeColor.light;
       ctx.globalAlpha=.9;ctx.fillRect(4,-2,12,4);ctx.fillRect(8,-6,4,12);ctx.restore();
       if(meleeAttack){
@@ -250,7 +262,7 @@ export function drawChampionNameplate(owner: GameRenderer, ctx: CanvasRenderingC
     const teamColor = p.team === 'blue' ? '#38bdf8' : '#ef4444';
     const isMe = p.id === owner.localPlayerId;
     const baseX = Math.round(ip.x);
-    const baseY = Math.round(ip.y - (p.championId === 'malphite' ? 100 : 91) - ip.z);
+    const baseY = Math.round(ip.y - championNameplateHeight(p) - ip.z);
 
     ctx.save();
 

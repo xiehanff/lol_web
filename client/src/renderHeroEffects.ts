@@ -1,5 +1,6 @@
 import {softDisc} from './skillVisualField';
-import {muzzleAnchor,projectileLaunchFacing} from './projectileMuzzle';
+import {projectileLaunchFacing} from './projectileMuzzle';
+import {muzzleArtLead,PROJECTILE_HEIGHT} from '../../server/src/projectilePlane';
 import {drawAnnieV2Projectile} from './annieV2Effects';
 import {drawAsheV2Projectile,drawAsheVision} from './asheV2Art';
 import {drawBlitzV2Hook} from './blitzV2Effects';
@@ -44,15 +45,15 @@ export function drawHeroProjectile(owner:GameRenderer,ctx:CanvasRenderingContext
     const caster=owner.snapshot?.players.find(u=>u.id===p.ownerId);
     if(caster){
       const pos=owner.interp.get(caster.id)??caster;
-      const angle=projectileLaunchFacing(p),hand=muzzleAnchor('blitzcrank',Math.cos(angle),Math.sin(angle),p.id,false,'blitz_hook');
-      const from={x:pos.x+hand.x,y:pos.y+hand.y};
+      const angle=projectileLaunchFacing(p),lead=muzzleArtLead('blitz_hook',angle,angle,p.launch?.aimDistance);
+      const from={x:pos.x+Math.cos(angle)*lead,y:pos.y-PROJECTILE_HEIGHT+Math.sin(angle)*lead};
       ctx.strokeStyle='#50677a';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(from.x,from.y);ctx.lineTo(p.x,p.y);ctx.stroke();
       ctx.strokeStyle='#d7e3e9';ctx.lineWidth=2;ctx.setLineDash([5,6]);ctx.beginPath();ctx.moveTo(from.x,from.y);ctx.lineTo(p.x,p.y);ctx.stroke();ctx.setLineDash([]);
     }
   }
   ctx.translate(p.x,p.y);ctx.rotate(Math.atan2(p.vy,p.vx));
   if(drawAnnieV2Projectile(ctx,p,clock)||drawAsheV2Projectile(ctx,p,clock)||drawLucianV2Projectile(ctx,p,clock)||drawLuxV2Projectile(ctx,p,clock)||drawMissFortuneV2Projectile(ctx,p,clock)||drawSyndraV2Projectile(ctx,p,clock)||drawVeigarV2Q(ctx,p,clock)||drawVeigarProjectile(ctx,p,clock))return;
-  if(visual!=='morgana_q'&&visual!=='braum_r')drawProjectileDetail(ctx,p,clock);
+  if(visual!=='morgana_q'&&visual!=='braum_r'&&visual!=='leona_e')drawProjectileDetail(ctx,p,clock);
   if(drawSummonerProjectile(ctx,p)||drawRosterProjectile(ctx,p)||drawExpandedProjectile(ctx,p))return;
   if(visual==='blitz_hook'){
     drawBlitzV2Hook(ctx,r,clock);

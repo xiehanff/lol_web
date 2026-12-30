@@ -1,0 +1,133 @@
+{
+  "source": "https://github.com/zaffre001/8way-pixel-effects",
+  "commit": "884cf3132ae1926889dc764182b7ef2885044cfa",
+  "license": "CC0-1.0",
+  "atlasSha256": "0feabd0ea08bdc7847058a50dfd9fcb301fbefb2ce1994658cd08cc6b28caaa1",
+  "sheets": {
+    "light_hit": {
+      "png": "aa265ceb5e7207b8408a4a633ade10594a97fd35861c489ab8e1f2358e133e2f",
+      "json": "c012ab23a170ad7fe44758d9a769876b5793ccc75b6c807acb806999edcdd9e7"
+    },
+    "heavy_hit": {
+      "png": "f6ee503ab7cc2feabe252804950a62e62a86c2d0d4321af662d0d73c1a754913",
+      "json": "ad9b126dfb018bf579c615b3dde3f5531971f3ba0e8c2b99357e8cf9ab02ced6"
+    },
+    "block_spark": {
+      "png": "c51a24511e560b330491eab8e960c5d139fb7519124b6335c5c71b348bc0bb45",
+      "json": "ea5f9dd76325e35a930885b71a98a04aa46d3f6fdc3b7d40bf9dd475b8bc6791"
+    },
+    "ice_shatter": {
+      "png": "93fe2e4e3742ab2b7f50eebdb84d0bc1ecb3d966fbccb34639c0e6199b2dbb80",
+      "json": "999d2e4a77c740c630fb80880989a871e333d3ab75ac742a8a0b2e320175d358"
+    },
+    "cold_mist": {
+      "png": "dade2b1212154de9c54f9305cde21584ea119ad1f16ecda04e766f75f7884462",
+      "json": "4ae2e6d0bdd4d68c1c68aa921cfb210ab6f2ac650164d0091bfc25aeb7088491"
+    },
+    "root_snare": {
+      "png": "205f02523b5ddb2fcfecd56727d8a21ef7e0e89f1c8e3dd5039cc2795b31e3c5",
+      "json": "b76c17c28391f63d7c15858b62f3e8e9ff4fbd1490f36a1cb8257b38c6ad8b44"
+    },
+    "thorn_burst": {
+      "png": "9869cd1aa98fbcb5ba47837b52da036e02b049ed16e7bb522a356123d6591d18",
+      "json": "9bb64663cde791f485c3786c8c45c54859c6e6f6b759ded608d56a988c577a32"
+    },
+    "earth_slam": {
+      "png": "3e90f5af7ee11a9741f2f1f9771e8c6c84dc4819fc7561dd0dd38267d5ceae46",
+      "json": "cc8e5604aa40450c93eff9cb47a2258df86a9a7c3b8ad00b7d1e61ede189b515"
+    },
+    "combo_burst": {
+      "png": "820a8fcce2637475d21463c79320812a26bc1cdc60b1571ea04081315e646be7",
+      "json": "2b34127dff6ca5e8bd98dd3c828aabdd985185f5213158f98307d22028b7a730",
+      "transform": "HSV hue -108 modulo 256; preserve alpha"
+    },
+    "leaf_gust": {
+      "png": "bd49f1d6460c7325b8bce4878d5d8ed5ecee3160bea6d2a6fd294d972322a16e",
+      "json": "b236b9cdec68ab3ba1d5d8406d0aedfff297ac7b9ef89c4850269226be09423a"
+    },
+    "lightning_strike": {
+      "png": "c0fda2736aac005a76ffdb0cae3cff29ac10f450813e9c75bc7c70778097757e",
+      "json": "e32c5b1435757c759b16b04d1ae4083b11824716ccbf56823670dbc4f507a1e3"
+    },
+    "nightmare_eye": {
+      "png": "3ad93ff97b430c2920da99c78bed52c2b057d7c539b76a20d02026eeb0903cae",
+      "json": "8dc03831137f5165e22047ae41f5bc001a89a5b1bdae0265f6703f8dad2970b6"
+    },
+    "dark_spikes": {
+      "png": "6eb67d4ef79b1b6ac4dc51179b550319a1bdec80e3c0d3b612ac87616ecb6ab5",
+      "json": "f7d554112a87e9ce3274c1fc1d017e63d5b3516efadc8aec9673c37c2b68dc00"
+    },
+    "blood_burst": {
+      "png": "7c8a3fe6de98d3fa96b60048d947e6f3249faf7647c43ae016ba51b0b7b61e09",
+      "json": "92406b00952f9c1ed9a9bd97c68788d6943708d6484ed80fa3b974d12a304bdc"
+    },
+    "shadow_hands": {
+      "png": "6c451cbf5b91088bfb09a672c2bc9b5f79840aaddc2ae6753f9a3a5e8987f5fb",
+      "json": "28fbe2c03aef8e8287077a208eadf9f14a3fb14f1bae5283dcf9a857fbe1c624"
+    },
+    "smoke_bomb": {
+      "png": "b5e63e50563ce024b677758ca7512a1310600de327fb1674f8ae200761e3bee2",
+      "json": "0be67ced51dc34177cec2e270864c757535665579e19e415f7a914acb2abf76d"
+    },
+    "gear_burst": {
+      "png": "f6beef70dd8253e5544434390c052e9b19b87ab7fbcfc642a36bb7cd422ce63c",
+      "json": "ac1edf5288f7c9b525a7bc8a649c150b44dfa700be52a49edbb5f3746c03538b"
+    },
+    "explosion": {
+      "png": "d1b4120aba62bb38e1adf2d47130d7dc483106f1b8775cd0773607fab6ebb0bb",
+      "json": "ac48c419c197c9a993b7774e17e9763125d0c25bb6bd7edcbeafc6285c0a23b1"
+    },
+    "flame_pillar": {
+      "png": "b881e234e667d8da2907b9ee748511f2b99e0170a1a892105908929196bed162",
+      "json": "fd688db2b8a217e06640153f5e9e50ec073a73fff3d9d3b40ea82e7dcd7f06f0"
+    },
+    "meteor": {
+      "png": "a97295248c055b30cf8579abaa9b4c3e55fd55574368d1e0529b9dba34200678",
+      "json": "fab52d4cf407ac4bfa85bdafd43e73651a2c53096629d43dedd79a13ec0596e5"
+    },
+    "heal": {
+      "png": "82342808a37c514d53b1bdc263d15b9a90af4bf84bac489345189a7eaa0d8263",
+      "json": "580bd540df73a09be78684af1bb78726db95452577759f472ac2d6bfd044dded"
+    },
+    "shield_break": {
+      "png": "e77d8c6ae031bca19d5f282c54bb7a9b1d41a748446d9753b6c24312a1f62425",
+      "json": "d7e5152802d8b319fa4105fad422ed89255cfaacc6e50aed204ae94b2e2fa010"
+    },
+    "ember_burst": {
+      "png": "2ef9a18612c0021f88b93fe657f8f7263bd1db7ce5a066e599f8face69f27052",
+      "json": "5faa05e77d79b6a1de830b30bf6fcd18a022837e6c11f5f094b27489957846d4"
+    },
+    "ground_crack": {
+      "png": "b8727fc7cae9f3171a17f6235038b371f61ab962e096f5d6056be7470b643043",
+      "json": "13e83f2022898e7234ef55243278a6313f2976cb39d44bdb54b4de203cf7eae2"
+    },
+    "quick_cut": {
+      "png": "802ddafc704622da74f722dac265df3849f1ce979fe6adc55e1dabc9e42d4d6c",
+      "json": "7bc26237118d3475988ce1c4aaae524ee9b8dd4a1e7ac1c15d556fbfcd399410"
+    },
+    "claw_swipe": {
+      "png": "aadd76992221cea03e607194d93448a600bdf9c687979fbb8e60a3d1e264965c",
+      "json": "177e0c97e69ad7d0ccbced733729aecb3ebef40637b3b642243c60379629d39d"
+    },
+    "fireball": {
+      "png": "718d0c9846fee894319a6ba455488705e1b746c8254f7bbff82636dce8b7e293",
+      "json": "dae80b1fc103ef4efc674977eb7550773e92bbf578a642d8c24902c9625faccf"
+    },
+    "orb": {
+      "png": "c5e0a93b54be21a01da8c2c890a5fc61fdf3c38db33cc62748dd39e0350145c4",
+      "json": "0131a472dd73f2edf44bb5f69c1660c9ab9b4456d5193ddb5ab06596c54c59fd"
+    },
+    "shadow_bolt": {
+      "png": "67d9517ad3ab02cd8b010b281a4875b496ddabc1bbc457c78bc92525c2a4cbed",
+      "json": "121e7b4c47f736ddbd31b6921095231d658ae2ae52027cca234ef97d5d6c74eb"
+    },
+    "plasma_shot": {
+      "png": "ab010896cb00b9878f9b141c1749fcb833dc7f5354705a747d6e498303ca2030",
+      "json": "e5f60ac40c692e7e6741e7a3032c60580920020db4ee8a83c1d0e0713d00782f"
+    },
+    "rock_throw": {
+      "png": "ccea8c8816165db4198efc6c01c9223613439cd8b07873a3c70cc778d842efa1",
+      "json": "7946988dbe8ac74e7e8f95a15a7312b67d6e3eb7b819b2b17fd5efd092abe6a7"
+    }
+  }
+}

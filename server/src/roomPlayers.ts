@@ -258,6 +258,8 @@ export function updatePlayer(ctx: GameRoom, p: PlayerEntity, dt: number): void {
         const range=p.stats.range-(p.championId==='vi'&&p.viEEmpowered&&!p.aaEmpoweredSnapshot?VI_E.bonusRange:0);
         if (tgt && tgt.alive && (tgt.kind !== 'player' || ctx.isEnemyVisibleToTeam(tgt, p.team)) && Math.hypot(tgt.x - p.x, tgt.y - p.y) <= range + tgt.radius + (tgt.kind === 'structure' ? 0 : basicAttackOf(p.championId).windupTolerance)) {
           ctx.firePlayerAutoAttack(p, tgt, p.aaEmpoweredSnapshot);
+          // Keep real contact visible for two snapshots; does not hold movement or AA cooldown.
+          if(p.alive)p.animTimer=Math.max(p.animTimer,basicAttackOf(p.championId).animationSeconds*.32+dt*2.1);
         }
       }
       if(p.alive)p.anim = 'attack';
@@ -341,6 +343,7 @@ export function firePlayerAutoAttack(ctx: GameRoom, p: PlayerEntity, target: Com
 
     if (p.championId === 'vayne') {
       const empowered = p.vayneQEmpowered;
+      p.aaEmpoweredSnapshot=empowered;
       let dmg = p.stats.ad;
       if (empowered && p.ranks.Q > 0) {
         const bonusRatio = VAYNE_Q.bonusAdRatio[p.ranks.Q - 1];
@@ -354,6 +357,7 @@ export function firePlayerAutoAttack(ctx: GameRoom, p: PlayerEntity, target: Com
       ctx.projectiles.push({
         id: `proj_${ctx.nextEntityId++}`,
         kind: 'vayne_aa',
+        visual:p.vayneRRemaining>0?'vayne_r_aa':'vayne_aa',
         ownerLife:p.heroState,
         team: p.team,
         ownerId: p.id,

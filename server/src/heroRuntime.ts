@@ -1,3 +1,4 @@
+import {freeProjectileRay,projectedReturn,PROJECTILE_HEIGHT} from './projectilePlane.js';
 import {bushVisibleToTeam} from './worldVisibility.js';
 import {captureFollowEpoch,withFollowEpoch} from './skillFollow.js';
 import type { GameRoomContext, PlayerEntity, CombatUnit, MinionEntity } from './types.js';
@@ -64,8 +65,8 @@ export function groundPoint(_room:GameRoomContext,p:PlayerEntity,tx:number,ty:nu
   const d=direction(p,tx,ty);const length=Math.min(range,Math.hypot(tx-p.x,ty-p.y));
   return {x:Math.max(BRIDGE_LEFT,Math.min(BRIDGE_RIGHT,p.x+d.dx*length)),y:Math.max(BRIDGE_TOP,Math.min(BRIDGE_BOTTOM,p.y+d.dy*length))};
 }
-export function addShield(p:PlayerEntity,amount:number,duration:number,reflect?:{sourceId:string;damage:number},contributorId?:string):void{
-  if(amount>0&&duration>0&&p.alive)p.shields.push({source:'other',amount,remaining:duration,contributorId:contributorId??reflect?.sourceId,reflect:reflect?{...reflect,hitIds:new Set()}:undefined});
+export function addShield(p:PlayerEntity,amount:number,duration:number,reflect?:{sourceId:string;ratio:number},contributorId?:string):void{
+  if(amount>0&&duration>0&&p.alive)p.shields.push({source:'other',amount,remaining:duration,contributorId:contributorId??reflect?.sourceId,reflect});
 }
 export function addMagicShield(p:PlayerEntity,amount:number,duration:number,contributorId?:string,blocksControl=false):void{
   if(amount>0&&duration>0&&p.alive)p.shields.push({source:'other',amount,remaining:duration,magicOnly:true,contributorId,blocksControl});
@@ -103,14 +104,14 @@ export interface LineOptions{
   tx:number;ty:number;range:number;radius:number;speed:number;visual:string;wallMargin?:number;
   maxHits?:number;blockable?:boolean;onTravel?:(x:number,y:number,traveled:number)=>void;targetTeam?:'enemy'|'ally'|'none';championsOnly?:boolean;
   homeToCaster?:boolean;cancelWhenOwnerReset?:boolean;
-  aimDistance?:number;returnFrom?:LineVisualEnd;startX?:number;startY?:number;revealRadius?:number;onHit?:(target:CombatUnit,traveled:number)=>void;onEnd?:(x:number,y:number,visualEnd:LineVisualEnd)=>void;
+  aimDistance?:number;aimVisual?:string;returnFrom?:LineVisualEnd;startX?:number;startY?:number;revealRadius?:number;onHit?:(target:CombatUnit,traveled:number)=>void;onEnd?:(x:number,y:number,visualEnd:LineVisualEnd)=>void;
 }
 interface Shot extends LineOptions{
-  id:string;ownerId:string;team:Team;color:string;x:number;y:number;dx:number;dy:number;traveled:number;hits:Set<string>;ownerState:PlayerEntity['heroState'];launch:ProjectileLaunch;
+  id:string;ownerId:string;team:Team;color:string;x:number;y:number;dx:number;dy:number;traveled:number;visualHeight?:number;hits:Set<string>;ownerState:PlayerEntity['heroState'];launch:ProjectileLaunch;
 }
 export interface ZoneOptions{
   x:number;y:number;radius:number;duration:number;visual:string;
-  onTick?:(dt:number)=>void;onEnd?:()=>void;reveal?:boolean;cancelWhenOwnerReset?:boolean;linkedTargetIds?:string[];armSeconds?:number;visibility?:'owner'|'bush';
+  onTick?:(dt:number)=>void;onEnd?:()=>void;reveal?:boolean;cancelWhenOwnerReset?:boolean;linkedTargetIds?:string[];armSeconds?:number;visibility?:'owner'|'bush'|'internal';
 }
 export interface Zone extends ZoneOptions{
   id:string;ownerId:string;team:Team;color:string;remaining:number;ownerState:PlayerEntity['heroState'];
@@ -126,20 +127,28 @@ function runtime(room:GameRoomContext):Runtime{
 export function clearAbilityRuntime(room:GameRoomContext):void{runtimes.delete(room);}
 export function launchLine(room:GameRoomContext,p:PlayerEntity,o:LineOptions):void{
   if(o.range<=0||o.speed<=0||o.radius<=0)return;
-  const x=o.startX??p.x,y=o.startY??p.y,d=direction({x,y,facing:p.facing},o.tx,o.ty);
+  const baseX=o.startX??p.x,baseY=o.startY??p.y,base=direction({x:baseX,y:baseY,facing:p.facing},o.tx,o.ty);
+  const fromCaster=!o.homeToCaster&&Math.hypot(baseX-p.x,baseY-p.y)<.01;
+  const facing=o.visual==='ashe_w'?p.facing:base.angle;
+  const aimDistance=o.aimDistance??Math.hypot(o.tx-baseX,o.ty-baseY);
+  const id='shot_'+room.nextEntityId++;
+  const ray=fromCaster?freeProjectileRay({x:baseX,y:baseY},o.aimVisual??o.visual,facing,aimDistance,o.range,
+    o.visual==='lucian_r'?Number(id.split('_').at(-1))%2:undefined,o.visual==='ashe_w'?base.angle-facing:0):undefined;
+  const x=ray?.x??baseX,y=ray?.y??baseY,d=ray??base;
+  const range=ray?.length??o.range,visualHeight=ray?.height??(projectedReturn(o.visual)?PROJECTILE_HEIGHT:undefined);
   const nearWall=x<BRIDGE_LEFT+o.radius||x>BRIDGE_RIGHT-o.radius||y<BRIDGE_TOP+o.radius||y>BRIDGE_BOTTOM-o.radius;
   const wallMargin=o.wallMargin!==undefined?o.wallMargin:nearWall?0:o.radius;
   const epoch=captureFollowEpoch(p);
-  const wrapped={...o,wallMargin,onTravel:o.onTravel?(x:number,y:number,traveled:number)=>withFollowEpoch(p,epoch,()=>o.onTravel!(x,y,traveled)):undefined,onHit:o.onHit?(target:CombatUnit,traveled:number)=>withFollowEpoch(p,epoch,()=>o.onHit!(target,traveled)):undefined,onEnd:o.onEnd?(x:number,y:number,source:LineVisualEnd)=>withFollowEpoch(p,epoch,()=>o.onEnd!(x,y,source)):undefined};
-  const launch=projectileLaunch(room,x,y,!o.homeToCaster&&Math.hypot(x-p.x,y-p.y)<.01,o.visual==='ashe_w'?p.facing:d.angle,o.range,p.championId,undefined,p,inRuntimeUpdate.has(room));
-  if(launch.fromCaster||o.homeToCaster)launch.aimDistance=o.aimDistance??Math.hypot(o.tx-x,o.ty-y);
+  const wrapped={...o,wallMargin,onTravel:o.onTravel?(x:number,y:number,traveled:number)=>withFollowEpoch(p,epoch,()=>o.onTravel!(x,y,traveled)):undefined,onHit:o.onHit?(target:CombatUnit,traveled:number)=>withFollowEpoch(p,epoch,()=>o.onHit!(target,ray?Math.hypot(x-baseX+d.dx*traveled,y-baseY+d.dy*traveled):traveled)):undefined,onEnd:o.onEnd?(x:number,y:number,source:LineVisualEnd)=>withFollowEpoch(p,epoch,()=>o.onEnd!(x,y,source)):undefined};
+  const launch=projectileLaunch(room,x,y,fromCaster,facing,range,p.championId,undefined,p,inRuntimeUpdate.has(room));
+  if(launch.fromCaster||o.homeToCaster)launch.aimDistance=aimDistance;
   if(o.homeToCaster)protectLaunchVisibility(room,launch,p);
   const source=o.returnFrom,previous=source?.launch;
   if(source&&previous?.aimDistance!==undefined&&previous.facing!==undefined&&previous.distance!==undefined){
     launch.returnOrigin={visual:source.visual,facing:previous.facing,distance:previous.distance,aimDistance:previous.aimDistance,traveled:source.traveled};
     inheritLaunchVisibility(launch,previous);
   }
-  runtime(room).shots.push({...wrapped,id:'shot_'+room.nextEntityId++,ownerId:p.id,ownerState:p.heroState,team:p.team,color:p.themeColor.light,x,y,dx:d.dx,dy:d.dy,traveled:0,hits:new Set(),launch});
+  runtime(room).shots.push({...wrapped,id,range,visualHeight,ownerId:p.id,ownerState:p.heroState,team:p.team,color:p.themeColor.light,x,y,dx:d.dx,dy:d.dy,traveled:0,hits:new Set(),launch});
 }
 export function launchHoming(room:GameRoomContext,p:PlayerEntity,target:CombatUnit,o:{speed:number;radius:number;visual:string;damage:number;dmgType:'physical'|'magic'|'true';startX?:number;startY?:number;resolveDamage?:(target:CombatUnit)=>number;onHit?:(target:CombatUnit)=>void}):void{
   const x=o.startX??p.x,y=o.startY??p.y;
@@ -163,10 +172,13 @@ export function removeZoneById(room:GameRoomContext,p:PlayerEntity,id:string):bo
   const r=runtime(room),i=r.zones.findIndex(z=>z.ownerId===p.id&&z.id===id);
   if(i<0)return false;r.zones.splice(i,1);return true;
 }
+function ownerInvalidForAbility(room:GameRoomContext,p:PlayerEntity,ability:{cancelWhenOwnerReset?:boolean;ownerState:PlayerEntity['heroState']}):boolean{
+  return room.players.get(p.id)!==p||!!ability.cancelWhenOwnerReset&&(!p.alive||p.heroState!==ability.ownerState);
+}
 export function detonateZone(room:GameRoomContext,p:PlayerEntity,visual:string):boolean{
   const r=runtime(room),i=r.zones.findIndex(z=>z.ownerId===p.id&&z.visual===visual);
   if(i<0)return false;
-  const [z]=r.zones.splice(i,1);z.onEnd?.();return true;
+  const [z]=r.zones.splice(i,1);if(ownerInvalidForAbility(room,p,z))return false;z.onEnd?.();return true;
 }
 export function hasScoutVision(room:GameRoomContext,target:Pick<PlayerEntity,'x'|'y'|'radius'>,team:Team):boolean{
   const r=runtime(room);
@@ -182,17 +194,22 @@ function wallDistance(s:Shot,max:number):number{
   return Math.max(0,distance);
 }
 const lineVisualEnd=(s:Shot):LineVisualEnd=>({launch:s.launch,visual:s.visual,traveled:s.traveled});
-function shotSnapshot(s:Shot):SnapshotProjectile{return{id:s.id,kind:'hero_skillshot',visual:s.visual,ownerId:s.ownerId,team:s.team,ownerColor:s.color,x:s.x,y:s.y,vx:s.dx*s.speed,vy:s.dy*s.speed,radius:s.radius,launch:s.launch};}
+function shotSnapshot(s:Shot):SnapshotProjectile{return{id:s.id,kind:'hero_skillshot',visual:s.visual,ownerId:s.ownerId,team:s.team,ownerColor:s.color,x:s.x,y:s.y,vx:s.dx*s.speed,vy:s.dy*s.speed,radius:s.radius,launch:s.launch,visualHeight:s.visualHeight};}
+function finishShot(room:GameRoomContext,r:Runtime,s:Shot):void{
+  recordProjectileEnd(room,shotSnapshot(s));const index=r.shots.indexOf(s);if(index>=0)r.shots.splice(index,1);
+}
+function shotOwnerInvalid(room:GameRoomContext,p:PlayerEntity,s:Shot):boolean{
+  return ownerInvalidForAbility(room,p,s)||!!s.homeToCaster&&!p.alive;
+}
 export function updateAbilityRuntime(room:GameRoomContext,dt:number):void{
   const r=runtime(room);
   inRuntimeUpdate.add(room);
   try{
   for(const s of [...r.shots]){
     const p=room.players.get(s.ownerId);
-    if(!p||(s.cancelWhenOwnerReset&&(!p.alive||p.heroState!==s.ownerState))){recordProjectileEnd(room,shotSnapshot(s));r.shots.splice(r.shots.indexOf(s),1);continue;}
+    if(!p||shotOwnerInvalid(room,p,s)){finishShot(room,r,s);continue;}
     let homeDistance=Infinity;
     if(s.homeToCaster){
-      if(!p.alive){recordProjectileEnd(room,shotSnapshot(s));r.shots.splice(r.shots.indexOf(s),1);continue;}
       homeDistance=Math.hypot(p.x-s.x,p.y-s.y);
       if(homeDistance<=.001){recordProjectileEnd(room,shotSnapshot(s),p.x,p.y);r.shots.splice(r.shots.indexOf(s),1);s.onEnd?.(p.x,p.y,lineVisualEnd(s));continue;}
       s.dx=(p.x-s.x)/homeDistance;s.dy=(p.y-s.y)/homeDistance;
@@ -206,10 +223,13 @@ export function updateAbilityRuntime(room:GameRoomContext,dt:number):void{
       .map(t=>({t,d:rayHit(s.x,s.y,s.dx,s.dy,t,s.radius)}))
       .filter((v):v is {t:CombatUnit;d:number}=>v.d!==null&&v.d<=travelLimit)
       .sort((a,b)=>a.d-b.d);
-    let finished=false,blocked=false;
+    let finished=false,blocked=false,aborted=false;
     for(const {t,d} of targets){
       if(!t.alive)continue;
       s.hits.add(t.id);withProjectileDirection(t,s.dx,s.dy,()=>s.onHit?.(t,s.traveled+d));
+      // Reflection may reset the caster inside this very hit. Cancel only
+      // owner-bound shots; already-fired ordinary missiles still resolve.
+      if(shotOwnerInvalid(room,p,s)){s.x+=s.dx*d;s.y+=s.dy*d;s.traveled+=d;aborted=finished=true;break;}
       if(s.hits.size>=(s.maxHits??Infinity)){
         s.x+=s.dx*d;s.y+=s.dy*d;s.traveled+=d;finished=true;break;
       }
@@ -222,14 +242,16 @@ export function updateAbilityRuntime(room:GameRoomContext,dt:number):void{
       if(intercept.target.alive&&!s.hits.has(intercept.target.id)){
         s.hits.add(intercept.target.id);
         withProjectileDirection(intercept.target,s.dx,s.dy,()=>s.onHit?.(intercept.target,s.traveled));
+        if(shotOwnerInvalid(room,p,s))aborted=true;
       }
       finished=blocked=true;
     }
+    if(aborted){finishShot(room,r,s);continue;}
     if(!finished){s.x+=s.dx*length;s.y+=s.dy*length;s.traveled+=length;}
     s.onTravel?.(s.x,s.y,s.traveled);
+    if(shotOwnerInvalid(room,p,s)){finishShot(room,r,s);continue;}
     if(finished||length<requested-.001||s.traveled>=s.range-.001||length>=homeDistance-.001){
-      recordProjectileEnd(room,shotSnapshot(s));
-      r.shots.splice(r.shots.indexOf(s),1);
+      finishShot(room,r,s);
       // Ground/explosion/return endpoints keep their existing impact behavior,
       // but the intercepted line can never continue through the shield.
       if(blocked&&intercept)withProjectileDirection(intercept.target,s.dx,s.dy,()=>s.onEnd?.(s.x,s.y,lineVisualEnd(s)));
@@ -239,9 +261,11 @@ export function updateAbilityRuntime(room:GameRoomContext,dt:number):void{
   for(const z of [...r.zones]){
     if(!r.zones.includes(z))continue;
     const p=room.players.get(z.ownerId);
-    if(!p||(z.cancelWhenOwnerReset&&(!p.alive||p.heroState!==z.ownerState))){r.zones.splice(r.zones.indexOf(z),1);continue;}
+    if(!p||ownerInvalidForAbility(room,p,z)){r.zones.splice(r.zones.indexOf(z),1);continue;}
     const elapsed=Math.min(dt,z.remaining);z.remaining-=dt;z.onTick?.(elapsed);
-    if(z.remaining<=0&&r.zones.includes(z)){r.zones.splice(r.zones.indexOf(z),1);z.onEnd?.();}
+    if(!r.zones.includes(z))continue;
+    if(ownerInvalidForAbility(room,p,z)){r.zones.splice(r.zones.indexOf(z),1);continue;}
+    if(z.remaining<=0){r.zones.splice(r.zones.indexOf(z),1);z.onEnd?.();}
   }
   }finally{inRuntimeUpdate.delete(room);}
 }
@@ -250,6 +274,7 @@ export function abilitySnapshot(room:GameRoomContext,viewerTeam:Team){
   return{
     projectiles:r.shots.map(s=>projectileForTeam(shotSnapshot(s),viewerTeam,ended)),
     zones:r.zones.filter(z=>{
+      if(z.visibility==='internal')return false;
       if(z.team===viewerTeam)return true;
       if(z.reveal&&z.visual==='ashe_vision')return false;
       if(ended)return true;

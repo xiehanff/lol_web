@@ -1,5 +1,5 @@
 import type {SnapshotProjectile} from './protocol';
-export type PlaybackProjectile=SnapshotProjectile;
+export type PlaybackProjectile=SnapshotProjectile & {visualHidden?:boolean};
 type Sample={tick:number;p:SnapshotProjectile};
 type Track={samples:Sample[];end?:number;done:boolean;shown:boolean;lastSeen:number};
 const HISTORY=16;

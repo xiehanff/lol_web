@@ -1,5 +1,5 @@
 import type {
-  ChampionId,ChampionMeta,LobbyClientMessage,LobbyWelcomeMessage,RoomState,RoomSummary,SummonerId,Team,ThemeColorDef,
+  ChampionId,ChampionMeta,LobbyClientMessage,LobbyWelcomeMessage,OnlinePlayer,RoomState,RoomSummary,SummonerId,Team,ThemeColorDef,
 } from './protocol';
 import {getChampionSprite} from './sprites';
 import {IdleWarmup} from './idleWarmup';
@@ -21,6 +21,7 @@ export class LobbyManager implements LobbyViewModel{
   serverUrl:string;
   roomNameDraft='';
   rooms:RoomSummary[]=[];
+  onlinePlayers?:OnlinePlayer[];
   room:RoomState|null=null;
   catalog:Record<ChampionId,ChampionMeta>|null=null;
   colors:ThemeColorDef[]=[];
@@ -53,6 +54,7 @@ export class LobbyManager implements LobbyViewModel{
     this.connStatus=status;
     if(status==='disconnected'){
       this.serverVersion=undefined;
+      this.onlinePlayers=undefined;
       this.reconnectNotice=!!this.guestId;
       this.pending=null;this.expected=null;this.pingMs=0;
     }
@@ -70,9 +72,14 @@ export class LobbyManager implements LobbyViewModel{
     this.guestId=msg.guestId;this.serverVersion=msg.version;
     this.username=msg.username;this.nameDraft=msg.username;
     this.catalog=msg.champions;this.colors=msg.availableColors;
-    this.rooms=msg.rooms;this.room=msg.room;
+    this.rooms=msg.rooms;this.room=msg.room;this.onlinePlayers=msg.onlinePlayers;
     this.pending=null;this.expected=null;this.submittedName=null;this.error='';this.reconnectNotice=false;
     this.render();
+  }
+
+  setOnlinePlayers(players:OnlinePlayer[]):void{
+    this.onlinePlayers=players;
+    if(!this.room)this.render();
   }
 
   setRoomList(rooms:RoomSummary[]):void{
@@ -111,7 +118,7 @@ export class LobbyManager implements LobbyViewModel{
   }
 
   showError(message:string):void{this.pending=null;this.expected=null;this.submittedName=null;this.error=message;this.render();}
-  sessionReplaced():void{this.guestId=null;this.room=null;this.rooms=[];this.pending=null;this.reconnectNotice=false;this.showError('该游客会话已在另一个窗口恢复。点击重连可作为新游客进入。');}
+  sessionReplaced():void{this.guestId=null;this.room=null;this.rooms=[];this.onlinePlayers=undefined;this.pending=null;this.reconnectNotice=false;this.showError('该游客会话已在另一个窗口恢复。点击重连可作为新游客进入。');}
   hide():void{this.visible=false;this.previewWarmup.replace([]);this.element.style.display='none';}
   show():void{this.visible=true;this.element.style.display='';this.render();}
   destroy():void{this.previewWarmup.replace([]);this.element.remove();}

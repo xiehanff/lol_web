@@ -1,6 +1,6 @@
 import {upgradeShortcutLabel} from './skillShortcuts.ts';
 import {quickStartGuideMarkup} from './quickStartGuide.ts';
-import type {ChampionId,ChampionMeta,RoomMember,RoomState,RoomSummary,Team,ThemeColorDef} from './protocol';
+import type {ChampionId,ChampionMeta,OnlinePlayer,RoomMember,RoomState,RoomSummary,Team,ThemeColorDef} from './protocol';
 import {summonSelectionMarkup,SUMMONER_CHOICES,spellIcon} from './summonerUi.ts';
 import {joinableRoom,roomActions,roomStatusLabels} from './roomLobbyState.ts';
 
@@ -16,6 +16,7 @@ export interface LobbyViewModel {
   serverUrl:string;
   roomNameDraft:string;
   rooms:RoomSummary[];
+  onlinePlayers?:OnlinePlayer[];
   room:RoomState|null;
   catalog:Record<ChampionId,ChampionMeta>|null;
   colors:ThemeColorDef[];
@@ -30,9 +31,19 @@ export function escapeHtml(value:unknown):string {
 
 const controlsDisabled=(v:boolean)=>v?'disabled':'';
 
+function presenceMarkup(v:LobbyViewModel):string {
+  const players=v.connStatus==='connected'?v.onlinePlayers:undefined;
+  return `<section class="online-roster" aria-label="在线玩家">
+    <h2>在线玩家${players?` <span>${players.length} 人</span>`:''}</h2>
+    ${players?.length?`<ul>${players.map(p=>`<li data-online-player="${escapeHtml(p.guestId)}"><span class="online-dot"></span><span>${escapeHtml(p.username)}${p.guestId===v.guestId?'（我）':''}</span></li>`).join('')}</ul>`:
+      `<p>${players?'暂无在线玩家':v.connStatus==='connected'?'等待服务器同步':'尚未连接服务器'}</p>`}
+  </section>`;
+}
+
 function listMarkup(v:LobbyViewModel):string {
   const blocked=v.connStatus!=='connected'||!!v.pending;
   return `<section class="room-browser" aria-label="房间列表">
+    ${presenceMarkup(v)}
     ${quickStartGuideMarkup(!!v.guideOpen)}
     <div class="training-entry"><div><strong>单人训练模式</strong><small>自由升级、无冷却、放置假人，不加入公开房间。</small></div><button class="pixel-btn gold" type="button" data-action="training" ${controlsDisabled(blocked)}>进入训练</button></div>
     <div class="room-list-heading"><div><h2>战斗房间 <span>${v.rooms.length}</span></h2><p>选择等待中的房间一起准备，或加入正在对战的房间。</p></div>

@@ -1,4 +1,5 @@
 import {decodeAtlas,releaseAtlas,type DecodedAtlas} from './decodedAtlas';
+import {fitsTexture} from './textureCapability';
 import type {ChampionId} from './protocol';
 export const DETAIL_DENSITY=4;
 const MAX_DECODED_BYTES=160*1024*1024;
@@ -13,6 +14,9 @@ let attempted=new Set<string>();
 let signature='';
 let current:Promise<void>=Promise.resolve();
 let complete:(()=>void)|undefined;
+let textureLimit=Infinity;
+/** Configured from the actual Phaser renderer before the roster is selected. */
+export function setHeroDetailTextureLimit(limit:number):void{textureLimit=limit;}
 
 export function heroDetailAtlas(id:ChampionId):DecodedAtlas|undefined{return atlases.get(id)?.atlas;}
 
@@ -22,14 +26,18 @@ export function syncDetailAtlases(specs:readonly DetailSpec[]):Promise<void>{
   let bytes=0;
   const chosen=new Map<ChampionId,Job>();
   for(const spec of specs){
-    if(chosen.has(spec.id))continue;
+    if(chosen.has(spec.id)||!fitsTexture(spec.cell*spec.columns,spec.cell*4,textureLimit))continue;
     const cost=spec.cell*spec.cell*spec.columns*4*4;
     if(bytes+cost>MAX_DECODED_BYTES)continue;
     bytes+=cost;
     chosen.set(spec.id,{spec,bytes:cost,key:JSON.stringify([spec.id,spec.cell,spec.columns,spec.revision])});
   }
   const next=[...chosen.values()].map(job=>job.key).join(',');
-  if(next===signature)return current;
+  if(next===signature){
+    if(complete||[...wanted.keys()].every(id=>atlases.has(id)))return current;
+    // Explicit retry of a failed same-roster request: no automatic retry loop.
+    attempted=new Set();current=new Promise<void>(resolve=>{complete=resolve;});pump();return current;
+  }
   complete?.(); // superseded callers must not wait for obsolete work
   signature=next;wanted=chosen;attempted=new Set();
   for(const job of active.values())if(!isWanted(job))job.cancelDownload?.();

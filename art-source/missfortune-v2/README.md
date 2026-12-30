@@ -1,7 +1,25 @@
-# 女枪 V2（待验收）
+# Miss Fortune · chibi four-direction redraw
 
-- 内置 Image Generation 同源角色、四向 combat/walk/skills 三张 4×4 真透明 RGBA 实绘图。红发、金边三角帽、两把燧发枪、皮衣辨识度统一。无外部付费 API / CLI。
-- `uv run --offline --with pillow python scripts/build-hero-v2-sprites.py missfortune`，48 帧，768×256 RGBA，四方向四张独立步态，Q/W/E/R 专用姿态，R 连射双枪。
-- Q 一次与反弹弹体用不同亮色与细尾迹；W 权威主动加速状态的暖色移动残迹；E 真实区内裁剪连续下落弹雨及命中亮闪、持续边框；R 真实扇形内限定弹幕并加强双枪炮口与预瞄轮廓。未改变技能数值或判定。
-- Playwright 实际浏览器四方向各四帧，Q 首发与反弹、W active、E 持续区、R active/真实锥形波事件、三假人损血，页面错误 0。客户端96、服务端402测试通过。
-- 候选待 Hax 美术验收；未提交或推送。
+A coherent big-head, short-body redesign of the prior pirate silhouette.
+Each source sheet is newly image-authored, with natural low-step walk poses
+and matching burgundy, black, red-hair and brass palette.
+
+- `combat.png`: idle / windup / attack / recovery.
+- `walk.png`: four alternating low-step poses.
+- `skills.png`: Q / W / E / R.
+- `vertical-muzzles.png`: north-facing Q and R with parallel muzzle tips
+  above the hat, instead of guns pointing outward at the sides.
+- `qa.json`: reproducible frame registration information.
+
+Generate both runtime atlases: `python3 scripts/missfortune-redesign-atlas.py`
+(Pillow required). Do not substitute the old vertical-R correction or
+generic gait patch. The generated alpha is isolated locally to suppress any
+faint guide lines; the original image-generated source remains unchanged.
+All frames register the feet to the same ground pivot, and muzzle anchor
+coordinates are measured on the final 320px inspection grid.
+
+| Pose | Down | Right | Up | Left |
+|---|---|---|---|---|
+| AA | (139,150) | (258,152) | (161,36) | (58,145) |
+| Q | (117,147) | (299,141) | (183,7) | (18,145) |
+| R | (131,166), (192,166) | (279,144), (278,171) | (144,8), (167,8) | (42,145), (43,177) |
