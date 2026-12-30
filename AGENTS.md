@@ -40,7 +40,7 @@
 - 复杂功能优先分层设计：状态/规则、计算与几何、输入协调、UI/渲染职责分离；模块之间通过明确数据契约组合，优先复用公共能力和可独立测试的纯逻辑。以高复用、高可维护性为目标，避免巨型组件、循环依赖、跨层泄漏和重复实现，不为抽象本身增加无必要层级。
 - 服务端权威处理战斗、移动、命中、技能、属性成长；客户端只负责输入、渲染、显示。公共逻辑优先封装复用，无需在英雄实现重复代码。
 - 英雄机制在独立技能模块内，普攻重置统一调用 `resetBasicAttack(player)`；配置数值以 `server/src/config/` 内 JSON 为唯一来源。
-- Phaser 管理渲染与交互，Rapier 管理物理碰撞；避免另写重复底层实现。
+- Phaser 管理渲染与交互，Rapier 管理物理碰撞；避免另写重复底层实现。优先替换并删除被引擎接管的模块，不维护两套地图、角色、HUD 或特效编排。兼容后端仅保留必要的绘制适配，避免同一业务逻辑写两遍。
 - 修改后运行服务端单测、客户端单测、前后端 TypeScript 检查；涉及交互或渲染时进行浏览器试玩验收。不要擅自提交或推送。
 
 ## 模块索引
@@ -48,7 +48,7 @@
 - 诊断模块：`diagnosticLog.ts` 管理结构化异步日志和轮转；`serverDiagnostics.ts` 周期采样主机及房间；`socketDelivery.ts` / `battleInputs.ts` 采集连接与输入队列；`clientPerformance.ts` 收集浏览器性能；`clientPerfProtocol.ts` 白名单校验。禁止在逐帧热路径写磁盘、打印原始包、记录凭据或个人数据。修改性能逻辑须提供可重复测试及日志指标。
 - 服务端：`gameRoom.ts` 仅协调生命周期、房间循环和公共入口；`roomLifecycle.ts` 初始化、`roomMessages.ts` 消息与大厅、`roomPlayers.ts` 英雄行为与普攻、`roomWorld.ts` 小兵/塔/投射物/符文、`roomSnapshots.ts` 协议快照。
 - 战斗：`combatStats.ts` 数值计算和普攻重置、`combat.ts` 伤害/控制/死亡；`skillCasts.ts` 技能总入口，各英雄 `*Skills.ts`、`skillDashes.ts`、`skillEffects.ts` 各自负责技能、位移和效果。
-- 客户端：`renderer.ts` 渲染协调与视口状态；`renderFrame.ts` 场景帧、`renderActors.ts` 角色与血条、`renderAim.ts` 指示器协调、`skillIndicators.ts` 技能预瞄、`worldIndicators.ts` 塔与普攻提示、`indicatorPrimitives.ts` 可复用绘制、`renderMinimap.ts` 小地图、`skillDurationIndicator.ts` 技能持续时长边框、`renderEffects.ts` 特效、`hudLobby.ts` 大厅、`quickStartGuide.ts` 快速指南（复用当前操作标签）；`fx/` 原生 Phaser 粒子池、预设、像素纹理（只消费可见权威效果，严格预算/房间清理）；CSS 按大厅、战斗 HUD 与浮层拆分。
+- 客户端：`renderer.ts` 渲染协调与视口状态；`renderFrame.ts` 场景帧、`renderActors.ts` 角色与血条、`renderAim.ts` 指示器协调、`skillIndicators.ts` 技能预瞄、`worldIndicators.ts` 塔与普攻提示、`indicatorPrimitives.ts` 可复用绘制、`phaserBattleLayers.ts` 统一场景层、`phaserMinimap.ts` 原生小地图、`skillDurationIndicator.ts` 技能持续时长边框、`renderEffects.ts` 特效、`hudLobby.ts` 大厅、`quickStartGuide.ts` 快速指南（复用当前操作标签）；`fx/` 原生 Phaser 粒子池、预设、像素纹理（只消费可见权威效果，严格预算/房间清理）；CSS 按大厅、战斗 HUD 与浮层拆分。
 
 - 新英雄新增独立 JSON、独立 `*Skills.ts`（实现 `HeroKit`）、专项测试；优先复用 `heroRuntime.ts` 的弹道、控制、范围及召唤物，与服务器快照和前端技能几何同步。
 

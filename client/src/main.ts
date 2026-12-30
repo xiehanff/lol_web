@@ -182,7 +182,7 @@ void Promise.all([loadViV2Art(),loadHeroV2Art(),loadWorldUnitArt()]).then(([viOk
   backgroundColor:'#071222',
   pixelArt:true,
   desynchronized:true,
-  clearBeforeRender:rendererType!==Phaser.CANVAS,
+  clearBeforeRender:true,
   scale:{mode:Phaser.Scale.NONE,zoom:1/rasterDensity},
   scene:[BattleScene],
 });

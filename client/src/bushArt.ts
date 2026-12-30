@@ -148,6 +148,7 @@ function buildTexture(b:Bush,wind:number):HTMLCanvasElement{
 /** Cache three 2x pixel textures per bush. Only one composited image is drawn
  * per bush/frame; wind shifts the leaf tips by one pixel without fuzzy paths. */
 export class BushArt {
+  private fallback?:HTMLCanvasElement;
   private textures=new Map<string,Map<number,HTMLCanvasElement>>();
   prepare(map:MapConfig):(()=>void)[]{
     this.textures.clear();
@@ -166,22 +167,8 @@ export class BushArt {
       const frames=this.textures.get(bush.id);
       const wind=WIND[(Math.floor(time*3+bush.x*.005)%WIND.length+WIND.length)%WIND.length];
       const image=frames?.get(wind)??frames?.get(0)??frames?.values().next().value;
-      return image?[{key:bush.id,image,x:bush.x,y:bush.y,width:bush.w,height:bush.h,alpha:bushOpacity(bush,x,y)}]:[];
+      if(!image&&!this.fallback){const c=document.createElement('canvas');c.width=c.height=1;const ctx=c.getContext('2d')!;ctx.fillStyle='#28534d';ctx.fillRect(0,0,1,1);this.fallback=c;}
+      return [{key:bush.id,image:image??this.fallback!,x:bush.x,y:bush.y,width:bush.w,height:bush.h,alpha:bushOpacity(bush,x,y)}];
     });
-  }
-  draw(ctx:CanvasRenderingContext2D,map:MapConfig,x:number,y:number,time:number,view?:WorldViewport,missingOnly=false){
-    ctx.save();
-    ctx.imageSmoothingEnabled=false;
-    for(const bush of map.bushes){
-      if(view&&!rectInView(view,bush.x,bush.y,bush.w,bush.h))continue;
-      const frames=this.textures.get(bush.id);
-      const wind=WIND[(Math.floor(time*3+bush.x*.005)%WIND.length+WIND.length)%WIND.length];
-      const texture=frames?.get(wind)??frames?.get(0)??frames?.values().next().value;
-      if(missingOnly&&texture)continue;
-      ctx.globalAlpha=bushOpacity(bush,x,y);
-      if(texture)ctx.drawImage(texture,bush.x,bush.y,bush.w,bush.h);
-      else {ctx.fillStyle='#28534d';ctx.fillRect(bush.x,bush.y,bush.w,bush.h);}
-    }
-    ctx.restore();
   }
 }

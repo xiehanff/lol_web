@@ -64,18 +64,14 @@ export function render(owner: GameRenderer, dt: number, keysDown: Set<string>): 
     const originX=-owner.renderOriginX,originY=-owner.renderOriginY;
     const view:WorldViewport={left:originX,right:originX+w/owner.zoom,top:originY,bottom:originY+h/owner.zoom};
     const visible=(x:number,y:number)=>pointInView(view,x,y,180);
-    const terrain=owner.nativeWebGL?owner.mapRenderer.terrainSprites(map,originX,originY,w/owner.zoom,h/owner.zoom):undefined;
-    owner.layers.begin(originX,originY,owner.zoom,owner.rasterDensity,ctx=>owner.mapRenderer.drawBackground(ctx,map,originX,originY,w/owner.zoom,h/owner.zoom),terrain);
+    const terrain=owner.mapRenderer.terrainSprites(map,originX,originY,w/owner.zoom,h/owner.zoom);
+    owner.layers.begin(originX,originY,owner.zoom,owner.rasterDensity,terrain);
     const pointer=owner.screenToWorld(owner.mouseScreenX,owner.mouseScreenY);
     owner.hoveredEnemyId=owner.mouseInCanvas?owner.findEnemyAt(pointer.x,pointer.y)?.id??null:null;
     const around=(x:number,y:number,r:number):WorldViewport=>({left:x-r,right:x+r,top:y-r,bottom:y+r});
     const line=(x:number,y:number,x2:number,y2:number,r:number):WorldViewport=>({left:Math.min(x,x2)-r,right:Math.max(x,x2)+r,top:Math.min(y,y2)-r,bottom:Math.max(y,y2)+r});
-    const worldPaint=(paint:Painter):Painter=>ctx=>{
-      ctx.save();ctx.scale(owner.zoom,owner.zoom);ctx.translate(owner.renderOriginX,owner.renderOriginY);
-      paint(ctx);ctx.restore();
-    };
-    const ground=(bounds:WorldViewport,paint:Painter)=>owner.layers.paintGround(worldPaint(paint),[bounds]);
-    const foreground=(bounds:WorldViewport,paint:Painter)=>owner.layers.paintForeground(worldPaint(paint),[bounds]);
+    const ground=(bounds:WorldViewport,paint:Painter)=>owner.layers.paintGround(paint,[bounds]);
+    const foreground=(bounds:WorldViewport,paint:Painter)=>owner.layers.paintForeground(paint,[bounds]);
 
     for(const r of snapshot.relics){
       const margin=Math.max(r.healRadius,r.pickupRadius,60)+24;
@@ -138,36 +134,27 @@ export function render(owner: GameRenderer, dt: number, keysDown: Set<string>): 
       },{left:s.x-145,right:s.x+145,top:s.y-180,bottom:s.y+95});
     }
     for(const m of snapshot.minions){
-      const ip=owner.interp.get(m.id)??m;if(visible(ip.x,ip.y))owner.layers.actor(m.id,ip.y,(ctx,native)=>owner.drawMinion(ctx,m,ip,native),{left:ip.x-Math.max(60,m.radius*3),right:ip.x+Math.max(60,m.radius*3),top:ip.y-Math.max(95,m.radius*4)-Math.ceil(ip.z/64)*64,bottom:ip.y+Math.max(35,m.radius*2)});
+      const ip=owner.interp.get(m.id)??m;if(visible(ip.x,ip.y))owner.layers.actor(m.id,ip.y,ctx=>owner.drawMinion(ctx,m,ip),{left:ip.x-Math.max(60,m.radius*3),right:ip.x+Math.max(60,m.radius*3),top:ip.y-Math.max(95,m.radius*4)-Math.ceil(ip.z/64)*64,bottom:ip.y+Math.max(35,m.radius*2)});
     }
     for(const p of snapshot.players){
       if(!p.alive&&!p.deathVisual)continue;const ip=owner.interp.get(p.id)??p;
-      if(visible(ip.x,ip.y))owner.layers.actor(p.id,ip.y,(ctx,native)=>owner.drawChampion(ctx,p.id===owner.localPlayerId?owner.localPrediction.pose(p):p,ip,native),{left:ip.x-145,right:ip.x+145,top:ip.y-185-Math.ceil(ip.z/64)*64,bottom:ip.y+100});
+      if(visible(ip.x,ip.y))owner.layers.actor(p.id,ip.y,ctx=>owner.drawChampion(ctx,p.id===owner.localPlayerId?owner.localPrediction.pose(p):p,ip),{left:ip.x-145,right:ip.x+145,top:ip.y-185-Math.ceil(ip.z/64)*64,bottom:ip.y+100});
     }
 
     const heroes=new Map(snapshot.players.map(p=>[p.id,p.championId]));
     const displayedProjectiles=owner.projectilePlayback.sample(owner.positionInterpolator.playbackTick).map(p=>projectileVisualPoint(p,heroes.get(p.ownerId??'')));
     owner.fx.update(dt,view,
       displayedProjectiles,snapshot.zones??[],owner.interp);
-    const nativeBadges=new Set<string>(),nativeBushKeys=new Set<string>();
+    const nativeBadges=new Set<string>();
     const mePos=me?owner.interp.get(me.id)??me:{x:-999,y:-999};
-    if(owner.nativeWebGL){
-      owner.layers.nativeSnow?.(owner.mapRenderer.visibleSnow(view));
-      const bushes=owner.mapRenderer.nativeBushes(map,mePos.x,mePos.y,owner.animClock,view);
-      owner.layers.nativeBushes?.(bushes);for(const b of bushes)nativeBushKeys.add(b.key);
-      for(const p of snapshot.players){
-        if(!p.alive)continue;
-        const ip=owner.interp.get(p.id)??p,badge=owner.nameplates.cachedBadge(p,owner.nameplateDensity);
-        if(!badge||!pointInView(view,ip.x,ip.y,210+ip.z))continue;
-        if(owner.layers.nativeNameplate){
-          owner.layers.nativeNameplate({player:p,position:ip,localId:owner.localPlayerId,localTeam:owner.localTeam,badge,density:owner.nameplateDensity});
-          nativeBadges.add(p.id);
-        }
-      }
-    }
-    for(const bush of map.bushes){
-      if(nativeBushKeys.has(bush.id)||bush.x+bush.w<view.left||bush.x>view.right||bush.y+bush.h<view.top||bush.y>view.bottom)continue;
-      foreground({left:bush.x,right:bush.x+bush.w,top:bush.y,bottom:bush.y+bush.h},ctx=>owner.mapRenderer.drawBushes(ctx,{...map,bushes:[bush]},mePos.x,mePos.y,owner.animClock,view));
+    owner.layers.nativeSnow(owner.mapRenderer.visibleSnow(view));
+    owner.layers.nativeBushes(owner.mapRenderer.nativeBushes(map,mePos.x,mePos.y,owner.animClock,view));
+    for(const p of snapshot.players){
+      if(!p.alive)continue;
+      const ip=owner.interp.get(p.id)??p,badge=owner.nameplates.cachedBadge(p,owner.nameplateDensity);
+      if(!badge||!pointInView(view,ip.x,ip.y,210+ip.z))continue;
+      owner.layers.nativeNameplate({player:p,position:ip,localId:owner.localPlayerId,localTeam:owner.localTeam,badge,density:owner.nameplateDensity});
+      nativeBadges.add(p.id);
     }
     for(const p of snapshot.players){
       if(p.championId!=='braum'||!p.alive||!p.skills.E.active)continue;
@@ -188,7 +175,6 @@ export function render(owner: GameRenderer, dt: number, keysDown: Set<string>): 
       const margin=Math.max(40,f.size*f.text.length);
       if(pointInView(view,f.x,f.y,margin))foreground(around(f.x,f.y,margin),ctx=>drawOneFloatingText(ctx,f));
     }
-    if(!owner.nativeWebGL)foreground(view,ctx=>owner.mapRenderer.drawSnow(ctx,view));
     for(const p of snapshot.players){
       if(!p.alive)continue;
       const ip=owner.interp.get(p.id)??p;
@@ -197,7 +183,6 @@ export function render(owner: GameRenderer, dt: number, keysDown: Set<string>): 
       if(nativeBadge&&!p.statuses?.length&&!['annie','pantheon','masteryi'].includes(p.championId))continue;
       foreground({left:ip.x-180,right:ip.x+180,top:ip.y-ip.z-240,bottom:ip.y+50},ctx=>owner.drawChampionNameplate(ctx,p,ip,nativeBadge));
     }
-    const mw=Math.min(260,Math.max(180,Math.floor(w*.21))),mh=Math.floor(mw*(map.worldH/map.worldW));
-    owner.layers.paintForeground(ctx=>owner.drawMinimap(ctx),[{left:view.right-(mw+20)/owner.zoom,right:view.right,top:view.bottom-(mh+20)/owner.zoom,bottom:view.bottom}]);
+    owner.layers.drawMinimap(owner);
     owner.layers.finish();owner.updateCursor();
   }

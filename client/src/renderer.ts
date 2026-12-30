@@ -2,8 +2,7 @@ import type {WorldViewport} from './worldViewport';
 import {ActorNameplates} from './actorNameplates';
 import Phaser from 'phaser';
 import { SoundEngine } from './audio';
-import { BattleLayers,type BattleLayerRenderer,type NativeSpritePainter } from './battleLayers';
-import {WebGLBattleLayers} from './webglBattleLayers';
+import {PhaserBattleLayers} from './phaserBattleLayers';
 import {battleCameraZoom,cameraScroll} from './renderResolution';
 import {CameraFollow,CameraShake} from './cameraMotion';
 import {FxSystem} from './fx/fxSystem';
@@ -22,7 +21,6 @@ import type {
 } from './protocol';
 import * as renderActors from './renderActors';
 import * as renderAim from './renderAim';
-import {drawMinimap} from './renderMinimap';
 import * as renderEffects from './renderEffects';
 import * as renderFrame from './renderFrame';
 
@@ -70,7 +68,7 @@ export interface ClickRipple {
 export class GameRenderer {
   canvas: HTMLCanvasElement;
   private readonly camera:Phaser.Cameras.Scene2D.Camera;
-  readonly layers:BattleLayerRenderer;
+  readonly layers:PhaserBattleLayers;
   readonly fx:FxSystem;
   private readonly scene:Phaser.Scene;
   mapRenderer = new MapRenderer();
@@ -114,7 +112,7 @@ export class GameRenderer {
     this.scene=scene;this.canvas=scene.game.canvas;this.audio=audio;
     this.zoom=battleCameraZoom(this.viewW);
     this.camera=scene.cameras.main;this.camera.setZoom(this.zoom*rasterDensity).setRoundPixels(false);
-    this.layers=scene.game.renderer.type===Phaser.WEBGL?new WebGLBattleLayers(scene):new BattleLayers(scene);
+    this.layers=new PhaserBattleLayers(scene);
     this.fx=new FxSystem(scene);
     this.applyCamera();
   }
@@ -134,7 +132,6 @@ export class GameRenderer {
     }
     this.clampCamera();this.applyCamera();
   }
-  get nativeWebGL():boolean{return this.scene.game.renderer.type===Phaser.WEBGL;}
   get nameplateDensity():number{return Math.max(1,Math.ceil(this.rasterDensity*this.zoom));}
   get viewW():number{return this.scene.scale.width/this.rasterDensity;}
   get viewH():number{return this.scene.scale.height/this.rasterDensity;}
@@ -317,9 +314,9 @@ export class GameRenderer {
 
   updateCursor(): void { return renderAim.updateCursor(this); }
 
-  drawMinion(ctx: CanvasRenderingContext2D, m: SnapshotMinion, ip: InterpPos,native?:NativeSpritePainter): void { return renderActors.drawMinion(this, ctx, m, ip,native); }
+  drawMinion(ctx: CanvasRenderingContext2D, m: SnapshotMinion, ip: InterpPos): void { return renderActors.drawMinion(this, ctx, m, ip); }
 
-  drawChampion(ctx: CanvasRenderingContext2D, p: SnapshotPlayer, ip: InterpPos,native?:NativeSpritePainter): void { return renderActors.drawChampion(this, ctx, p, ip,native); }
+  drawChampion(ctx: CanvasRenderingContext2D, p: SnapshotPlayer, ip: InterpPos): void { return renderActors.drawChampion(this, ctx, p, ip); }
 
   drawWStackRings(
     ctx: CanvasRenderingContext2D,
@@ -350,5 +347,4 @@ export class GameRenderer {
 
   drawFloatingTexts(ctx: CanvasRenderingContext2D,view?:WorldViewport): void { return renderEffects.drawFloatingTexts(this, ctx,view); }
 
-  drawMinimap(ctx: CanvasRenderingContext2D): void { return drawMinimap(this, ctx); }
 }

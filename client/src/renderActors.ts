@@ -1,5 +1,4 @@
 import {paintBattleSprite} from './battleSprite';
-import type {NativeSpritePainter} from './battleLayers';
 import {drawAnnieReadyAura,drawTibbersAura} from './annieV2Effects';
 import {drawAsheV2Aura} from './asheV2Art';
 import {drawBlitzV2Aura} from './blitzV2Effects';
@@ -37,7 +36,7 @@ import {
 
 import type { GameRenderer,InterpPos } from './renderer';
 
-export function drawMinion(owner: GameRenderer, ctx: CanvasRenderingContext2D, m: SnapshotMinion, ip: InterpPos,native?:NativeSpritePainter): void {
+export function drawMinion(owner: GameRenderer, ctx: CanvasRenderingContext2D, m: SnapshotMinion, ip: InterpPos): void {
     const flipX = Math.cos(m.facing) < 0;
     const strike=Math.max(0,1-(m.attackProgress??1));
     const pose:HeroPose=strike>.25?'attack':(['walk1','walk2','walk3','walk4'] as const)[Math.floor(owner.animClock*8)%4];
@@ -48,7 +47,7 @@ export function drawMinion(owner: GameRenderer, ctx: CanvasRenderingContext2D, m
 
     ctx.save();
     drawTibbersAura(ctx,m,ip,owner.animClock);
-    if(!native){ctx.fillStyle='rgba(0,0,0,0.28)';ctx.beginPath();ctx.ellipse(ip.x,ip.y+8,m.radius*.78,m.radius*.30,0,0,Math.PI*2);ctx.fill();}
+    ctx.fillStyle='rgba(0,0,0,0.28)';ctx.beginPath();ctx.ellipse(ip.x,ip.y+8,m.radius*.78,m.radius*.30,0,0,Math.PI*2);ctx.fill();
 
     ctx.imageSmoothingEnabled = true;ctx.imageSmoothingQuality='high';
     const x=Math.round(ip.x-size/2+dx),y=Math.round(ip.y-size/2-ip.z-4+dy),drawSize=Math.round(size);
@@ -56,12 +55,7 @@ export function drawMinion(owner: GameRenderer, ctx: CanvasRenderingContext2D, m
     const sprite=m.summon?getTibbersSprite(m.team,pose,flipX,directionOf(m.facing),Math.max(1,owner.rasterDensity)):{image:minionImage!,width:minionImage!.width,height:minionImage!.height};
     const isEnemy=m.team!==owner.localTeam,lastHit=!m.summon&&isEnemy&&!!m.lastHit;
     const barColor=lastHit?'#ffe08a':isEnemy?'#f87171':'#60a5fa';
-    const after=native?.(sprite,x,y,drawSize,drawSize,ctx.globalAlpha,true,{
-      x:ip.x,y:ip.y,shadowRx:m.radius*.78,shadowRy:m.radius*.30,shadowY:8,
-      bar:{x:ip.x,y:ip.y-size/2-9-ip.z,hp:m.hp,maxHp:m.maxHp,width:size,color:barColor,lastHit},
-    });
-    if(after){ctx.restore();ctx=after;ctx.save();ctx.globalAlpha=1;}
-    else paintBattleSprite(ctx,sprite,x,y,drawSize,drawSize);
+    paintBattleSprite(ctx,sprite,x,y,drawSize,drawSize);
     if((m.kind==='melee'||m.kind==='super')&&strike>.25){
       ctx.save();ctx.translate(ip.x,ip.y-5-ip.z);ctx.rotate(m.facing);
       ctx.strokeStyle='#fff0bf';ctx.globalAlpha=strike;ctx.lineWidth=3;
@@ -78,10 +72,10 @@ export function drawMinion(owner: GameRenderer, ctx: CanvasRenderingContext2D, m
       if (viw > 0) drawViV2StackBadge(ctx,ip.x,ip.y,viw,m.radius+3);
     }
 
-    if(!after)owner.drawUnitBar(ctx,ip.x,ip.y-size/2-9-ip.z,m.hp,m.maxHp,0,size,barColor);
+    owner.drawUnitBar(ctx,ip.x,ip.y-size/2-9-ip.z,m.hp,m.maxHp,0,size,barColor);
     drawCombatStatuses(ctx,m.statuses,ip.x,ip.y-size/2-28-ip.z,owner.animClock,true);
     if(m.summon){ctx.font='bold 11px sans-serif';ctx.textAlign='center';ctx.fillStyle='#ffc18a';ctx.fillText('提伯斯 '+Math.ceil(m.summonRemaining??0)+'s',ip.x,ip.y-size/2-15-ip.z);}
-    if(lastHit&&!after){ctx.fillStyle='#ffe08a';ctx.fillRect(ip.x-2,ip.y-size/2-18-ip.z,4,4);}
+    if(lastHit){ctx.fillStyle='#ffe08a';ctx.fillRect(ip.x-2,ip.y-size/2-18-ip.z,4,4);}
     drawUnitMarkBadges(owner,ctx,m,ip,marks,size/2+12,size/2+15);
     if(isEnemy&&owner.hoveredEnemyId===m.id){
       ctx.strokeStyle='#ffcc91';ctx.lineWidth=2;ctx.strokeRect(ip.x-size/2-2+dx,ip.y-size/2-ip.z-6+dy,size+4,size+4);
@@ -89,10 +83,10 @@ export function drawMinion(owner: GameRenderer, ctx: CanvasRenderingContext2D, m
     ctx.restore();
   }
 
-export function drawChampion(owner: GameRenderer, ctx: CanvasRenderingContext2D, p: SnapshotPlayer, ip: InterpPos,native?:NativeSpritePainter): void {
+export function drawChampion(owner: GameRenderer, ctx: CanvasRenderingContext2D, p: SnapshotPlayer, ip: InterpPos): void {
     const isMe = p.id === owner.localPlayerId;
     const density=p.trainingDummy?1:Math.max(1,owner.rasterDensity);
-    if(!p.alive){ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';const fallen=getBattleChampionSprite(p.championId,p.themeColor,'death',Math.cos(p.facing)<0,2.55*density,false,0,directionOf(p.facing));const w=fallen.width/density,h=fallen.height/density;if(!native?.(fallen,ip.x-w/2,ip.y-h*.65,w,h,1,false))paintBattleSprite(ctx,fallen,ip.x-w/2,ip.y-h*.65,w,h);return;}
+    if(!p.alive){ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';const fallen=getBattleChampionSprite(p.championId,p.themeColor,'death',Math.cos(p.facing)<0,2.55*density,false,0,directionOf(p.facing));const w=fallen.width/density,h=fallen.height/density;paintBattleSprite(ctx,fallen,ip.x-w/2,ip.y-h*.65,w,h);return;}
     const pantheonCharging=p.championId==='pantheon'&&!!p.skills.Q.active;
     const facing=pantheonCharging?p.skills.Q.aimAngle??p.facing:(p.championId==='lucian'||p.championId==='missfortune')&&p.skills.R.active?p.skills.R.aimAngle??p.facing:p.championId==='pantheon'&&p.skills.E.active?p.skills.E.aimAngle??p.facing:p.facing;
     const guardFacing=p.championId==='braum'&&p.skills.E.active?p.skills.E.aimAngle??facing:facing;
@@ -140,7 +134,7 @@ export function drawChampion(owner: GameRenderer, ctx: CanvasRenderingContext2D,
 
     drawAnnieReadyAura(ctx,p,ip,owner.animClock);
     // Ground shadow
-    if(!native||p.dashKind){    ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.36)';
     ctx.beginPath();
     ctx.ellipse(ip.x, ip.y + 3, p.championId === 'malphite' ? 28 : 22, 10, 0, 0, Math.PI * 2);
     ctx.fill();
@@ -159,7 +153,6 @@ export function drawChampion(owner: GameRenderer, ctx: CanvasRenderingContext2D,
     ctx.ellipse(ip.x, ip.y + 2, p.championId === 'malphite' ? 36 : 29, 16, 0, 0, Math.PI * 2);
     ctx.stroke();
 
-    }
     const marks=unitMarks(owner,p);
     drawUnitMarkGround(owner,ctx,p,ip,marks);
     drawVayneV2Aura(ctx,p,ip,owner.animClock);
@@ -177,21 +170,11 @@ export function drawChampion(owner: GameRenderer, ctx: CanvasRenderingContext2D,
     const spriteW=sprite.width/density,spriteH=sprite.height/density;
     const spriteX=ip.x-spriteW/2+Math.cos(p.facing)*lunge,spriteY=ip.y-spriteH*(rolling?.80:.91)-ip.z+4+Math.sin(p.facing)*lunge;
     if(p.dashKind)drawDashSprite(ctx,p,sprite,spriteX,spriteY,spriteW,spriteH);
-    else{
-      const alpha=ctx.globalAlpha;
-      const base=p.championId==='malphite';
-      const after=native?.(sprite,spriteX,spriteY,spriteW,spriteH,alpha,true,{
-        x:ip.x,y:ip.y,shadowRx:base?28:22,shadowRy:10,shadowY:3,
-        ring:{rx:base?32:25,ry:13,outerRx:base?36:29,outerRy:16,color:p.themeColor.hex,team:p.team,width:isMe?4:3},
-        foot:p.anim==='walk'?{x:ip.x-(phase%2?-1:1)*9,y:ip.y+5}:undefined,
-      });
-      if(after){ctx.restore();ctx=after;ctx.save();ctx.globalAlpha=alpha;ctx.imageSmoothingEnabled=!p.trainingDummy;}
-      else paintBattleSprite(ctx,sprite,spriteX,spriteY,spriteW,spriteH);
-    }
+    else paintBattleSprite(ctx,sprite,spriteX,spriteY,spriteW,spriteH);
     if(pantheonCharging)drawPantheonChargeAura(ctx,ip.x,ip.y,p.skills.Q.aimAngle??p.facing,p.skills.Q.chargeRatio??0,owner.animClock);
     drawSyndraCarry(ctx,p,ip,owner.animClock,flipX);
     // Small ground accents and weapon flashes communicate action without obscuring hitboxes.
-    if(p.anim==='walk'&&(!native||p.dashKind)){
+    if(p.anim==='walk'){
       const foot=(phase%2?-1:1)*9;
       ctx.globalAlpha=.6;ctx.fillStyle='#a9baca';
       ctx.fillRect(ip.x-foot-2,ip.y+5,4,3);ctx.fillRect(ip.x-foot-8,ip.y+8,2,2);

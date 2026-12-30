@@ -94,34 +94,4 @@ export class MapTiles {
       result.push({key:'rail:'+x,kind:'rail',x:x-3,y:map.bridgeTop,width:6,height:map.bridgeBottom-map.bridgeTop});
     return result;
   }
-  draw(ctx:CanvasRenderingContext2D,map:MapConfig,view:Bounds):void{
-    const left=Math.max(0,view.x),right=Math.min(map.worldW,view.x+view.width),top=Math.max(0,view.y),bottom=Math.min(map.worldH,view.y+view.height);
-    ctx.save();
-    // Canvas is opaque. Paint only the uncovered margins before the opaque
-    // terrain bands; avoid Phaser clearing and filling the entire 4K buffer.
-    ctx.fillStyle='#071222';
-    if(right<=left||bottom<=top){ctx.fillRect(view.x,view.y,view.width,view.height);ctx.restore();return;}
-    if(view.y<top)ctx.fillRect(view.x,view.y,view.width,top-view.y);
-    if(view.y+view.height>bottom)ctx.fillRect(view.x,bottom,view.width,view.y+view.height-bottom);
-    if(view.x<left)ctx.fillRect(view.x,top,left-view.x,bottom-top);
-    if(view.x+view.width>right)ctx.fillRect(right,top,view.x+view.width-right,bottom-top);
-    const paintBand=(source:HTMLCanvasElement|ImageBitmap|undefined,tile:MapTile)=>{
-      const x=Math.max(tile.x,left),end=Math.min(right,tile.x+tile.width);
-      if(end<=x)return;
-      if(source){const sy=top/map.worldH*source.height,sh=(bottom-top)/map.worldH*source.height;
-        ctx.drawImage(source,(x-tile.x)/SCALE,sy,(end-x)/SCALE,sh,x,top,end-x,bottom-top);}
-      else {ctx.fillStyle='#101d31';ctx.fillRect(x,top,end-x,bottom-top);}
-    };
-    // The bridge band already contains the chasm: don't repaint it underneath
-    // every tile. Only the two actual horizontal margins use the abyss band.
-    for(const tile of visibleMapTiles(0,map.bridgeLeft,left,right))paintBand(this.abyss,tile);
-    for(const tile of visibleMapTiles(map.bridgeRight,map.worldW,left,right))paintBand(this.abyss,tile);
-    for(const tile of visibleMapTiles(map.bridgeLeft,map.bridgeRight,left,right)){
-      const band=this.bands[tile.index]??this.bands[0];paintBand(band,tile);
-      if(!band){ctx.fillStyle='#405463';ctx.fillRect(Math.max(tile.x,left),map.bridgeTop,Math.min(tile.x+tile.width,right)-Math.max(tile.x,left),map.bridgeBottom-map.bridgeTop);}
-    }
-    for(const m of this.marks)if(m.x+m.width>left&&m.x<right&&m.y+m.height>top&&m.y<bottom)ctx.drawImage(m.canvas,m.x,m.y,m.width,m.height);
-    for(const x of [map.bridgeLeft,map.bridgeRight])if(x>=left-10&&x<=right+10){ctx.fillStyle='#3a5262';ctx.fillRect(x-3,map.bridgeTop,6,map.bridgeBottom-map.bridgeTop);ctx.fillStyle='#7d9aa4';ctx.fillRect(x,map.bridgeTop,2,map.bridgeBottom-map.bridgeTop);}
-    ctx.restore();
-  }
 }

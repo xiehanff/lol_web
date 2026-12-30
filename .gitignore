@@ -17,4 +17,4 @@ output/playwright/
 /pnpm-lock.yaml
 
 # Locally generated deterministic FX replay (development only)
-/client/test/.fx-replay.json
+/client/test/.fx-replay*.json

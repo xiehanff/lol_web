@@ -24,9 +24,9 @@ export class NativePaintBatch{
     this.frame=frame;this.cursor=0;this.graphics=undefined;this.activeClip=undefined;this.container.setDepth(depth).setVisible(true);
     for(const s of this.slots)s.node.setVisible(false);
   }
-  static collect(paint:Painter,x:number,y:number,zoom:number,width:number,height:number):PaintCommand[]|undefined{
-    // Painter coordinates are logical screen pixels; convert to world space.
-    const context=new GpuPaintContext(new DOMMatrix([1/zoom,0,0,1/zoom,x,y]),width,height);
+  static collect(paint:Painter,width:number,height:number):PaintCommand[]|undefined{
+    // All battle painters use world coordinates. Phaser owns the camera.
+    const context=new GpuPaintContext(new DOMMatrix(),width,height);
     try{paint(context.asCanvas());return context.commands;}
     catch(error){if(error instanceof UnsupportedPaint){this.failures[error.message]=(this.failures[error.message]??0)+1;return undefined;}throw error;}
   }

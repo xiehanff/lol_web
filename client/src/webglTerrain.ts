@@ -8,11 +8,12 @@ export class WebGLTerrain{
   private readonly textures=new Map<CanvasImageSource,Phaser.Textures.Texture>();
   private readonly images=new Map<string,Phaser.GameObjects.Image>();
   private next=0;
+  private readonly inactive=new Set<string>();
   constructor(private readonly scene:Phaser.Scene){}
   draw(sprites:readonly TerrainSprite[]):void{
     const seen=new Set<string>();
     for(const s of sprites){
-      seen.add(s.key);
+      seen.add(s.key);this.inactive.delete(s.key);
       let node=this.images.get(s.key);
       const source=s.source;
       if(!source){
@@ -34,11 +35,18 @@ export class WebGLTerrain{
       else if(node.texture.key!==texture.key||node.frame.name!==frame)node.setTexture(texture.key,frame);
       node.setPosition(s.x,s.y).setDisplaySize(s.width,s.height).setVisible(true);
     }
-    for(const [key,node] of this.images)if(!seen.has(key)){node.destroy();this.images.delete(key);}
+    for(const [key,node] of this.images)if(!seen.has(key)){
+      node.setVisible(false);this.inactive.add(key);
+    }
+    // Keep at most 32 invisible nodes, in insertion order (oldest first).
+    while(this.inactive.size>32){
+      const key=this.inactive.values().next().value!;
+      this.images.get(key)?.destroy();this.images.delete(key);this.inactive.delete(key);
+    }
   }
   clear():void{
     for(const node of this.images.values())node.destroy();
-    this.images.clear();
+    this.images.clear();this.inactive.clear();
     for(const texture of this.textures.values())this.scene.textures.remove(texture.key);
     this.textures.clear();
   }
