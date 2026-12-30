@@ -15,6 +15,7 @@ import {
 } from './combat.js';
 import {hasControlShield} from './combatStats.js';
 import {interruptOrdinaryDash} from './playerCombatLifecycle.js';
+import {isFollowEpochCurrent,withFollowEpoch} from './skillFollow.js';
 import {isUntargetable} from './heroKits.js';
 import { clampToBridge,rayCircle,sweepTerrain } from './physics.js';
 import type { CombatUnit,GameRoomContext,PlayerEntity } from './types.js';
@@ -38,6 +39,10 @@ export function updatePlayerDash(
   p: PlayerEntity,
   dt: number
 ): void {
+  withFollowEpoch(p,p.dash?.followEpoch??null,()=>updateDashInternal(room,p,dt));
+}
+
+function updateDashInternal(room:GameRoomContext,p:PlayerEntity,dt:number):void{
   const d = p.dash;
   if (!d) return;
   if(!p.alive){p.dash=null;return;}
@@ -53,7 +58,7 @@ export function updatePlayerDash(
     d.onStep?.(startX,startY,p.x,p.y);
     if(!p.alive||p.dash!==d)return;
     if(actual<step-.001||d.traveled>=d.maxDist-.001||d.elapsed>=d.maxDuration){
-      p.dash=null;p.anim='idle';d.onPointArrive?.();resumeDirectAttack(room,p,d.resumeAttackTargetId,true);
+      p.dash=null;p.anim='idle';d.onPointArrive?.();if(isFollowEpochCurrent(p,d.followEpoch??null))resumeDirectAttack(room,p,d.resumeAttackTargetId,true);
     }
     return;
   }
@@ -80,7 +85,7 @@ export function updatePlayerDash(
     if (step < requested - 0.0001 || d.traveled >= d.maxDist - 0.0001 || d.elapsed >= d.maxDuration) {
       p.dash = null;
       p.anim = 'idle';
-      const target = d.resumeAttackTargetId ? room.getUnit(d.resumeAttackTargetId) : null;
+      const target = d.resumeAttackTargetId&&isFollowEpochCurrent(p,d.followEpoch??null) ? room.getUnit(d.resumeAttackTargetId) : null;
       if (target?.alive && target.team !== p.team &&
           (target.kind !== 'player' || room.isEnemyVisibleToTeam(target, p.team)) &&
           (target.kind !== 'structure' || !getStructureInvulnerable(room, target)) &&
@@ -206,7 +211,7 @@ export function updatePlayerDash(
       if (d.hitIds?.has(u.id)) continue;
       if (Math.hypot(u.x - p.x, u.y - p.y) <= VI_R.pathHitRadius + u.radius) {
         d.hitIds?.add(u.id);
-        applyDamage(room, p, u, fullDmg * VI_R.pathKnockAsideDmgRatio, 'physical', 'skill');
+        withFollowEpoch(p,null,()=>applyDamage(room, p, u, fullDmg * VI_R.pathKnockAsideDmgRatio, 'physical', 'skill'));
         if (u.kind === 'player' || u.kind === 'minion') {
           applyCC(room, u, 'knockback', VI_R.pathKnockAsideDuration, 0, p.id);
           startKnockback(room, u, p.x, p.y, VI_R.pathKnockAsideDistance, false, 0, p.id, VI_R.pathKnockbackSpeed);

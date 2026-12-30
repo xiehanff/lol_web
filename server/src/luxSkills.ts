@@ -74,7 +74,7 @@ function castBarrier(room: GameRoomContext, p: PlayerEntity, tx: number, ty: num
 
 function castSingularity(room: GameRoomContext, p: PlayerEntity, tx: number, ty: number, rank: number): boolean {
   if (findZone(room, p, ZONE)) {
-    if ((p.heroState.luxE ?? 0) > 0) return detonateZone(room, p, ZONE);
+    if ((p.heroState.luxE ?? 0) > 0) return detonateZone(room,p,ZONE,true);
     // A reset can happen between runtime ticks; never consume an old zone.
     removeZone(room, p, ZONE);
   }

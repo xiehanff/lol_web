@@ -3,7 +3,7 @@ import hero from './config/pantheon.json' with {type:'json'};
 import {applyCC,applyDamage} from './combat.js';
 import {addZone,beginCast,coneTargets,dashToTarget,direction,enemiesInRadius,enemyTarget,launchLine,lineTargets,removeZone} from './heroRuntime.js';
 import {clampAerialLanding,clampToBridge} from './physics.js';
-import {cancelFollow} from './skillFollow.js';
+import {cancelFollow,withSkillFollow} from './skillFollow.js';
 import {executeCast} from './skillCasts.js';
 import type {HeroKit} from './heroKit.js';
 import type {GameRoomContext,PlayerEntity,CombatUnit} from './types.js';
@@ -200,7 +200,7 @@ export const pantheonKit:HeroKit={
     if(state(p,'starfallRemaining')>0){
       if(p.ccHardRemaining>0||p.charm||p.silenceRemaining>0||p.rootRemaining>0||p.knockback){endR(room,p,false);return;}
       p.heroState.starfallRemaining=fade(state(p,'starfallRemaining'),dt);
-      if(state(p,'starfallRemaining')<=1e-9)endR(room,p,true);
+      if(state(p,'starfallRemaining')<=1e-9)withSkillFollow(p,'R',()=>endR(room,p,true));
     }
     const remaining=state(p,'shieldRemaining');
     if(remaining<=0)return;
@@ -210,11 +210,11 @@ export const pantheonKit:HeroKit={
     while(state(p,'shieldTick')<E.tickCount&&next<=elapsed+1e-9){
       elapsed=Math.max(0,elapsed-next);
       p.heroState.shieldTick=state(p,'shieldTick')+1;
-      eHit(room,p,false);next=interval;
+      withSkillFollow(p,'E',()=>eHit(room,p,false));next=interval;
     }
     p.heroState.shieldNext=fade(next,elapsed);
     p.heroState.shieldRemaining=fade(remaining,dt);
-    if(state(p,'shieldRemaining')<=1e-9)endE(room,p,true);
+    if(state(p,'shieldRemaining')<=1e-9)withSkillFollow(p,'E',()=>endE(room,p,true));
   },
   modifyStats(p,stats){
     if(state(p,'shieldRemaining')>0)stats.ms*=1-E.movePenaltyPct;

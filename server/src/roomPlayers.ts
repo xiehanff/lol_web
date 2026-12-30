@@ -35,7 +35,7 @@ import type {
   PlayerEntity
 } from './types.js';
 
-import {applyFollow,cancelFollow,recordPrimaryAttack} from './skillFollow.js';
+import {applyFollow,loseFollowTarget,recordPrimaryAttack} from './skillFollow.js';
 import {refreshTrainingResources} from './training.js';
 import {advanceCharm} from './charm.js';
 import {basicAttackDamage} from './growthStats.js';
@@ -240,7 +240,7 @@ export function updatePlayer(ctx: GameRoom, p: PlayerEntity, dt: number): void {
     if(p.attackTargetId){
       const target=ctx.getUnit(p.attackTargetId);
       if(!target?.alive||target.team===p.team||(target.kind==='player'&&!ctx.isEnemyVisibleToTeam(target,p.team))){
-        p.attackTargetId=null;p.resumeAttackOnlyInRange=false;cancelFollow(p);
+        loseFollowTarget(p,p.attackTargetId);p.attackTargetId=null;p.resumeAttackOnlyInRange=false;
         p.aaWindup=0;p.aaWindupTargetId=null;p.animTimer=0;p.anim='idle';
         p.moveTarget=p.attackMoveTarget?{...p.attackMoveTarget}:null;
       }
@@ -275,7 +275,7 @@ export function updatePlayer(ctx: GameRoom, p: PlayerEntity, dt: number): void {
         tgt.team === p.team ||
         (tgt.kind === 'player' && !ctx.isEnemyVisibleToTeam(tgt, p.team))
       ) {
-        p.attackTargetId = null;p.resumeAttackOnlyInRange=false;cancelFollow(p);
+        loseFollowTarget(p,p.attackTargetId);p.attackTargetId = null;p.resumeAttackOnlyInRange=false;
         if (p.attackMoveTarget) {
           p.moveTarget = { ...p.attackMoveTarget };
         }else p.moveTarget=null;

@@ -153,6 +153,7 @@ export function applyBattleMessage(ctx:GameRoom,playerId:string,msg:ClientMessag
       kit?.onOrder?.(p,'attack');
       if(p.dash)p.dash.resumeAttackTargetId=undefined;
       p.resumeAttackOnlyInRange=false;cancelFollow(p);
+      if(p.aaWindupTargetId&&p.aaWindupTargetId!==target.id){p.aaWindup=0;p.aaWindupTargetId=null;p.aaEmpoweredSnapshot=false;p.animTimer=0;p.anim='idle';}
       p.attackTargetId = target.id;
       p.attackMoveTarget = null;
       p.moveTarget = null;

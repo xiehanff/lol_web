@@ -1,3 +1,4 @@
+import {withSkillFollow} from './skillFollow.js';
 import config from './config/xinzhao.json' with {type:'json'};
 import {applyCC,applyDamage,applyHeal,resetBasicAttack} from './combat.js';
 import type {HeroKit} from './heroKit.js';
@@ -73,7 +74,7 @@ export const xinzhaoKit:HeroKit={
         p.heroState.wThrustAt=0;
       }else if(room.time>=due){
         p.heroState.wThrustAt=0;
-        finishThrust(room,p);
+        withSkillFollow(p,'W',()=>finishThrust(room,p));
       }
     }
     if(setTimerDown(p,'passiveRemaining',dt)===0)p.heroState.passiveStacks=0;

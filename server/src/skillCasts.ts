@@ -1,5 +1,6 @@
 import {executeWithFollow} from './skillFollow.js';
 import { heroKitFor } from './heroKits.js';
+import {targetedCastRange} from './skillRules.js';
 import { getSkillGeometry } from './champions.js';
 import { castMalphite } from './malphiteSkills.js';
 import type { SkillKey } from './protocol.js';
@@ -53,7 +54,10 @@ function executeCastInternal(
 }
 
 export function executeCast(room:GameRoomContext,p:PlayerEntity,skill:SkillKey,targetX?:number,targetY?:number,targetId?:string,fromPending=false):boolean{
-  const ok=executeWithFollow(room,p,()=>executeCastInternal(room,p,skill,targetX,targetY,targetId,fromPending));
+  const requested=targetId?room.getUnit(targetId):null;
+  const preferred=requested?.kind==='player'&&requested.team!==p.team&&requested.alive?requested.id:undefined;
+  const targeted=!!preferred&&targetedCastRange(p,skill,preferred,room.time)>0;
+  const ok=executeWithFollow(room,p,()=>executeCastInternal(room,p,skill,targetX,targetY,targetId,fromPending),skill,preferred,targeted);
   if(ok)for(const ally of room.players.values())if(ally.joined&&ally.alive)heroKitFor(ally.championId)?.onNearbyCast?.(room,ally,p,skill);
   return ok;
 }

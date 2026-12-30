@@ -4,7 +4,7 @@ import type {HeroKit} from './heroKit.js';
 import {addZone,beginCast,dashToTarget,direction,enemiesInRadius,findZone,groundPoint,launchLine} from './heroRuntime.js';
 import type {CombatUnit,GameRoomContext,PlayerEntity} from './types.js';
 import {isUntargetable} from './heroKits.js';
-import {cancelFollow,captureFollowEpoch,noteSkillHit} from './skillFollow.js';
+import {cancelFollow,captureFollowEpoch,isFollowEpochCurrent,noteSkillHit} from './skillFollow.js';
 
 const {P:{params:P},Q:{params:Q},W:{params:W},E:{params:E},R:{params:R}}=leona.skills;
 const GOLD='#f8cb5a';
@@ -43,7 +43,7 @@ const bladeReach=E.range+E.corridorRadius;
 type BladeDash={dash:NonNullable<PlayerEntity['dash']>;targetId:string;epoch:number|null};
 const bladeDashes=new WeakMap<PlayerEntity,BladeDash>();
 function clearBladeOrder(p:PlayerEntity,id:string,hidden:boolean,epoch:number|null){
-  const sameFollow=epoch!==null&&captureFollowEpoch(p)===epoch;
+  const sameFollow=isFollowEpochCurrent(p,epoch);
   if(p.attackTargetId===id&&(hidden||sameFollow)){
     p.attackTargetId=null;p.resumeAttackOnlyInRange=false;
     p.moveTarget=p.attackMoveTarget?{...p.attackMoveTarget}:null;

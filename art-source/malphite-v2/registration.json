@@ -1,0 +1,142 @@
+{
+  "cellSize": 80,
+  "sourceScale": 0.2,
+  "sheets": [
+    {
+      "name": "combat",
+      "rootX": [
+        163,
+        479,
+        791,
+        1111,
+        155,
+        472,
+        768,
+        1098,
+        166,
+        481,
+        786,
+        1113,
+        167,
+        476,
+        809,
+        1114
+      ]
+    },
+    {
+      "name": "walk",
+      "sourceScale": 0.192,
+      "rootX": [
+        163,
+        479,
+        791,
+        1111,
+        155,
+        470,
+        783,
+        1098,
+        166,
+        481,
+        786,
+        1113,
+        154,
+        469,
+        797,
+        1114
+      ]
+    },
+    {
+      "name": "skills",
+      "rootX": [
+        156,
+        468,
+        785,
+        1089,
+        132,
+        443,
+        783,
+        1066,
+        153,
+        468,
+        784,
+        1107,
+        190,
+        506,
+        783,
+        1135
+      ]
+    }
+  ],
+  "overrides": [
+    {
+      "name": "axial-refinements",
+      "rows": 2,
+      "cols": 4,
+      "frames": [
+        {
+          "source": 0,
+          "row": 0,
+          "column": 8,
+          "rootX": 238,
+          "sourceScale": 0.127
+        },
+        {
+          "source": 1,
+          "row": 0,
+          "column": 9,
+          "rootX": 665,
+          "sourceScale": 0.127
+        },
+        {
+          "source": 4,
+          "row": 2,
+          "column": 4,
+          "rootX": 226,
+          "sourceScale": 0.139
+        },
+        {
+          "source": 5,
+          "row": 2,
+          "column": 5,
+          "rootX": 668,
+          "sourceScale": 0.139
+        },
+        {
+          "source": 6,
+          "row": 2,
+          "column": 6,
+          "rootX": 1110,
+          "sourceScale": 0.139
+        },
+        {
+          "source": 7,
+          "row": 2,
+          "column": 7,
+          "rootX": 1551,
+          "sourceScale": 0.139
+        }
+      ]
+    },
+    {
+      "name": "axial-rear-hands",
+      "rows": 1,
+      "cols": 2,
+      "frames": [
+        {
+          "source": 0,
+          "row": 2,
+          "column": 8,
+          "rootX": 518,
+          "sourceScale": 0.085
+        },
+        {
+          "source": 1,
+          "row": 2,
+          "column": 9,
+          "rootX": 1267,
+          "sourceScale": 0.085
+        }
+      ]
+    }
+  ]
+}

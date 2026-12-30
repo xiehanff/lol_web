@@ -15,11 +15,11 @@ DENSITY = 2
 DIRECTIONS = ("down", "right", "up", "left")
 POSES = (("idle", "legacyWalk1", "legacyWalk3", "attack"), ("charge", "dashQ", "castE", "dashR"), ("walk1", "walk2", "walk3", "walk4"))
 
-def components(im):
+def components(im,rows=4,cols=4):
     """Assign connected opaque regions to their nearest sheet cell."""
     w, h = im.size
     mask = bytearray(im.getchannel("A").point(lambda a: 1 if a >= 128 else 0).tobytes())
-    groups = [[] for _ in range(16)]
+    groups = [[] for _ in range(rows*cols)]
     for i, pixel in enumerate(mask):
         if not pixel:
             continue
@@ -39,13 +39,13 @@ def components(im):
             continue
         cx = sum(x for x, y in points)/len(points)
         cy = sum(y for x, y in points)/len(points)
-        c, r = min(3, int(cx*4/w)), min(3, int(cy*4/h))
-        groups[r*4+c].extend(points)
+        c, r = min(cols-1, int(cx*cols/w)), min(rows-1, int(cy*rows/h))
+        groups[r*cols+c].extend(points)
     return groups
 
-def load(name):
+def load(name,rows=4,cols=4):
     im = Image.open(SOURCE/f"{name}.png").convert("RGBA")
-    groups = components(im)
+    groups = components(im,rows,cols)
     frames = []
     for i, coords in enumerate(groups):
         if len(coords) < 1000:

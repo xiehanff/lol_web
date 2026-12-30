@@ -172,7 +172,7 @@ function castAscension(room:GameRoomContext,p:PlayerEntity,rank:number):boolean{
   const active=findZone(room,p,R_ZONE);
   if(active){
     if(RP.duration-active.remaining<RP.recastDelay-1e-9)return false;
-    return detonateZone(room,p,R_ZONE);
+    return detonateZone(room,p,R_ZONE,true);
   }
   if(!beginCast(p,'R',RP.mana,RP.cd[rank],RP.castSeconds))return false;
   const state=p.heroState;

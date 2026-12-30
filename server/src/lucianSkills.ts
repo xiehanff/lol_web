@@ -1,4 +1,4 @@
-import {recentAttackTargetId,resetFollow} from './skillFollow.js';
+import {recentAttackTargetId,resetFollow,withSkillFollow} from './skillFollow.js';
 import config from './config/lucian.json' with {type:'json'};
 import {applyDamage,resetBasicAttack} from './combat.js';
 import type {HeroKit} from './heroKit.js';
@@ -139,10 +139,10 @@ export const lucianKit:HeroKit={
       if(interrupted(p))stopQ(p);
       else{
         s.lucianQRemaining=Math.max(0,s.lucianQRemaining-dt);
-        if(s.lucianQRemaining<=0)resolveQ(room,p);
+        if(s.lucianQRemaining<=0)withSkillFollow(p,'Q',()=>resolveQ(room,p));
       }
     }
-    updateChannel(room,p,dt);
+    withSkillFollow(p,'R',()=>updateChannel(room,p,dt));
   },
   afterDamage(_room,p,_attacker,_amount,_sourceTag){
     if(!p.alive)clearTransient(p);

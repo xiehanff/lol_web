@@ -87,9 +87,9 @@ export function luxRMuzzle(facing:number):Point{
 }
 
 // Palm centers of the actual cast-Q frame, not the foot pivot.
-const malphiteQTips:Record<Direction,Anchor>={down:[72,157],right:[270,158],up:[268,96],left:[36,150]};
+const malphiteQTips:Record<Direction,Anchor>={down:[157,220],right:[267,215],up:[162,75],left:[47,213]};
 export function malphiteQMuzzle(facing:number):Point{
-  const [x,y]=malphiteQTips[artDirection(facing)],size=101;
+  const [x,y]=malphiteQTips[artDirection(facing)],size=126;
   return{x:(x/320-.5)*size,y:(y/320-.91)*size+4};
 }
 

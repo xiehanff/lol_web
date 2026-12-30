@@ -1,6 +1,7 @@
 import {clearSlows} from './timedEffects.js';
 import hero from './config/garen.json' with { type: 'json' };
 import type { HeroKit } from './heroKit.js';
+import {withSkillFollow} from './skillFollow.js';
 import { addMagicShield, beginCast, direction, enemiesInRadius, enemyTarget } from './heroRuntime.js';
 import { applyCC, applyDamage, resetBasicAttack } from './combat.js';
 import type { GameRoomContext, PlayerEntity } from './types.js';
@@ -141,7 +142,7 @@ export const garenKit: HeroKit = {
     while (p.heroState.spinTicks < E.tickCount && next <= elapsed + 1e-9 && p.alive) {
       elapsed = Math.max(0, elapsed - next);
       p.heroState.spinTicks += 1;
-      spinHit(room, p);
+      withSkillFollow(p,'E',()=>spinHit(room,p));
       next = interval;
     }
     p.heroState.spinNext = fade(next, elapsed);

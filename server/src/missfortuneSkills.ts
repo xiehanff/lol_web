@@ -1,3 +1,4 @@
+import {withSkillFollow} from './skillFollow.js';
 import config from './config/missfortune.json' with { type: 'json' };
 import { applyCC, applyDamage, computeStats } from './combat.js';
 import type { HeroKit } from './heroKit.js';
@@ -116,7 +117,7 @@ export const missfortuneKit:HeroKit={
   tick(room,p,dt){
     p.heroState.mfW=Math.max(0,timer(p,'mfW')-dt);
     p.heroState.mfLastThreat=Math.max(0,timer(p,'mfLastThreat')-dt);
-    channelTick(room,p,dt);
+    withSkillFollow(p,'R',()=>channelTick(room,p,dt));
   },
   modifyStats(p,stats){
     if(p.ranks.W<=0)return;

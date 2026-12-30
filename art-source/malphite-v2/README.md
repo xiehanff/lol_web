@@ -1,7 +1,6 @@
-# 石头人 V2 候选
+# 墨菲特 V2 同源图集（coherent-3-axis）
 
-- 生成：内置 image_gen 三次；战斗主图锁定人物形象（熔岩岩甲、琥珀裂纹）、walk 与 skills 以其为参考。统一 down/right/up/left，三张 4×4 真透明图。
-- combat：待机、前摇、普攻、收招；walk：接触/过步、相反接触/过步；skills：投石、强化拳、双拳砸地、前倾冲锋。48 个 64px 帧。
-- 复现：`uv run --with pillow python scripts/build-hero-v2-sprites.py malphite`，然后 `uv run --with pillow python scripts/refine-malphite-v2-walk.py`（对原本重复前脚的对称正背向关键帧镜像/重排，保留动作细节）。图集运行时量化，不改变游戏碰撞尺寸。
-- 技能绘制用实际服务端范围、命中事件、粒子预算。P 花岗岩碎石护盾、Q 旋转熔岩巨石，W 锥形石片/强化普攻、E/R 岩裂震波和喷发碎屑，R 落地提示对齐真实落点。无数值和服务端修改。
-- QA：客户端 98，服务端 402 项通过；浏览器 4×4 帧互异；真实训练场 P/Q/W/E/R 对应状态及事件均验证，JS 错误 0。combat/left/strike 根位移修正 1 像素，不裁切。W 及 R 表现跟随实际状态。候选，待用户验收，未提交。
+- 48 帧，逻辑格 80px、2x 与 4x 同源注册。新母版 combat/walk/skills + 同源 axial-refinements 与 axial-rear-hands，只修改需要修正的前后 Q/W 与背向四步态；不拼旧运行素材。
+- 构建：`uv run --with pillow python scripts/build-hero-v2-sprites.py malphite`；4x 用 `--detail`。注册信息来自 registration.json，旧步态修正脚本不再调用。
+- 实景验证：WebGL/Canvas 40 项四向 AA/Q/W/E/R，额外 Q/R 16 项；P 破盾并 8 秒恢复，四向步态实际捕获。Q 650/s 直线权威轴误差0，R 命中及落点误差≤0.00076 world。背向 Q 掌可能被头顶名牌局部覆盖，不改变判定。
+- 仅美术和 Q 视觉锚点调整，不改变伤害、碰撞或技能范围。后续用户视觉验收与全局实测仍按项目门禁执行。

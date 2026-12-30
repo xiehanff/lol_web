@@ -22,6 +22,15 @@ def build_tank(base,source,density):
     if cell not in (64,80,96):raise ValueError("Invalid logical cell")
     sheets=cfg["sheets"];base.SOURCE=source
     atlas=Image.new("RGBA",(4*len(sheets)*cell*density,4*cell*density))
+    def registered(frame,box,root,foot,scale):
+        l,t,r,b=box
+        size=(round(frame.width*scale*density),round(frame.height*scale*density))
+        sprite=frame.resize(size,Image.Resampling.LANCZOS)
+        x=round((cell/2+(l-root)*scale)*density)
+        y=round((cell*.921875+(t-foot)*scale)*density)
+        if min(x,y)<1 or x+sprite.width>=cell*density or y+sprite.height>=cell*density:
+            raise ValueError(f"Clipped registered pose: {(x,y)}, {size}")
+        return sprite,x,y
     for group,sheet in enumerate(sheets):
         scale=sheet.get("sourceScale",base_scale)
         _,frames=base.load(sheet["name"]);roots=sheet["rootX"]
@@ -30,13 +39,23 @@ def build_tank(base,source,density):
         if len(feet)!=16:raise ValueError("Missing foot anchors")
         for i,(f,(l,t,r,b)) in enumerate(frames):
             row,col=divmod(i,4)
-            size=(round(f.width*scale*density),round(f.height*scale*density))
-            sprite=f.resize(size,Image.Resampling.LANCZOS)
-            x=round((cell/2+(l-roots[i])*scale)*density)
-            y=round((cell*.921875+(t-feet[i])*scale)*density)
-            if min(x,y)<1 or x+sprite.width>=cell*density or y+sprite.height>=cell*density:
-                raise ValueError(f"Clipping {sheet['name']}/{row}/{col}: {(x,y)}, {size}")
+            sprite,x,y=registered(f,(l,t,r,b),roots[i],feet[i],scale)
             atlas.alpha_composite(sprite,((group*4+col)*cell*density+x,row*cell*density+y))
+    # An independently authored revision of individual frames can share the
+    # same master design. Keep the source intact; register it onto explicit
+    # cells instead of moving body geometry to fit a weapon tip.
+    for sheet in cfg.get("overrides",[]):
+        _,frames=base.load(sheet["name"],sheet["rows"],sheet["cols"])
+        for item in sheet["frames"]:
+            frame,box=frames[item["source"]]
+            scale=item.get("sourceScale",sheet.get("sourceScale",base_scale))
+            row,col=item["row"],item["column"]
+            if not (0<=row<4 and 0<=col<4*len(sheets)):
+                raise ValueError("Invalid override target")
+            stride=cell*density
+            sprite,x,y=registered(frame,box,item["rootX"],item.get("footY",box[3]),scale)
+            atlas.paste((0,0,0,0),(col*stride,row*stride,(col+1)*stride,(row+1)*stride))
+            atlas.alpha_composite(sprite,(col*stride+x,row*stride+y))
     return atlas
 
 if __name__=="__main__":

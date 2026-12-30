@@ -1,3 +1,4 @@
+import {withSkillFollow} from './skillFollow.js';
 import {markPositionDiscontinuity} from './positionDiscontinuity.js';
 import {clearAsSlows,clearSlows} from './timedEffects.js';
 import config from './config/masteryi.json' with {type:'json'};
@@ -93,7 +94,7 @@ export const masteryiKit:HeroKit={
     down(p,'yiE',dt);down(p,'yiR',dt);
     if(p.ranks.R<=0)p.heroState.yiR=0;
     if(activeR(p))clearSlow(p);
-    tickQ(room,p,dt);
+    withSkillFollow(p,'Q',()=>tickQ(room,p,dt));
     if(activeW(p)){
       if(p.ccHardRemaining>0||p.silenceRemaining>0||p.charm||p.knockback)stopW(p);
       else{

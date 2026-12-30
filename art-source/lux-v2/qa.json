@@ -1,6 +1,6 @@
 {
   "hero": "lux",
-  "revision": "3",
+  "revision": "4",
   "status": "candidate-awaiting-owner-visual-acceptance",
   "frames": 48,
   "source": "same character master; all full sheets regenerated, no legacy R sprite",
@@ -23,7 +23,65 @@
   "serverLuxTests": 11,
   "clientTypecheck": true,
   "warnings": [
-    "Left-facing walking second/fourth passing frames are too similar, supplement rejected and not used. Further image generation stopped per owner direction.",
+    "New left-facing four-phase walk has opposite lead and passing feet; user visual acceptance remains outstanding. Other directions and skills authored sources unchanged.",
     "Four facing sprites cannot align diagonal orb perfectly; authority stays on body center-to-pointer and never warps to artwork."
-  ]
+  ],
+  "leftWalkRevision": {
+    "source": "walk-left.png",
+    "sameModel": true,
+    "nearSideBlueKneeCentersAt256": [
+      [
+        98,
+        192
+      ],
+      [
+        141,
+        199
+      ],
+      [
+        149,
+        198
+      ],
+      [
+        118,
+        188
+      ]
+    ],
+    "changedFramesComparedToSourceRebuild": [
+      [
+        3,
+        4
+      ],
+      [
+        3,
+        5
+      ],
+      [
+        3,
+        6
+      ],
+      [
+        3,
+        7
+      ]
+    ],
+    "webglWalkSnapshots": 32,
+    "webglCapturedFrames": 84,
+    "canvasWalkSnapshots": 33,
+    "canvasCapturedFrames": 85,
+    "maxFrameGapMs": 16.6681,
+    "rRegression": {
+      "scenarios": 32,
+      "distances": [
+        150,
+        285
+      ],
+      "axisMaximum": 8.583491687458696e-05,
+      "cardinalOrbMaximum": 2.3367480883857725,
+      "diagonalOrbMinimum": 15.964306659288956,
+      "diagonalOrbMaximum": 19.618535885437453,
+      "diagonalVisualAccepted": false
+    },
+    "staticTests": 2
+  }
 }

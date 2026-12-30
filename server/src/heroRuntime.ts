@@ -86,7 +86,7 @@ export function dashToPoint(room:GameRoomContext,p:PlayerEntity,tx:number,ty:num
   const d=direction(p,tx,ty),distance=Math.min(range,Math.hypot(tx-p.x,ty-p.y));
   p.moveTarget=null;p.attackMoveTarget=null;p.pendingCast=null;p.attackTargetId=null;p.aaWindup=0;p.aaWindupTargetId=null;
   if(distance<=.001){onArrive();return true;}
-  p.dash={kind:'hero_dash',startX:p.x,startY:p.y,targetX:p.x+d.dx*distance,targetY:p.y+d.dy*distance,dirX:d.dx,dirY:d.dy,maxDist:distance,traveled:0,speed,elapsed:0,maxDuration:distance/speed+COMBAT_TUNING.heroDashTimeGrace,onPointArrive:onArrive,onStep};
+  p.dash={kind:'hero_dash',startX:p.x,startY:p.y,targetX:p.x+d.dx*distance,targetY:p.y+d.dy*distance,dirX:d.dx,dirY:d.dy,maxDist:distance,traveled:0,speed,elapsed:0,maxDuration:distance/speed+COMBAT_TUNING.heroDashTimeGrace,onPointArrive:onArrive,onStep,followEpoch:captureFollowEpoch(p)};
   p.facing=d.angle;p.anim='dash';return true;
 }
 
@@ -96,7 +96,7 @@ export function dashToTarget(room:GameRoomContext,p:PlayerEntity,target:CombatUn
   p.facing=d.angle;
   if(distance<=0){p.anim='idle';onArrive(target);return;}
   p.dash={kind:'hero_dash',startX:p.x,startY:p.y,targetX:target.x,targetY:target.y,
-    dirX:d.dx,dirY:d.dy,maxDist:distance,traveled:0,speed,elapsed:0,maxDuration:distance/speed+COMBAT_TUNING.heroDashTimeGrace,targetId:target.id,onArrive,untargetable};
+    dirX:d.dx,dirY:d.dy,maxDist:distance,traveled:0,speed,elapsed:0,maxDuration:distance/speed+COMBAT_TUNING.heroDashTimeGrace,targetId:target.id,onArrive,untargetable,followEpoch:captureFollowEpoch(p)};
   p.anim='dash';
 }
 export interface LineVisualEnd{launch:ProjectileLaunch;visual:string;traveled:number}
@@ -114,7 +114,7 @@ export interface ZoneOptions{
   onTick?:(dt:number)=>void;onEnd?:()=>void;reveal?:boolean;cancelWhenOwnerReset?:boolean;linkedTargetIds?:string[];armSeconds?:number;visibility?:'owner'|'bush'|'internal';
 }
 export interface Zone extends ZoneOptions{
-  id:string;ownerId:string;team:Team;color:string;remaining:number;ownerState:PlayerEntity['heroState'];
+  id:string;ownerId:string;team:Team;color:string;remaining:number;ownerState:PlayerEntity['heroState'];followEpoch:number|null;
 }
 interface Runtime{shots:Shot[];zones:Zone[]}
 const runtimes=new WeakMap<GameRoomContext,Runtime>();
@@ -156,9 +156,7 @@ export function launchHoming(room:GameRoomContext,p:PlayerEntity,target:CombatUn
   room.projectiles.push({visualLaunch,id:'proj_'+room.nextEntityId++,kind:'hero_homing',visual:o.visual,team:p.team,ownerId:p.id,ownerColor:p.themeColor.light,targetId:target.id,x:o.startX??p.x,y:o.startY??p.y,vx:0,vy:0,speed:o.speed,radius:o.radius,damage:o.damage,resolveDamage:o.resolveDamage,dmgType:o.dmgType,sourceTag:'skill',followEpoch:captureFollowEpoch(p),onHit:o.onHit});
 }
 export function addZone(room:GameRoomContext,p:PlayerEntity,o:ZoneOptions):string{
-  const epoch=captureFollowEpoch(p);
-  const wrapped={...o,onTick:o.onTick?(dt:number)=>withFollowEpoch(p,epoch,()=>o.onTick!(dt)):undefined,onEnd:o.onEnd?()=>withFollowEpoch(p,epoch,()=>o.onEnd!()):undefined};
-  const zone={...wrapped,id:'zone_'+room.nextEntityId++,ownerId:p.id,ownerState:p.heroState,team:p.team,color:p.themeColor.light,remaining:o.duration};
+  const zone={...o,followEpoch:captureFollowEpoch(p),id:'zone_'+room.nextEntityId++,ownerId:p.id,ownerState:p.heroState,team:p.team,color:p.themeColor.light,remaining:o.duration};
   runtime(room).zones.push(zone);return zone.id;
 }
 export function findZone(room:GameRoomContext,p:PlayerEntity,visual:string):Zone|undefined{
@@ -175,10 +173,11 @@ export function removeZoneById(room:GameRoomContext,p:PlayerEntity,id:string):bo
 function ownerInvalidForAbility(room:GameRoomContext,p:PlayerEntity,ability:{cancelWhenOwnerReset?:boolean;ownerState:PlayerEntity['heroState']}):boolean{
   return room.players.get(p.id)!==p||!!ability.cancelWhenOwnerReset&&(!p.alive||p.heroState!==ability.ownerState);
 }
-export function detonateZone(room:GameRoomContext,p:PlayerEntity,visual:string):boolean{
+export function detonateZone(room:GameRoomContext,p:PlayerEntity,visual:string,recast=false):boolean{
   const r=runtime(room),i=r.zones.findIndex(z=>z.ownerId===p.id&&z.visual===visual);
   if(i<0)return false;
-  const [z]=r.zones.splice(i,1);if(ownerInvalidForAbility(room,p,z))return false;z.onEnd?.();return true;
+  const [z]=r.zones.splice(i,1);if(ownerInvalidForAbility(room,p,z))return false;
+  withFollowEpoch(p,recast?captureFollowEpoch(p):z.followEpoch,()=>z.onEnd?.());return true;
 }
 export function hasScoutVision(room:GameRoomContext,target:Pick<PlayerEntity,'x'|'y'|'radius'>,team:Team):boolean{
   const r=runtime(room);
@@ -262,10 +261,10 @@ export function updateAbilityRuntime(room:GameRoomContext,dt:number):void{
     if(!r.zones.includes(z))continue;
     const p=room.players.get(z.ownerId);
     if(!p||ownerInvalidForAbility(room,p,z)){r.zones.splice(r.zones.indexOf(z),1);continue;}
-    const elapsed=Math.min(dt,z.remaining);z.remaining-=dt;z.onTick?.(elapsed);
+    const elapsed=Math.min(dt,z.remaining);z.remaining-=dt;withFollowEpoch(p,z.followEpoch,()=>z.onTick?.(elapsed));
     if(!r.zones.includes(z))continue;
     if(ownerInvalidForAbility(room,p,z)){r.zones.splice(r.zones.indexOf(z),1);continue;}
-    if(z.remaining<=0){r.zones.splice(r.zones.indexOf(z),1);z.onEnd?.();}
+    if(z.remaining<=0){r.zones.splice(r.zones.indexOf(z),1);withFollowEpoch(p,z.followEpoch,()=>z.onEnd?.());}
   }
   }finally{inRuntimeUpdate.delete(room);}
 }
