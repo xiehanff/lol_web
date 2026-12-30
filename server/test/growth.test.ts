@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import type {WebSocket} from 'ws';
 import {GameRoom} from '../src/gameRoom.js';
 import {applyCC,applyDamage,computeStats} from '../src/combat.js';
-import {GROWTH_WEIGHTS,GROWTH_CAPS,growthOf,XP_TO_NEXT,XP_REWARDS,type ChampionId} from '../src/champions.js';
+import {GROWTH_WEIGHTS,GROWTH_CAPS,growthOf,XP_TO_NEXT,XP_REWARDS,LEVEL_UP_MANA_RESTORE_PCT,resourceTypeOf,CHAMPIONS,type ChampionId} from '../src/champions.js';
 import {growthPoints,participationStats,basicAttackDamage,cooldownRate,cooldownSeconds} from '../src/growthStats.js';
 import {DT,LANE_Y} from '../src/constants.js';
 import {addShield} from '../src/heroRuntime.js';
@@ -133,4 +133,24 @@ test('kill and tower contribution bonuses are awarded once outside nearby range,
  assert.equal(q.level,prev+1);near(q.xp,XP_REWARDS.eventBonus.turretAssist-1);assert.equal(q.hp,0);
  near(p.xp,XP_REWARDS.eventBonus.turretKill);near(idle.xp,0);
  applyDamage(room,p,tower,1000,'true','aa');near(p.xp,XP_REWARDS.eventBonus.turretKill);
+});
+
+test('each real level restores 15% of the new max mana in addition to max mana growth, mana only',()=>{
+ const room=new GameRoom();
+ for(const hero of Object.keys(CHAMPIONS) as ChampionId[]){
+  const p=player(room,hero);p.mp=0;
+  const old=p.stats.maxMp,level=p.level;
+  room.addPlayerXp(p,XP_TO_NEXT[level]);assert.equal(p.level,level+1);
+  near(p.mp,p.stats.maxMp-old+(resourceTypeOf(hero)==='mana'?p.stats.maxMp*LEVEL_UP_MANA_RESTORE_PCT:0));
+ }
+ const p=player(room,'lux');p.mp=p.stats.maxMp;room.addPlayerXp(p,XP_TO_NEXT[p.level]);near(p.mp,p.stats.maxMp);
+ p.mp=0;p.alive=false;p.hp=0;room.addPlayerXp(p,XP_TO_NEXT[p.level]);near(p.mp,0);
+});
+test('multiple levels each restore mana, with no extra reward at level cap',()=>{
+ const room=new GameRoom(),p=player(room,'lux');
+ p.level=16;computeStats(p,room);p.mp=0;const old=p.stats.maxMp;
+ room.addPlayerXp(p,XP_TO_NEXT[16]);const lv17=p.stats.maxMp;
+ room.addPlayerXp(p,XP_TO_NEXT[17]);
+ near(p.mp,p.stats.maxMp-old+(lv17+p.stats.maxMp)*LEVEL_UP_MANA_RESTORE_PCT);
+ const after=p.mp;room.addPlayerXp(p,10000);near(p.mp,after);
 });

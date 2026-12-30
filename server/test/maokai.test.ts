@@ -10,7 +10,7 @@ import {executeCast} from '../src/skills.js';
 import type {PlayerEntity} from '../src/types.js';
 import {hasSummonerMark} from '../src/summonerSpells.js';
 import config from '../src/config/maokai.json' with {type:'json'};
-const {P:{params:P},Q:{params:Q},E:{params:E},R:{params:R}}=config.skills;
+const {P:{params:P},Q:{params:Q},W:{params:W},E:{params:E},R:{params:R}}=config.skills;
 function player(room:GameRoom,id:ChampionId,team:'blue'|'red',x:number,y=780):PlayerEntity{
   const pid=room.handleConnect({readyState:1,send(){}} as unknown as WebSocket);
   room.handleMessage(pid,JSON.stringify({type:'join',username:id,championId:id,team}));
@@ -301,4 +301,48 @@ test('Maokai Q zero-duration or shield-blocked control does not cancel committed
     updateAbilityRuntime(room,Q.castSeconds);
     assert.ok(enemy.hp<enemy.stats.maxHp);assert.equal(p.aaCooldown,0);
   }
+});
+
+test('three armed Maokai saplings at one point each deal full damage to the same champion',()=>{
+  const room=new GameRoom(),p=player(room,'maokai','blue',3000),enemy=player(room,'vayne','red',3400);
+  for(let i=0;i<3;i++){p.cooldowns.E=0;assert.ok(executeCast(room,p,'E',3100,780));updateAbilityRuntime(room,.8);}
+  assert.equal(abilitySnapshot(room,'blue').zones.filter(z=>z.visual==='maokai_e_trap').length,3);
+  enemy.x=3100;
+  const hp=enemy.hp,expected=E.damage[0]*(1+p.stats.skillAmpPct)*100/(100+enemy.stats.mr);
+  updateAbilityRuntime(room,DT);
+  assert.ok(Math.abs(hp-enemy.hp-expected*3)<1e-6,'damage='+ (hp-enemy.hp));
+  assert.equal(abilitySnapshot(room,'blue').zones.filter(z=>z.visual==='maokai_e_trap').length,0);
+});
+
+test('Maokai W lands behind enemies from either side, enabling Q toward allies',()=>{
+  for(const sign of [1,-1]){
+    const room=new GameRoom(),p=player(room,'maokai',sign===1?'blue':'red',3000),enemy=player(room,'vayne',sign===1?'red':'blue',3000+sign*220);
+    const startX=p.x,enemyX=enemy.x;
+    assert.ok(executeCast(room,p,'W',enemy.x,enemy.y,enemy.id));
+    step(room,.6);
+    assert.equal(p.dash,null);assert.ok(enemy.rootRemaining>0);
+    assert.ok((p.x-enemy.x)*sign>=p.radius+enemy.radius+W.behindGap-2);
+    assert.ok(executeCast(room,p,'Q',startX,p.y));
+    updateAbilityRuntime(room,Q.castSeconds);
+    assert.ok(enemy.knockback);assert.ok(enemy.knockback.dirX*sign<-.99);
+    step(room,.3);assert.ok((enemy.x-enemyX)*sign<0);
+  }
+});
+test('Maokai W reaches contact at bridge edge without moving outside the bridge',()=>{
+  const room=new GameRoom(),p=player(room,'maokai','blue',3000,BRIDGE_TOP+220);
+  const enemy=player(room,'vayne','red',3000,BRIDGE_TOP+22);
+  assert.ok(executeCast(room,p,'W',enemy.x,enemy.y,enemy.id));
+  step(room,.8);
+  assert.equal(p.dash,null);assert.ok(p.y>=BRIDGE_TOP+p.radius-1e-6);
+  assert.ok(enemy.rootRemaining>0);
+});
+
+test('Maokai W tracks a moving enemy and retains the configured rear gap',()=>{
+  const room=new GameRoom(),p=player(room,'maokai','blue',3000),enemy=player(room,'vayne','red',3200);
+  assert.ok(executeCast(room,p,'W',enemy.x,enemy.y,enemy.id));
+  step(room,.15);enemy.x+=65;enemy.y+=35;
+  step(room,.6);
+  assert.equal(p.dash,null);assert.ok(enemy.rootRemaining>0);
+  assert.ok(p.x-enemy.x>=p.radius+enemy.radius+W.behindGap-2);
+  assert.ok(Math.abs(p.y-enemy.y)<2);
 });

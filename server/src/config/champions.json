@@ -139,6 +139,7 @@
     },
     "cannonFarmMultiplier": 3,
     "takedownManaRestorePct": 0.15,
+    "levelUpManaRestorePct": 0.15,
     "multiKillWindowSeconds": 10,
     "recentAttackWindowSeconds": 2
   },

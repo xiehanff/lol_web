@@ -186,15 +186,15 @@ test('Akali E +50% both cast and marked recast distance, actual width/ranges val
   }
 });
 
-test('Akali E both base tables and bonus AD ratios increased 20% at all ranks and actual magic damage agrees',()=>{
+test('Akali E1 increased 20% and E2 receives another 20% at all ranks and actual magic damage agrees',()=>{
   const first=[40,60,80,100,120],second=[75,110,145,180,215];
-  near(E.bonusAdRatio,.35*1.2);near(E.recastBonusAdRatio,.65*1.2);
+  near(E.bonusAdRatio,.35*1.2);near(E.recastBonusAdRatio,.65*1.2*1.2);
   for(let rank=1;rank<=5;rank++){
-    near(E.damage[rank-1],first[rank-1]*1.2);near(E.recastDamage[rank-1],second[rank-1]*1.2);
+    near(E.damage[rank-1],first[rank-1]*1.2);near(E.recastDamage[rank-1],second[rank-1]*1.2*1.2);
     const room=new GameRoom(),p=player(room,'akali','blue',3000),target=player(room,'vayne','red',3470);
     p.level=18;p.ranks.E=rank;p.kills=3;computeStats(p,room);target.stats.mr=0;target.hp=10000;
     const amount1=(first[rank-1]+p.stats.bonusAd*.35)*1.2*(1+p.stats.skillAmpPct);
-    const amount2=(second[rank-1]+p.stats.bonusAd*.65)*1.2*(1+p.stats.skillAmpPct);
+    const amount2=(second[rank-1]+p.stats.bonusAd*.65)*1.2*1.2*(1+p.stats.skillAmpPct);
     assert.ok(executeCast(room,p,'E',3800,LANE_Y));drainDash(room,p);updateAbilityRuntime(room,1);
     near(10000-target.hp,amount1);
     assert.ok(executeCast(room,p,'E',target.x,target.y,target.id));drainDash(room,p);
@@ -301,4 +301,18 @@ test('Akali R1/R2 geometric contact consumes the one hit even when Pantheon dire
     assert.ok(executeCast(room,p,'R',phase==='R1'?target.x:3900,target.y,phase==='R1'?target.id:undefined));
     drainDash(room,p);assert.equal(target.hp,1000);assert.ok(p.x>target.x);
   }
+});
+
+test('Akali R2 deals increased base and bonus AD damage at each rank, with unchanged missing HP scaling',()=>{
+ for(let rank=1;rank<=3;rank++){
+  const room=new GameRoom(),p=player(room,'akali','blue',3000),initial=player(room,'vayne','red',3200);
+  p.level=18;p.ranks.R=rank;p.kills=3;computeStats(p,room);
+  primeR2(room,p,initial);room.minions.clear();
+  const full=player(room,'vi','red',3090),low=player(room,'vi','red',3220);
+  for(const t of [full,low]){t.stats.maxHp=10000;t.stats.mr=0;t.shields=[];}
+  full.hp=10000;low.hp=3000;
+  const expected=([90,140,190][rank-1]+p.stats.bonusAd*.5)*1.15*1.2*(1+p.stats.skillAmpPct);
+  assert.ok(executeCast(room,p,'R',3900,LANE_Y));drainDash(room,p);
+  near(10000-full.hp,expected);near(3000-low.hp,expected*2.5);
+ }
 });

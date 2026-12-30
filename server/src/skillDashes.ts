@@ -66,12 +66,21 @@ function updateDashInternal(room:GameRoomContext,p:PlayerEntity,dt:number):void{
   if(d.kind==='hero_dash'){
     const target=d.targetId?room.getUnit(d.targetId):null;
     if(!target?.alive||(target.kind==='player'&&isUntargetable(target))||p.rootRemaining>0||p.ccHardRemaining>0||p.charm){p.dash=null;p.anim='idle';return;}
-    const dx=target.x-p.x,dy=target.y-p.y,dist=Math.hypot(dx,dy),gap=Math.max(0,dist-p.radius-target.radius);
-    if(gap<=1){p.dash=null;p.anim='idle';d.onArrive?.(target);return;}
+    const contact=p.radius+target.radius;
+    const behind=d.behindTargetGap!==undefined,rear=behind?contact+d.behindTargetGap!:0;
+    const x=target.x+d.dirX*rear,y=target.y+d.dirY*rear;
+    const dx=x-p.x,dy=y-p.y,dist=Math.hypot(dx,dy),gap=Math.max(0,dist-(behind?0:contact));
+    const finish=()=>{p.dash=null;p.anim='idle';d.onArrive?.(target);};
+    if(gap<=1){finish();return;}
     const step=Math.min(gap,d.speed*dt),actual=sweepTerrain(room,p.x,p.y,dx/dist,dy/dist,step,p.radius);
     p.x+=dx/dist*actual;p.y+=dy/dist*actual;d.traveled+=actual;p.facing=Math.atan2(dy,dx);
-    if(actual<step-.001){p.dash=null;p.anim='idle';return;}
-    if(gap-actual<=1){p.dash=null;p.anim='idle';d.onArrive?.(target);return;}
+    if(actual<step-.001){
+      // A blocked rear landing may still hit if the dash actually reached
+      // the target. Never cross a wall or root an unreached enemy.
+      if(behind&&Math.hypot(target.x-p.x,target.y-p.y)<=contact+1){finish();return;}
+      p.dash=null;p.anim='idle';return;
+    }
+    if(gap-actual<=1){finish();return;}
     if(d.elapsed>=d.maxDuration){p.dash=null;p.anim='idle';}
     return;
   }

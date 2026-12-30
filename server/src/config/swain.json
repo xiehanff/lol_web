@@ -51,7 +51,7 @@
     "Q": {
       "geometryKind": "cone",
       "params": {
-        "mana": [45, 50, 55, 60, 65],
+        "mana": [36, 40, 44, 48, 52],
         "cd": [7, 6, 5, 4, 3.4],
         "range": 245,
         "corridorRadius": 11,
@@ -72,7 +72,7 @@
     "W": {
       "geometryKind": "ground",
       "params": {
-        "mana": [70, 80, 90, 100, 110],
+        "mana": [56, 64, 72, 80, 88],
         "cd": [20, 19, 18, 17, 16],
         "range": 660,
         "radius": 105,
@@ -95,7 +95,7 @@
     "E": {
       "geometryKind": "line",
       "params": {
-        "mana": 50,
+        "mana": 40,
         "cd": [12, 11, 10, 9, 8],
         "range": 380,
         "corridorRadius": 16,
@@ -123,10 +123,10 @@
     "R": {
       "geometryKind": "area",
       "params": {
-        "mana": 100,
+        "mana": 80,
         "cd": [90, 75, 60],
         "radius": 170,
-        "duration": 9,
+        "duration": 12,
         "recastDelay": 2,
         "tickSeconds": 0.5,
         "damagePerSecond": [40, 60, 80],

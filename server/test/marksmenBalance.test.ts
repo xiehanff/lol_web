@@ -53,3 +53,17 @@ test('ADC mixed participation and farm stack once, respect the cap and do not al
     near(p.stats.as,COMBAT_TUNING.maxAttackSpeed);
   }
 });
+
+test('five marksmen and Akali lose only 10% rounded base HP, keeping their level growth',()=>{
+  for(const [id,old,growth] of [
+    ['vayne',550,90],['ashe',600,92],['lucian',575,91],
+    ['missfortune',615,94],['jinx',590,94],['akali',585,94],
+  ] as const){
+    const room=new GameRoom(),p=player(room,id),base=Math.round(old*.9);
+    assert.equal(CHAMPIONS[id].hp,base);assert.equal(CHAMPIONS[id].hpPerLv,growth);
+    for(const level of [1,3,6,11,16,18]){
+      p.level=level;computeStats(p,room);
+      assert.equal(p.stats.maxHp,base+growth*(level-1),id+' level '+level);
+    }
+  }
+});

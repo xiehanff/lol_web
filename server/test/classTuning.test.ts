@@ -41,7 +41,7 @@ test('ADC base AD is reduced early and midgame without lowering level 18 endpoin
     }
   }
 });
-test('tank dashes retain targeting but take visibly longer and finish at contact',()=>{
+test('tank dashes retain targeting but take visibly longer and finish at their configured landing position',()=>{
   for(const [id,key,speed,team] of [
     ['maokai','W',600,'red'],['leona','E',700,'red'],['braum','W',550,'blue'],
   ] as const){
@@ -51,7 +51,9 @@ test('tank dashes retain targeting but take visibly longer and finish at contact
     assert.equal(p.dash?.speed,speed);assert.equal(p.dash?.targetId,target.id);
     room.step(.1);assert.ok(p.dash);assert.ok(p.x<target.x-p.radius-target.radius);
     for(let i=0;i<30&&p.dash;i++)room.step(.05);
-    assert.equal(p.dash,null);assert.ok(Math.hypot(p.x-target.x,p.y-target.y)<=p.radius+target.radius+2);
+    assert.equal(p.dash,null);
+    if(id==='maokai')assert.ok(Math.abs(p.x-target.x-p.radius-target.radius-skillNumber(id,'W','behindGap',0))<=2);
+    else assert.ok(Math.hypot(p.x-target.x,p.y-target.y)<=p.radius+target.radius+2);
   }
   const room=new GameRoom(),p=hero(room,'malphite','blue');
   assert.ok(executeCast(room,p,'R',3350,LANE_Y));assert.equal(p.dash?.speed,720);
@@ -162,7 +164,7 @@ test('Lucian R increases base and scaling damage per bullet by 15% without chang
   near(skillNumber('lucian','R','speed',0),1550);
 });
 
-test('Pantheon Q normal and empowered damage and Akali passive/R multipliers increase by 15%',()=>{
+test('Pantheon Q and Akali passive/R1 retain +15%; Akali R2 receives another +20%',()=>{
   for(let i=0;i<5;i++){
     near(skillNumber('pantheon','Q','damage',i),[72.8,100.8,128.8,156.8,184.8][i]*1.15);
     near(skillNumber('pantheon','Q','empoweredBonus',i),[35,48,61,74,87][i]*1.15);
@@ -175,10 +177,10 @@ test('Pantheon Q normal and empowered damage and Akali passive/R multipliers inc
   near(akali.skills.P.params.bonusAdRatio,.4*1.15);
   for(let i=0;i<3;i++){
     near(skillNumber('akali','R','damage',i),[90,150,210][i]*1.15);
-    near(skillNumber('akali','R','recastDamage',i),[90,140,190][i]*1.15);
+    near(skillNumber('akali','R','recastDamage',i),[90,140,190][i]*1.15*1.2);
   }
   near(skillNumber('akali','R','bonusAdRatio',0),.575);
-  near(skillNumber('akali','R','recastBonusAdRatio',0),.575);
+  near(skillNumber('akali','R','recastBonusAdRatio',0),.575*1.2);
   near(skillNumber('akali','R','missingHpMaxBonus',0),1.5);
 });
 

@@ -6,7 +6,7 @@
   "baseStats": {
     "radius": 22,
     "ms": 345,
-    "hp": 585,
+    "hp": 527,
     "hpPerLv": 94,
     "mp": 200,
     "mpPerLv": 0,
@@ -155,13 +155,13 @@
         "recastWindow": 3.5,
         "recastRange": 930,
         "recastDamage": [
-          90,
-          132,
-          174,
-          216,
-          258
+          108,
+          158.4,
+          208.8,
+          259.2,
+          309.6
         ],
-        "recastBonusAdRatio": 0.78,
+        "recastBonusAdRatio": 0.936,
         "recastMana": 0
       },
       "display": {
@@ -196,11 +196,11 @@
         "recastSpeed": 1050,
         "corridorRadius": 25,
         "recastDamage": [
-          103.5,
-          161,
-          218.5
+          124.2,
+          193.2,
+          262.2
         ],
-        "recastBonusAdRatio": 0.575,
+        "recastBonusAdRatio": 0.69,
         "missingHpMaxBonus": 1.5,
         "missingHpThreshold": 0.7
       },

@@ -90,13 +90,14 @@ export function dashToPoint(room:GameRoomContext,p:PlayerEntity,tx:number,ty:num
   p.facing=d.angle;p.anim='dash';return true;
 }
 
-export function dashToTarget(room:GameRoomContext,p:PlayerEntity,target:CombatUnit,speed:number,onArrive:(target:CombatUnit)=>void,untargetable=false):void{
-  const d=direction(p,target.x,target.y);const distance=Math.max(0,Math.hypot(target.x-p.x,target.y-p.y)-p.radius-target.radius);
+export function dashToTarget(room:GameRoomContext,p:PlayerEntity,target:CombatUnit,speed:number,onArrive:(target:CombatUnit)=>void,untargetable=false,behindTargetGap?:number):void{
+  const d=direction(p,target.x,target.y),contact=p.radius+target.radius;
+  const distance=Math.max(0,Math.hypot(target.x-p.x,target.y-p.y)+(behindTargetGap===undefined?-contact:contact+behindTargetGap));
   p.moveTarget=null;p.attackMoveTarget=null;p.pendingCast=null;p.attackTargetId=p.team===target.team?null:target.id;p.aaWindup=0;p.aaWindupTargetId=null;p.aaEmpoweredSnapshot=false;
   p.facing=d.angle;
   if(distance<=0){p.anim='idle';onArrive(target);return;}
   p.dash={kind:'hero_dash',startX:p.x,startY:p.y,targetX:target.x,targetY:target.y,
-    dirX:d.dx,dirY:d.dy,maxDist:distance,traveled:0,speed,elapsed:0,maxDuration:distance/speed+COMBAT_TUNING.heroDashTimeGrace,targetId:target.id,onArrive,untargetable,followEpoch:captureFollowEpoch(p)};
+    dirX:d.dx,dirY:d.dy,maxDist:distance,traveled:0,speed,elapsed:0,maxDuration:distance/speed+COMBAT_TUNING.heroDashTimeGrace,targetId:target.id,onArrive,untargetable,behindTargetGap,followEpoch:captureFollowEpoch(p)};
   p.anim='dash';
 }
 export interface LineVisualEnd{launch:ProjectileLaunch;visual:string;traveled:number}

@@ -217,3 +217,24 @@ test('Swain R recast burst stops immediately on reflected death',()=>{
  assert.equal(later.hp,before,'R burst must stop before later target');
  assert.equal(later.slowRemaining,slow);
 });
+
+test('Swain Q/W/E/R charge the reduced mana cost, including every basic-skill rank',()=>{
+ for(const key of ['Q','W','E','R'] as const){
+  const costs=({Q:[36,40,44,48,52],W:[56,64,72,80,88],E:[40,40,40,40,40],R:[80,80,80]} as const)[key];
+  for(let i=0;i<costs.length;i++){
+   const room=new GameRoom(),p=player(room,'swain','blue',3000);
+   p.level=18;p.ranks[key]=i+1;p.mp=costs[i]-1;
+   assert.equal(executeCast(room,p,key,3200,560),false);
+   p.mp=costs[i];assert.ok(executeCast(room,p,key,3200,560));assert.equal(p.mp,0);
+  }
+ }
+});
+
+test('Swain R remains active after 9 seconds and expires exactly at 12 seconds',()=>{
+ const room=new GameRoom(),p=player(room,'swain','blue',3000);
+ assert.equal(R.params.duration,12);
+ assert.ok(executeCast(room,p,'R',p.x,p.y));
+ step(room,9.1);assert.ok(findZone(room,p,'swain_r'));
+ step(room,2.7);assert.ok(findZone(room,p,'swain_r'));
+ step(room,.25);assert.equal(findZone(room,p,'swain_r'),undefined);
+});

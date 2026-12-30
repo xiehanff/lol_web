@@ -32,6 +32,7 @@ export interface ActiveDash {
   sourceId?: string;
   targetId?: string; // For targeted dashes
   untargetable?: boolean; // Explicitly granted by the originating skill
+  behindTargetGap?: number; // Cross the target, leaving this extra gap along the cast axis
   followEpoch?:number|null; // Originating cast, not whatever command is current on arrival
   resumeAttackTargetId?: string; // Direct attack after Vayne Q, only if still in range
   chargeRatio?: number; // For Vi Q

@@ -11,7 +11,7 @@ import { WebSocket } from 'ws';
 import {hasScoutVision,updateAbilityRuntime} from './heroRuntime.js';
 import {
   VAYNE_Q,
-  XP_TO_NEXT, XP_REWARDS
+  XP_TO_NEXT, XP_REWARDS, LEVEL_UP_MANA_RESTORE_PCT, resourceTypeOf
 } from './champions.js';
 import {
   computeStats
@@ -190,7 +190,11 @@ export class GameRoom implements GameRoomContext {
       computeStats(p, this);
       if(p.alive){
         p.hp = Math.min(p.stats.maxHp, p.hp + (p.stats.maxHp - oldMaxHp));
-        p.mp = Math.min(p.stats.maxMp, p.mp + (p.stats.maxMp - oldMaxMp));
+        const manaBonus=resourceTypeOf(p.championId)==='mana'?p.stats.maxMp*LEVEL_UP_MANA_RESTORE_PCT:0;
+        const manaBefore=p.mp;
+        p.mp = Math.min(p.stats.maxMp, p.mp + (p.stats.maxMp - oldMaxMp) + manaBonus);
+        const restored=Math.round(p.mp-manaBefore-(p.stats.maxMp-oldMaxMp));
+        if(manaBonus>0&&restored>0)this.emitEffect({kind:'text',x:p.x,y:p.y-34,text:'蓝量 +'+restored,color:'#8bcaff'},{subjectId:p.id});
       }
       this.emitEffect({
         kind: 'level_up',

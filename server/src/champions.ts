@@ -76,6 +76,7 @@ export const CANNON_FARM_MULTIPLIER=balance.progression.cannonFarmMultiplier;
 export const FARM_GROWTH=balance.progression.perMinionKill;
 export const GROWTH_WEIGHTS=balance.progression.eventWeights;
 export const KILL_ASSIST_WINDOW=balance.progression.killAssistWindow;
+export const LEVEL_UP_MANA_RESTORE_PCT=balance.progression.levelUpManaRestorePct;
 export const TAKEDOWN_MANA_RESTORE_PCT=balance.progression.takedownManaRestorePct;
 export const MULTIKILL_WINDOW_SECONDS=balance.progression.multiKillWindowSeconds;
 export const RECENT_ATTACK_WINDOW_SECONDS=balance.progression.recentAttackWindowSeconds;

@@ -85,7 +85,7 @@ function twist(room:GameRoomContext,p:PlayerEntity,targetId:string|undefined,ran
     applyDamage(room,p,t,W.damage[rank],'magic','skill');
     if(t.alive)applyCC(room,t,'root',W.rootDuration[rank],0,p.id);
     room.emitEffect({kind:'hero_area',visual:'maokai_w',x:t.x,y:t.y,radius:t.radius,color:TREE});
-  },true);
+  },true,W.behindGap);
   return true;
 }
 

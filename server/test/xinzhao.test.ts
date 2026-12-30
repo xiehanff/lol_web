@@ -2,7 +2,7 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import type {WebSocket} from 'ws';
 import {GameRoom} from '../src/gameRoom.js';
-import {applyDamage,applyCC} from '../src/combat.js';
+import {applyDamage,applyCC,computeStats} from '../src/combat.js';
 import {spawnMinionWave} from '../src/roomWorld.js';
 import {executeCast,updatePlayerDash,targetedCastRange} from '../src/skills.js';
 import type {ChampionId} from '../src/champions.js';
@@ -17,7 +17,7 @@ function player(room:GameRoom,championId:ChampionId,team:'red'|'blue',x:number,y
   const p=room.players.get(id)!;
   assert.equal(p.championId,championId);
   p.ranks={Q:1,W:1,E:1,R:1};
-  p.hp=700;p.mp=1000;p.x=x;p.y=y;p.level=6;
+  p.x=x;p.y=y;p.level=6;computeStats(p,room);p.hp=700;p.mp=1000;
   return p;
 }
 test('Xin Q resets AA and grants exactly three strikes, third knocks up and passive heals',()=>{
