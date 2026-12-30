@@ -35,3 +35,12 @@ test('16ms draw budget uses actual rendering work and ignores hidden intervals',
  const p=new ClientPerformance();p.start(0);for(let i=1;i<=100;i++)p.observeFrame(i*1000/60,i===100?24:i===99?16:4,false);
  const r=p.take(6000,false,true)!;assert.equal(r.renderP95Ms,4);assert.equal(r.renderP99Ms,16);assert.equal(r.renderMaxMs,24);assert.equal(r.renderOverBudgetFrames,2);
 });
+
+test('walking diagnostics report only bounded numeric aggregates, and reset on hidden frames',()=>{
+ const p=new ClientPerformance();p.start(0);const a={x:100,y:0,z:0};
+ for(const [i,x] of [100,103,103,101].entries()){
+  p.observeMovement(false,true,{...a,x},a,0,i===2);p.observeFrame(i*16,2,false);
+ }
+ p.observeVisibility(true,70);p.observeMovement(true,true,a,a,0,true);p.observeFrame(80,2,true);
+ const r=p.take(6000,true,false)!;assert.equal(r.walkFrames,3);assert.equal(r.walkStallFrames,1);assert.equal(r.walkReverseFrames,1);assert.equal(r.walkAuthorityErrorMax,3);assert.equal(r.remoteWalkBridgeFrames,1);
+});

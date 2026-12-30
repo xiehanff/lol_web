@@ -100,6 +100,12 @@ test('visibility telemetry is optional for old clients but new fields are valida
   snapshotCount:180,snapshotGapMaxMs:40,snapshotWorkMaxMs:3,pingMaxMs:5,ackMaxMs:50,ackCount:10,lastTick:300,hidden:false,focused:true,
   hiddenFrames:0,focusChanges:2,visibilityChanges:2,clientTimeMs:Date.now()};
  assert.equal(parseClientPerf(input)?.backgroundResumes,undefined);
+ const walk={walkFrames:120,walkStallFrames:8,walkReverseFrames:1,walkAuthorityErrorMax:80,remoteWalkBridgeFrames:15};
+ assert.equal(parseClientPerf({...input,...walk})?.walkAuthorityErrorMax,80);
+ assert.equal(parseClientPerf({...input,...walk,walkStallFrames:120}),null);
+ assert.equal(parseClientPerf({...input,...walk,remoteWalkBridgeFrames:301}),null);
+ assert.equal(parseClientPerf({...input,...walk,walkAuthorityErrorMax:Infinity}),null);
+ assert.equal(parseClientPerf({...input,walkFrames:1}),null);
  assert.equal(parseClientPerf({...input,renderP99Ms:7,renderOverBudgetFrames:0})?.renderP99Ms,7);
  assert.equal(parseClientPerf({...input,renderP99Ms:3,renderOverBudgetFrames:0}),null);
  assert.equal(parseClientPerf({...input,renderP99Ms:7,renderOverBudgetFrames:301}),null);

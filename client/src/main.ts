@@ -29,7 +29,12 @@ class BattleScene extends Phaser.Scene {
   constructor(){super('battle');}
   create():void{
     const {renderer,input,net,hud}=bootBattle(this);this.hud=hud;this.battleRenderer=renderer;this.inputController=input;this.net=net;
-    const afterRender=()=>{if(this.frameStart!==undefined){this.net.performance.observeFrame(this.frameStart,performance.now()-this.frameStart,document.hidden);this.hud.observeFrame(this.frameStart,document.hidden);this.frameStart=undefined;}};
+    const afterRender=()=>{
+      if(this.frameStart===undefined)return;
+      const hidden=document.hidden,me=renderer.getLocalPlayer();
+      net.performance.observeMovement(hidden,renderer.localPrediction.expectedWalk,me?renderer.interp.get(me.id):undefined,me??undefined,me?.facing??0,renderer.positionInterpolator.bridgingWalk);
+      net.performance.observeFrame(this.frameStart,performance.now()-this.frameStart,hidden);hud.observeFrame(this.frameStart,hidden);this.frameStart=undefined;
+    };
     this.game.events.on(Phaser.Core.Events.POST_RENDER,afterRender);
     this.events.once('shutdown',()=>this.game.events.off(Phaser.Core.Events.POST_RENDER,afterRender));
   }
