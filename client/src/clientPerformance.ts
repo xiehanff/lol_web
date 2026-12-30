@@ -1,3 +1,4 @@
+import type {Position} from './positionInterpolator';
 type Timing={samples:number[];max:number};
 const timing=():Timing=>({samples:[],max:0});
 const rounded=(n:number)=>Number(Math.min(600000,Math.max(0,n)).toFixed(2));
@@ -27,14 +28,17 @@ export class ClientPerformance {
   private hiddenSince?:number;
   private resumeSince?:number;
   private backgroundResumes=0;private backgroundResumeMaxMs=0;
+  private previousWalk?:Position;
+  private walkFrames=0;private walkStalls=0;private walkReversals=0;private walkErrorMax=0;private bridgedFrames=0;
   start(now=performance.now(),hidden=false):void{
-    this.active=true;this.startAt=now;this.lastFrame=this.lastSnapshot=undefined;this.lastTick=0;this.sent.clear();this.hidden=hidden;this.hiddenSince=hidden?now:undefined;this.resumeSince=undefined;this.clearWindow();
+    this.active=true;this.previousWalk=undefined;this.startAt=now;this.lastFrame=this.lastSnapshot=undefined;this.lastTick=0;this.sent.clear();this.hidden=hidden;this.hiddenSince=hidden?now:undefined;this.resumeSince=undefined;this.clearWindow();
   }
-  stop():void{this.active=false;this.sent.clear();this.lastFrame=this.lastSnapshot=undefined;}
+  stop():void{this.active=false;this.previousWalk=undefined;this.sent.clear();this.lastFrame=this.lastSnapshot=undefined;}
   private clearWindow():void{
     this.frame=timing();this.render=timing();this.frames=this.hiddenFrames=this.longFrames=this.frameMaxAtMs=this.renderOverBudgetFrames=0;
     this.snapshotCount=this.snapshotGapMax=this.snapshotWorkMax=this.pingMax=this.ackMax=this.ackCount=0;
     this.focusChanges=this.visibilityChanges=this.backgroundResumes=this.backgroundResumeMaxMs=0;
+    this.walkFrames=this.walkStalls=this.walkReversals=this.walkErrorMax=this.bridgedFrames=0;
   }
   observeFrame(now:number,cost:number,hidden:boolean):void{
     if(!this.active)return;
@@ -50,12 +54,25 @@ export class ClientPerformance {
     }
     this.lastFrame=now;add(this.render,cost);if(Number.isFinite(cost)&&cost>=16)this.renderOverBudgetFrames++;
   }
+  observeMovement(hidden:boolean,expected:boolean,shown:Position|undefined,authority:Position|undefined,facing:number,bridging:boolean):void{
+    if(!this.active||hidden){this.previousWalk=undefined;return;}
+    if(bridging)this.bridgedFrames++;
+    if(!expected||!shown||!authority){this.previousWalk=undefined;return;}
+    if(this.previousWalk){
+      const dx=shown.x-this.previousWalk.x,dy=shown.y-this.previousWalk.y;
+      this.walkFrames++;
+      if(Math.hypot(dx,dy)<.025)this.walkStalls++;
+      else if(dx*Math.cos(facing)+dy*Math.sin(facing)<-.025)this.walkReversals++;
+      this.walkErrorMax=Math.max(this.walkErrorMax,Math.hypot(shown.x-authority.x,shown.y-authority.y));
+    }
+    this.previousWalk={...shown};
+  }
   observeFocus():void{if(this.active)this.focusChanges++;}
   observeVisibility(hidden:boolean,now=performance.now()):void{
     if(!this.active||hidden===this.hidden)return;
     this.hidden=hidden;this.visibilityChanges++;
     // Browser throttling or suspended callbacks are not foreground stalls.
-    this.lastFrame=this.lastSnapshot=undefined;this.sent.clear();
+    this.lastFrame=this.lastSnapshot=undefined;this.previousWalk=undefined;this.sent.clear();
     if(hidden){this.hiddenSince=this.resumeSince??now;this.resumeSince=undefined;}
     else{this.resumeSince=this.hiddenSince??now;this.hiddenSince=undefined;}
   }
@@ -80,6 +97,7 @@ export class ClientPerformance {
     const report={type:'client_perf' as const,windowMs:rounded(now-this.startAt),frames:this.frames,hiddenFrames:this.hiddenFrames,
       frameP95Ms:percentile(this.frame,.95),frameMaxMs:rounded(this.frame.max),frameMaxAtMs:this.frameMaxAtMs,renderP95Ms:percentile(this.render,.95),renderP99Ms:percentile(this.render,.99),renderMaxMs:rounded(this.render.max),renderOverBudgetFrames:this.renderOverBudgetFrames,
       longFrames:this.longFrames,backgroundResumes:this.backgroundResumes,backgroundResumeMaxMs:rounded(this.backgroundResumeMaxMs),focusChanges:this.focusChanges,visibilityChanges:this.visibilityChanges,snapshotCount:this.snapshotCount,snapshotGapMaxMs:rounded(this.snapshotGapMax),snapshotWorkMaxMs:rounded(this.snapshotWorkMax),
+      walkFrames:this.walkFrames,walkStallFrames:this.walkStalls,walkReverseFrames:this.walkReversals,walkAuthorityErrorMax:rounded(this.walkErrorMax),remoteWalkBridgeFrames:this.bridgedFrames,
       pingMaxMs:rounded(this.pingMax),ackMaxMs:rounded(this.ackMax),ackCount:this.ackCount,lastTick:this.lastTick,hidden,focused,clientTimeMs:wallClock};
     this.startAt=now;this.clearWindow();return report;
   }

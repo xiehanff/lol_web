@@ -228,7 +228,7 @@ export class GameRenderer {
     this.projectilePlayback.observe(snap.tick,snap.projectiles,snap.projectileEnds??[]);
     const me=this.getLocalPlayer();
     if(me)this.localPrediction.observe(snap.prediction,snap.inputAck??0,me,snap.tick);
-    this.positionInterpolator.push(snap.tick,new Map([...snap.players,...snap.minions].map(p=>[p.id,{x:p.x,y:p.y,z:p.z}])),performance.now());
+    this.positionInterpolator.push(snap.tick,new Map([...snap.players,...snap.minions].map(p=>[p.id,{x:p.x,y:p.y,z:p.z}])),performance.now(),this.map?{players:snap.players,localId:this.localPlayerId,map:this.map,structures:snap.structures}:undefined);
     const aliveIds = new Set<string>();
 
     for (const p of snap.players) {

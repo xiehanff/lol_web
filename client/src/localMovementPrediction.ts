@@ -1,17 +1,18 @@
 import type {BattleClientMessage} from './clientMessages';
 import type {MapConfig,PredictionState,SnapshotPlayer,SnapshotStructure} from './protocol';
 import type {Position} from './positionInterpolator';
-type Point={x:number;y:number};
+import {clamp,clampWalkPoint,clearPath,type Point} from './movementGeometry';
 type Pending={seq:number;target:Point|null;kind:'move'|'stop'|'other';age:number};
 const UNCONFIRMED_LEAD=.12;
 const CONFIRMED_LEAD=.25;
+const STABLE_WALK_LEAD=.42;
 const AUTHORITY_SNAP=90;
 const MAX_FORCED_BLEND_TICKS=3;
 const MAX_FORCED_GAP_TICKS=6;
+const MAX_STABLE_GAP_TICKS=16;
 const MAX_PREVIEW_DISTANCE=80;
 const INPUT_TIMEOUT=.25;
 const PATH_TOLERANCE=4;
-const clamp=(v:number,min:number,max:number)=>Math.max(min,Math.min(max,v));
 
 /** Cosmetic prediction only for ordinary player-issued walking on clear ground.
  * Rapier collision, damage, attack following, casts and CC remain authoritative. */
@@ -24,13 +25,15 @@ export class LocalMovementPrediction {
   private lastAuthority?:Point;
   private lastTick?:number;
   private lastForced=false;
+  private stableWalkTicks=0;
+  expectedWalk=false;
   private direction?:number;
   private forcedFrom?:Position;
   private forcedTo?:Position;
   private forcedElapsed=0;
   private forcedDuration=1/30;
   private forcedEnding=false;
-  reset():void{this.pending=undefined;this.state=undefined;this.shown=undefined;this.age=0;this.lastAlive=undefined;this.lastAuthority=undefined;this.lastTick=undefined;this.lastForced=false;this.direction=undefined;this.forcedFrom=this.forcedTo=undefined;this.forcedElapsed=0;this.forcedEnding=false;}
+  reset():void{this.pending=undefined;this.state=undefined;this.shown=undefined;this.age=0;this.lastAlive=undefined;this.lastAuthority=undefined;this.lastTick=undefined;this.lastForced=false;this.stableWalkTicks=0;this.expectedWalk=false;this.direction=undefined;this.forcedFrom=this.forcedTo=undefined;this.forcedElapsed=0;this.forcedEnding=false;}
   input(data:BattleClientMessage,seq:number,me?:SnapshotPlayer|null):void{
     if(data.type==='cast'&&me?.skills[data.skill]?.moveWhileCasting||data.type==='cast_start'&&(me?.championId==='vi'||me?.championId==='pantheon'))return;
     if(data.type==='move'&&typeof data.x==='number'&&typeof data.y==='number'){
@@ -41,14 +44,23 @@ export class LocalMovementPrediction {
     }
   }
   observe(state:PredictionState|undefined,ack:number,me:SnapshotPlayer,tick=(this.lastTick??0)+1):void{
+    const prior=this.state;
     this.state=state;this.age=0;
     if(this.pending&&this.pending.seq<=ack)this.pending=undefined;
     const forced=forcedMotion(me),tickGap=Math.max(1,tick-(this.lastTick??tick));
     // A dash can begin, continue or land between received snapshots. Keep the
     // ordinary teleport threshold and bound catch-up to a short recovery window.
     const forcedGap=forced||this.lastForced?tickGap:1;
+    const displacement=this.lastAuthority?Math.hypot(me.x-this.lastAuthority.x,me.y-this.lastAuthority.y):0;
+    const stableWalk=state?.allowed&&prior?.allowed&&me.anim==='walk'&&!!state.target&&!!prior.target&&!!this.lastAuthority&&
+      alignedDestination(this.lastAuthority,prior.target,state.target)&&
+      alignedDestination(this.lastAuthority,state.target,me)&&
+      displacement>0.1&&displacement<=me.stats.ms*tickGap/30+2;
+    this.stableWalkTicks=stableWalk?Math.min(3,this.stableWalkTicks+1):0;
+    const recoverableWalk=stableWalk&&tickGap<=MAX_STABLE_GAP_TICKS&&(!this.shown||Math.hypot(me.x-this.shown.x,me.y-this.shown.y)<=AUTHORITY_SNAP);
+    const walkSnapLimit=recoverableWalk?Math.max(AUTHORITY_SNAP,me.stats.ms*tickGap/30+2):AUTHORITY_SNAP;
     const teleported=this.lastAuthority&&(forcedGap>MAX_FORCED_GAP_TICKS||
-      Math.hypot(me.x-this.lastAuthority.x,me.y-this.lastAuthority.y)>AUTHORITY_SNAP*forcedGap);
+      displacement>walkSnapLimit*forcedGap);
     if(!me.alive||me.alive!==this.lastAlive||teleported){this.shown=position(me);this.forcedFrom=this.forcedTo=undefined;this.forcedEnding=false;}
     else if(!forced&&this.forcedEnding){
       // Repeated idle snapshots must not interrupt an unfinished landing segment.
@@ -66,12 +78,12 @@ export class LocalMovementPrediction {
         this.forcedDuration=Math.min(MAX_FORCED_BLEND_TICKS/30,remaining+forcedGap/30);
       }
     }
-    if(!me.alive||teleported||forced||!state?.allowed)this.pending=undefined;
+    if(!me.alive||teleported||forced||!state?.allowed){this.pending=undefined;this.stableWalkTicks=0;}
     this.lastAlive=me.alive;this.lastAuthority={x:me.x,y:me.y};this.lastTick=tick;this.lastForced=forced;
   }
   advance(dt:number,me:SnapshotPlayer,map:MapConfig,structures:SnapshotStructure[]):Position{
     this.age+=dt;if(this.pending)this.pending.age+=dt;
-    this.direction=undefined;
+    this.direction=undefined;this.expectedWalk=false;
     const state=this.state;
     // Local presentation never falls back to the remote interpolation buffer.
     // Forced displacements interpolate received endpoints; respawns and teleports snap.
@@ -86,7 +98,9 @@ export class LocalMovementPrediction {
     if(!state||!state.allowed||this.pending?.kind==='other'){
       return this.settle(dt,me,structures);
     }
-    if(this.pending?.kind==='stop'||this.pending&&this.pending.age>INPUT_TIMEOUT){
+    const confirmedHorizon=this.stableWalkTicks>=3?STABLE_WALK_LEAD:CONFIRMED_LEAD;
+    const sameWalk=!!this.pending?.target&&alignedDestination(me,state.target,this.pending.target);
+    if(this.pending?.kind==='stop'||this.pending&&this.pending.age>INPUT_TIMEOUT&&!(sameWalk&&this.age>INPUT_TIMEOUT)){
       // A short pending stop feels immediate; when only the input ack is
       // late, follow fresh authority instead of freezing at the old preview.
       // With stale authority, retain a safe preview rather than rewind it.
@@ -100,22 +114,24 @@ export class LocalMovementPrediction {
     }
     const target=this.pending?.target??state.target;
     if(!target)return this.settle(dt,me,structures);
-    const dest={x:clamp(target.x,map.bridgeLeft+me.radius,map.bridgeRight-me.radius),
-      y:clamp(target.y,map.bridgeTop+me.radius,map.bridgeBottom-me.radius)};
+    const dest=clampWalkPoint(target,map,me.radius);
     const dx=dest.x-me.x,dy=dest.y-me.y,dist=Math.hypot(dx,dy);
     // Extend only an already confirmed ordinary walk during a packet stall.
-    // Unconfirmed inputs keep the original 120ms horizon; authority, geometry
-    // and a cap of 250ms always bound the visual offset.
-    const lead=Math.min(this.pending?UNCONFIRMED_LEAD:CONFIRMED_LEAD,this.pending?this.pending.age:this.age+1/30);
+    // Unconfirmed new directions keep the original 120ms horizon; authority, geometry
+    // and an 80-unit cap always bound the visual offset. Only consecutive
+    // observed strides qualify for the extended 420ms horizon.
+    const lead=Math.min(this.pending&&!sameWalk?UNCONFIRMED_LEAD:confirmedHorizon,this.pending&&!sameWalk?this.pending.age:this.age+1/30);
     const travel=Math.min(dist,me.stats.ms*lead,MAX_PREVIEW_DISTANCE);
     const projected=dist<=6?{x:me.x,y:me.y,z:me.z}:{x:me.x+dx/dist*travel,y:me.y+dy/dist*travel,z:me.z};
     if(!clearPath(me,projected,structures,me.radius+6)){
       return this.settle(dt,me,structures);
     }
+    this.expectedWalk=this.stableWalkTicks>=3&&dist>me.radius&&(!this.pending||sameWalk)&&
+      clearPath(me,{x:me.x+dx/dist*Math.min(dist,me.radius),y:me.y+dy/dist*Math.min(dist,me.radius)},structures,me.radius+6);
     const old=this.shown??position(me);
     const along=dist>0?((old.x-me.x)*dx+(old.y-me.y)*dy)/dist:0;
     const lateral=dist>0?Math.abs((old.x-me.x)*dy-(old.y-me.y)*dx)/dist:Infinity;
-    const maxLead=!this.pending||alignedDestination(me,state.target,dest)?CONFIRMED_LEAD:UNCONFIRMED_LEAD;
+    const maxLead=!this.pending||sameWalk?confirmedHorizon:UNCONFIRMED_LEAD;
     const cap=Math.min(dist,me.stats.ms*maxLead,MAX_PREVIEW_DISTANCE);
     // Integrate a continuous stride along the established path. Packet arrival
     // resets age and repeated clicks reset input age, but neither should reset
@@ -123,7 +139,10 @@ export class LocalMovementPrediction {
     // target instead of repeatedly easing to a new point each snapshot.
     if(dist>6&&lateral<PATH_TOLERANCE&&along<=cap+.5&&clearPath(me,old,structures,me.radius+6)){
       const step=me.stats.ms*dt,correction=clamp((travel-along)*8*dt,-step*.30,step*.30);
-      const nextAlong=Math.max(along,Math.min(cap,along+step+correction));
+      // Decelerate only toward the stale-preview limit, not on every new tick.
+      const remaining=cap-along;
+      const stride=this.age>.18?Math.min(step+correction,Math.max(0,remaining)*dt/.045):step+correction;
+      const nextAlong=Math.max(along,Math.min(cap,along+stride));
       if(nextAlong-along<=.025){this.shown=old;return {...old};}
       const vx=dx/dist,vy=dy/dist,sideX=old.x-me.x-vx*along,sideY=old.y-me.y-vy*along,sideDecay=Math.exp(-10*dt);
       const goal={x:me.x+vx*nextAlong+sideX*sideDecay,y:me.y+vy*nextAlong+sideY*sideDecay,z:me.z};
@@ -168,17 +187,8 @@ function position(p:Position):Position{return {x:p.x,y:p.y,z:p.z};}
 function forcedMotion(me:SnapshotPlayer):boolean{
   return me.anim==='dash'||!!me.dashKind||me.z>0||!!me.statuses?.some(s=>s.kind==='knockback'||s.kind==='knockup'||s.kind==='charm');
 }
-function segmentDistance(a:Point,b:Point,p:Point):number{
-  const dx=b.x-a.x,dy=b.y-a.y,denom=dx*dx+dy*dy;
-  const t=denom?clamp(((p.x-a.x)*dx+(p.y-a.y)*dy)/denom,0,1):0;
-  return Math.hypot(a.x+dx*t-p.x,a.y+dy*t-p.y);
-}
-
 function correctionFraction(error:number,dt:number,speed:number,smooth:number):number{
   return error<.5?1:Math.min(1-Math.exp(-dt*smooth),Math.max(120,speed*2)*dt/error);
-}
-function clearPath(a:Point,b:Point,structures:SnapshotStructure[],radius:number):boolean{
-  return !structures.some(s=>s.alive&&segmentDistance(a,b,s)<s.radius+radius-.01);
 }
 function alignedDestination(origin:Point,confirmed:Point|null,next:Point):boolean{
   if(!confirmed)return false;

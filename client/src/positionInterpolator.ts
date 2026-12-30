@@ -1,3 +1,4 @@
+import {RemoteWalkBridge,type WalkContext} from './remoteWalkBridge';
 export type Position = {x:number;y:number;z:number};
 type Frame = {tick:number;points:Map<string,Position>};
 const MAX_PLAYBACK_LAG_TICKS=12; // 400ms relative to the newest received authority
@@ -7,16 +8,19 @@ const isJump=(a:Position,b:Position,tickGap:number)=>
   Math.hypot(b.x-a.x,b.y-a.y)>Math.max(250,90*Math.max(1,tickGap));
 
 // Remote snapshots normally render two ticks behind. Arrival jitter raises
-// the interpolation buffer gradually (up to four ticks), never extrapolates.
+// the interpolation buffer gradually (up to four ticks). Only stable visible
+// ordinary hero walks can bridge a short buffer underrun; the clock never extrapolates.
 export class PositionInterpolator {
   private frames:Frame[]=[];
+  private walkBridge=new RemoteWalkBridge();
   private births=new Map<string,{tick:number;point:Position}>();
   private time:number|null=null;
   private jitterMs=0;
   private receivedAt?:number;
+  get bridgingWalk():boolean{return this.walkBridge.active;}
   get playbackTick():number{return this.time??this.frames.at(-1)?.tick??0;}
   get targetDelayTicks():number{return Math.min(4,2+this.jitterMs/(1000/30));}
-  push(tick:number, points:Map<string,Position>,receivedAt?:number):void {
+  push(tick:number, points:Map<string,Position>,receivedAt?:number,walkContext?:WalkContext):void {
     const last=this.frames.at(-1);
     if(last && tick<last.tick){this.frames=[];this.births.clear();this.time=null;this.receivedAt=undefined;this.jitterMs=0;}
     if(last&&tick>last.tick&&receivedAt!==undefined&&this.receivedAt!==undefined){
@@ -24,6 +28,7 @@ export class PositionInterpolator {
       this.jitterMs+=.12*(Math.min(100,variation)-this.jitterMs);
     }
     this.receivedAt=receivedAt;
+    this.walkBridge.observe(tick,walkContext);
     if(this.frames.at(-1)?.tick===tick)this.frames.pop();
     const previous=this.frames.at(-1);
     const gap=previous?tick-previous.tick:1;
@@ -32,6 +37,7 @@ export class PositionInterpolator {
       const prev=previous?.points.get(id);
       if(!prev||isJump(prev,point,gap)||this.births.get(id)?.tick===tick){
         this.births.set(id,{tick,point:{...point}});
+        this.walkBridge.clear(id);
       }
     }
     this.frames.push({tick,points});
@@ -44,7 +50,7 @@ export class PositionInterpolator {
   resume():void{
     const latest=this.frames.at(-1);
     if(!latest)return;
-    this.frames=[latest];this.births.clear();this.time=latest.tick;this.receivedAt=undefined;this.jitterMs=0;
+    this.frames=[latest];this.births.clear();this.walkBridge.reset();this.time=latest.tick;this.receivedAt=undefined;this.jitterMs=0;
   }
   advance(dt:number, out:Map<string,Position>):void {
     const latest=this.frames.at(-1);
@@ -56,6 +62,7 @@ export class PositionInterpolator {
     const oldest=this.frames[0].tick;
     if(latest.tick-this.time>HARD_REBASE_TICKS){
       this.time=Math.max(oldest,desired);
+      this.walkBridge.reset();
     }else{
       const rate=Math.max(.8,Math.min(1.8,1+(desired-this.time)*.12));
       this.time=Math.min(latest.tick,Math.max(oldest,latest.tick-MAX_PLAYBACK_LAG_TICKS,this.time+dt*30*rate));
@@ -77,9 +84,11 @@ export class PositionInterpolator {
       const from=a.points.get(id),to=b.points.get(id);
       const previous=out.get(id);
       if(!from||!to||isJump(from,to,b.tick-a.tick)){
-        out.set(id,{...end});continue;
+        this.walkBridge.clear(id);out.set(id,{...end});continue;
       }
-      const x=from.x+(to.x-from.x)*t,y=from.y+(to.y-from.y)*t,z=from.z+(to.z-from.z)*t;
+      let x=from.x+(to.x-from.x)*t,y=from.y+(to.y-from.y)*t,z=from.z+(to.z-from.z)*t;
+      const atTail=this.time>=latest.tick;
+      if((atTail||this.walkBridge.active)&&this.walkBridge.needsSample(id,atTail))({x,y,z}=this.walkBridge.sample(id,{x,y,z},dt,atTail));
       if(previous){previous.x=x;previous.y=y;previous.z=z;}
       else out.set(id,{x,y,z});
     }

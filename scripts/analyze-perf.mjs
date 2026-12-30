@@ -85,6 +85,7 @@ for(const [id,g] of groups){
     hints.push(skipped?'network/queue candidate (server skipped snapshots)':'network or client message scheduling candidate');
   }
   console.log(e.ts,e.playerId,'frame',e.frameMaxMs,'at',e.frameMaxAtMs?new Date(e.frameMaxAtMs).toISOString():'unknown','render',e.renderMaxMs,'render p99',e.renderP99Ms??'n/a','>=16ms frames',e.renderOverBudgetFrames??'n/a','snap gap',e.snapshotGapMaxMs,'ack',e.ackMaxMs,
+    '| walk stall/reverse/sample',e.walkStallFrames??'n/a',e.walkReverseFrames??'n/a',e.walkFrames??'n/a','position error',e.walkAuthorityErrorMax??'n/a','remote bridge',e.remoteWalkBridgeFrames??'n/a',
     '| host',host,'simulation',sim,'snapshot',snap,'callback',callback,'skipped',skipped,'|',hints.join('; ')||'inspect window');
  }
  for(const e of [...h,...r,...p,...g.events].filter(e=>e.level==='warn'||e.level==='error').sort((a,b)=>Date.parse(b.ts)-Date.parse(a.ts)).slice(0,12)){
