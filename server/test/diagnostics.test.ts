@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {mkdtemp,readFile,readdir,rm,writeFile,utimes} from 'node:fs/promises';
+import {mkdtemp,mkdir,readFile,readdir,rm,writeFile,utimes} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {setTimeout as sleep} from 'node:timers/promises';
@@ -35,6 +35,37 @@ test('diagnostic log fails open if directory unavailable',async t=>{
  const logger=new DiagnosticLog(path);
  logger.log('test');await logger.flush();await logger.close();
  assert.equal(await readFile(path,'utf8'),'not a directory');
+});
+test('overlapping log flushes drain events queued during append',async t=>{
+ const dir=await mkdtemp(join(tmpdir(),'lol-diag-flush-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+ const logger=new DiagnosticLog(dir);
+ logger.log('first');const first=logger.flush();
+ logger.log('second');const second=logger.flush();
+ await Promise.all([first,second]);
+ const files=(await readdir(dir)).filter(f=>f.endsWith('.ndjson'));
+ const entries=JSON.parse('['+(await readFile(join(dir,files[0]),'utf8')).trim().split('\n').join(',')+']');
+ assert.deepEqual(entries.map((e:{event:string})=>e.event),['first','second']);
+ await logger.close();
+});
+test('failed rotation preserves prior segments and loss counters until recovery',async t=>{
+ const dir=await mkdtemp(join(tmpdir(),'lol-diag-rotation-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+ const logger=new DiagnosticLog(dir,150,500);
+ for(let i=0;i<24;i++){logger.log('segment',{i,detail:'x'.repeat(80)});await logger.flush();}
+ const files=(await readdir(dir)).filter(f=>f.endsWith('.ndjson')).sort();
+ assert.equal(files.length,24);
+ const blocked=join(dir,files[0].replace(/-000\.ndjson$/,'-024.ndjson'));
+ await mkdir(blocked); // append fails deterministically, even when tests run as root
+ logger.log('write-failed');logger.log('overflow',{data:'x'.repeat(600)});
+ const cyclic:Record<string,unknown>={};cyclic.self=cyclic;logger.log('cyclic',cyclic);
+ await logger.flush();
+ assert.ok((await readdir(dir)).includes(files[0]),'failed write cannot retire old segment');
+ await rm(blocked,{recursive:true});
+ // The scheduled retry must publish pending loss counts even without new events.
+ for(let i=0;i<30&&(await readdir(dir)).includes(files[0]);i++)await sleep(50);
+ await logger.close();
+ assert.ok(!(await readdir(dir)).includes(files[0]));
+ const recovered=(await readFile(blocked,'utf8')).trim().split('\n').map(line=>JSON.parse(line));
+ assert.deepEqual(recovered.map(e=>[e.event,e.overflow,e.failed]),[['log_dropped',1,2]]);
 });
 test('rolling health statistics and window statistics are independent',()=>{
  const metrics=new TickMetrics();for(let i=0;i<150;i++)metrics.record(2);metrics.record(100);

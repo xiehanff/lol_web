@@ -15,6 +15,8 @@ test('production serves only compiled files, caches hashed assets, and supports 
  const root='http://127.0.0.1:'+(server.address() as {port:number}).port;
  const index=await fetch(root);assert.equal(index.status,200);assert.equal(await index.text(),'<html>battle</html>');assert.equal(index.headers.get('cache-control'),'no-cache');
  const asset=await fetch(root+'/assets/battle-abcd.js');assert.equal(asset.status,200);assert.match(asset.headers.get('cache-control')??'',/immutable/);await asset.text();
+ const disguised=await fetch(root+'/assets/%2e%2e%2findex.html');
+ assert.equal(disguised.status,200);assert.equal(await disguised.text(),'<html>battle</html>');assert.equal(disguised.headers.get('cache-control'),'no-cache');
  const head=await fetch(root+'/assets/battle-abcd.js',{method:'HEAD'});assert.equal(head.status,200);assert.equal(await head.text(),'');
  assert.equal((await fetch(root+'/%2e%2e%2foutside')).status,403);
  assert.equal((await fetch(root+'/missing.js')).status,404);

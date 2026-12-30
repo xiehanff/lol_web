@@ -2,7 +2,7 @@ import {projectileLaunch,recordProjectileEnd,snapshotProjectile} from './project
 import {tickAsSlows,tickSlows} from './timedEffects.js';
 import {
   COMBAT_TUNING, WORLD_COMBAT,
-  MINION_BALANCE, MINION_WAVES, resourceTypeOf, VAYNE_Q
+  MINION_BALANCE, MINION_WAVES, resourceTypeOf, VAYNE_Q, VAYNE_E
 } from './champions.js';
 import {
   applyCC,
@@ -21,6 +21,7 @@ import {
   WORLD_W
 } from './constants.js';
 import {isUntargetable} from './heroKits.js';
+import {canTurretTarget} from './worldVisibility.js';
 import {withFollowEpoch} from './skillFollow.js';
 import {advanceCharm} from './charm.js';
 import { separateMinions } from './physics.js';
@@ -106,7 +107,7 @@ export function updateRelics(ctx: GameRoom, dt: number): void {
           r.respawnTimer = RELIC_RESPAWN;
           // Heal all alive champions within radius
           for (const p of ctx.players.values()) {
-            if (!p.joined || !p.alive) continue;
+            if (!p.joined || !p.alive || p.trainingDummy) continue;
             if (Math.hypot(p.x - r.x, p.y - r.y) <= RELIC_HEAL_RADIUS) {
               const missing = Math.max(0, p.stats.maxHp - p.hp);
               const healAmt = p.stats.maxHp * WORLD_COMBAT.relic.aoeHpRatio + missing * WORLD_COMBAT.relic.aoeMissingHpRatio;
@@ -129,7 +130,7 @@ export function updateRelics(ctx: GameRoom, dt: number): void {
 
       // Check trigger by any alive champion
       // Closest eligible player wins a same-tick contest, with a stable tie-break.
-      const winner = [...ctx.players.values()].filter(p => p.joined && p.alive)
+      const winner = [...ctx.players.values()].filter(p => p.joined && p.alive && !p.trainingDummy)
         .map(p => ({p,distance:Math.hypot(p.x-r.x,p.y-r.y)}))
         .filter(c => c.distance <= RELIC_PICKUP_RADIUS)
         .sort((a,b)=>a.distance-b.distance || a.p.id.localeCompare(b.p.id))[0]?.p;
@@ -173,18 +174,15 @@ export function updateMinions(ctx: GameRoom, dt: number): void {
         if (v.timer <= 0) m.viWStacksBy.delete(k);
       }
 
+      const hadHardControl=m.ccHardRemaining>0;
+      if(hadHardControl){
+        m.ccHardRemaining=Math.max(0,m.ccHardRemaining-dt);
+        if(m.ccHardRemaining<=0)m.ccHardType=null;
+      }
       if(advanceCharm(ctx,m,dt))continue;
-      if (m.knockback) {
-        updateUnitKnockback(ctx, m, dt);
-        continue;
-      }
-      if (m.ccHardRemaining > 0) {
-        m.ccHardRemaining = Math.max(0, m.ccHardRemaining - dt);
-        if (m.ccHardRemaining <= 0) m.ccHardType = null;
-        m.z = m.ccHardType === 'knockup' ? Math.sin(m.ccHardRemaining * 5) * 16 + 8 : 0;
-        continue;
-      }
-      m.z = 0;
+      if(m.knockback){updateUnitKnockback(ctx,m,dt);continue;}
+      m.z=m.ccHardType==='knockup'?Math.sin(m.ccHardRemaining*5)*16+8:0;
+      if(hadHardControl)continue;
 
       const enemyTeam = m.team === 'blue' ? 'red' : 'blue';
       let target: CombatUnit | null = null;
@@ -196,7 +194,7 @@ export function updateMinions(ctx: GameRoom, dt: number): void {
         // Keep the wave on the lane: minions first, then a nearby champion or structure.
         // Do not chase champions across the bridge while opposing minions are nearby.
         const {acquireRange,championAcquirePadding,nonPriorityPenalty}=WORLD_COMBAT.minionAi;
-        const acquire = u.kind === 'player' ? Math.min(acquireRange,m.range + u.radius + championAcquirePadding) : acquireRange;
+        const acquire = u.kind === 'player' && !m.summon ? Math.min(acquireRange,m.range + u.radius + championAcquirePadding) : acquireRange;
         if (u.kind === 'structure' && getStructureInvulnerable(ctx,u)) continue;
         const adj = d + (m.summon?(u.kind==='player'?0:nonPriorityPenalty):(u.kind === 'minion' ? 0 : nonPriorityPenalty));
         if (d <= acquire && adj < bestDist) {
@@ -275,13 +273,7 @@ export function updateStructures(ctx: GameRoom, dt: number): void {
 
       // Validate current target
       let target = s.targetId ? ctx.getUnit(s.targetId) : null;
-      if (
-        !target ||
-        !target.alive ||
-        target.team !== enemyTeam ||
-        (target.kind === 'player' && (target.invisibleRemaining > 0||isUntargetable(target))) ||
-        Math.hypot(target.x - s.x, target.y - s.y) > s.range + target.radius
-      ) {
+      if (!canTurretTarget(s,target)) {
         target = null;
         s.targetId = null;
         // Breaking aggro resets damage ramp even if the same hero re-enters.
@@ -295,17 +287,14 @@ export function updateStructures(ctx: GameRoom, dt: number): void {
         let bestChamp: CombatUnit | null = null;
         let bestChampD = Infinity;
         for (const u of ctx.getTeamUnits(enemyTeam)) {
-          if (!u.alive || u.kind === 'structure') continue;
-          if (u.kind === 'player' && (u.invisibleRemaining > 0||isUntargetable(u))) continue;
+          if (!canTurretTarget(s,u)) continue;
           const d = Math.hypot(u.x - s.x, u.y - s.y);
-          if (d <= s.range + u.radius) {
-            if (u.kind === 'minion' && d < bestMinionD) {
-              bestMinionD = d;
-              bestMinion = u;
-            } else if (u.kind === 'player' && d < bestChampD) {
-              bestChampD = d;
-              bestChamp = u;
-            }
+          if (u.kind === 'minion' && d < bestMinionD) {
+            bestMinionD = d;
+            bestMinion = u;
+          } else if (u.kind === 'player' && d < bestChampD) {
+            bestChampD = d;
+            bestChamp = u;
           }
         }
         target = bestMinion ?? bestChamp;
@@ -395,7 +384,8 @@ export function updateProjectiles(ctx: GameRoom, dt: number): void {
             if (pr.applyVayneW&&currentLife) {
             applyVayneWStack(ctx, owner, target);
           }
-          if (pr.kind === 'vayne_e' && pr.vayneEKnockback && target.alive) {
+          if (pr.kind === 'vayne_e' && pr.vayneEKnockback && target.alive &&
+              applyCC(ctx,target,'knockback',pr.vayneEKnockback/VAYNE_E.knockbackSpeed,0,owner.id)) {
             startKnockback(
               ctx,
               target,
@@ -409,7 +399,7 @@ export function updateProjectiles(ctx: GameRoom, dt: number): void {
           }
           if (pr.kind === 'malphite_q' && pr.malphiteQSlow && pr.malphiteQDuration) {
             applyCC(ctx, target, 'slow', pr.malphiteQDuration, pr.malphiteQSlow, owner.id);
-            if(currentLife){owner.hastePct=pr.malphiteQSlow;owner.hasteRemaining=pr.malphiteQDuration;}
+            if(currentLife&&(owner.hasteRemaining<=0||pr.malphiteQSlow>=owner.hastePct)){owner.hastePct=pr.malphiteQSlow;owner.hasteRemaining=pr.malphiteQDuration;}
           }
         }
         continue;

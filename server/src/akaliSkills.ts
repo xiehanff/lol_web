@@ -187,7 +187,7 @@ export const akaliKit:HeroKit={
   skillState(p,skill){
     if(skill==='W')return {active:n(p,'akaliW')>0,activeTimer:n(p,'akaliW'),activeDuration:p.heroState.akaliWDuration??W.duration[Math.max(0,p.ranks.W-1)]};
     if(skill==='E'&&n(p,'akaliE')>0&&p.heroTarget)return {active:true,activeTimer:n(p,'akaliE'),activeDuration:E.recastWindow,cd:0,manaCost:E.recastMana,geometry:{kind:'target',range:E.recastRange},markedCast:{targetId:p.heroTarget,range:E.recastRange}};
-    if(skill==='R'&&n(p,'akaliR')>0)return {active:true,activeTimer:n(p,'akaliR'),activeDuration:R.recastWindow,cd:n(p,'akaliRDelay'),manaCost:0,charges:1,maxCharges:2,geometry:{kind:'dash',range:R.recastRange,corridorRadius:R.corridorRadius}};
+    if(skill==='R'&&n(p,'akaliR')>0)return {active:true,activeTimer:n(p,'akaliR'),activeDuration:R.recastWindow,cd:n(p,'akaliRDelay'),waitingConsume:true,manaCost:0,charges:1,maxCharges:2,geometry:{kind:'dash',range:R.recastRange,corridorRadius:R.corridorRadius}};
     return {};
   },
   cast(room,p,skill,tx,ty,rIdx,targetId){

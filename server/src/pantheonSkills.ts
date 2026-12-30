@@ -1,3 +1,4 @@
+import {markPositionDiscontinuity} from './positionDiscontinuity.js';
 import hero from './config/pantheon.json' with {type:'json'};
 import {applyCC,applyDamage} from './combat.js';
 import {addZone,beginCast,coneTargets,dashToTarget,direction,enemiesInRadius,enemyTarget,launchLine,lineTargets,removeZone} from './heroRuntime.js';
@@ -123,7 +124,7 @@ function endR(room:GameRoomContext,p:PlayerEntity,land:boolean):void{
   if(p.anim==='cast'&&p.castSkill==='R'){p.anim='idle';p.animTimer=0;}
   if(!land||!p.alive)return;
   const point=clampToBridge(room,state(p,'starfallX'),state(p,'starfallY'),p.radius);
-  p.x=point.x;p.y=point.y;
+  markPositionDiscontinuity(p);p.x=point.x;p.y=point.y;
   p.moveTarget=null;p.attackMoveTarget=null;p.attackTargetId=null;p.pendingCast=null;
   p.heroState.mortalWill=P.maxStacks;
   const rank=state(p,'starfallRank');
@@ -219,6 +220,7 @@ export const pantheonKit:HeroKit={
     if(state(p,'shieldRemaining')>0)stats.ms*=1-E.movePenaltyPct;
     if(state(p,'shieldHaste')>0)stats.ms*=1+E.empoweredHastePct;
   },
+  canMove(p){return state(p,'starfallRemaining')<=0;},
   canAttack(p){return !isPantheonQCharging(p)&&state(p,'shieldRemaining')<=0&&state(p,'starfallRemaining')<=0;},
   onOrder(p){if(isPantheonQCharging(p))p.heroState.spearOrderChanged=1;},
   requiresMobility(_p,skill){return skill==='W'||skill==='R';},

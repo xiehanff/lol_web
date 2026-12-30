@@ -1,6 +1,5 @@
 import {clearAsSlows,clearResistances,clearSlows} from './timedEffects.js';
 import {MALPHITE_P,VI_E,VI_Q} from './champions.js';
-import {hasMalphiteShield} from './combatStats.js';
 import {cooldownRate} from './growthStats.js';
 import {resetHeroState} from './heroKits.js';
 import {cancelFollow,resetFollow} from './skillFollow.js';
@@ -25,7 +24,7 @@ export function tickDurableCombatCooldowns(p:PlayerEntity,dt:number):void {
         p.viERechargeTimer=p.viECharges<VI_E.maxCharges?p.viERechargeTimer+interval:0;
       }
     }else if(p.viECharges>=VI_E.maxCharges)p.viERechargeTimer=0;
-  }else if(p.championId==='malphite'&&!hasMalphiteShield(p)){
+  }else if(p.championId==='malphite'){
     p.malphitePassiveTimer=fade(p.malphitePassiveTimer,dt);
   }
   // The active HeroKit ticks these two passive clocks when alive. Do not
@@ -37,10 +36,12 @@ export function tickDurableCombatCooldowns(p:PlayerEntity,dt:number):void {
 }
 
 export function restoreReadyMalphiteShield(p:PlayerEntity):void {
-  if(p.championId==='malphite'&&p.alive&&p.malphitePassiveTimer<=0&&!hasMalphiteShield(p)){
-    p.shields.push({source:'malphite_p',amount:Math.round(p.stats.maxHp*MALPHITE_P.shieldMaxHpRatio),remaining:Infinity});
-    p.malphitePassiveTimer=0;
-  }
+  if(p.championId!=='malphite'||!p.alive||p.malphitePassiveTimer>0)return;
+  const amount=Math.round(p.stats.maxHp*MALPHITE_P.shieldMaxHpRatio);
+  const existing=p.shields.find(s=>s.source==='malphite_p');
+  if(existing)existing.amount=amount;
+  else p.shields.push({source:'malphite_p',amount,remaining:Infinity});
+  p.malphitePassiveTimer=0;
 }
 
 /** Stop movement from an ordinary dash without invoking its completion/hit

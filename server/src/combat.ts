@@ -14,7 +14,7 @@ import { amplifiedSkillDamage } from './growthStats.js';
 import {awardChampionTakedown,awardTurretDestroy,recordControlContribution} from './growthRewards.js';
 import { heroKitFor,isUntargetable } from './heroKits.js';
 import {applyAsSlow,applySlow} from './timedEffects.js';
-import { computeStats,getStructureInvulnerable,hasControlShield,canShieldAbsorb } from './combatStats.js';
+import { computeStats,getStructureInvulnerable,hasControlShield,canShieldAbsorb,hasMalphiteShield } from './combatStats.js';
 import type {
   CombatUnit,
   GameRoomContext,
@@ -89,6 +89,7 @@ export function applyDamage(
   // Magic-only absorbs magic first; matching ordinary shields follow by expiry.
   let remaining = finalDmg;
   if (target.kind === 'player' && target.shields.length > 0) {
+    const graniteBefore=hasMalphiteShield(target);
     target.shields.sort((a,b)=>Number(!!b.magicOnly)-Number(!!a.magicOnly)||(a.remaining-b.remaining));
     for (let i = 0; i < target.shields.length && remaining > 0; i++) {
       const s = target.shields[i];
@@ -103,6 +104,7 @@ export function applyDamage(
       }
     }
     target.shields = target.shields.filter((s) => s.amount > 0&&s.remaining>0);
+    if(graniteBefore&&!hasMalphiteShield(target))computeStats(target,room);
   }
 
   const hpBefore=target.hp;
@@ -292,7 +294,10 @@ export function applyCC(
 
   if(type==='silence'){
     if(duration>0)recordControlContribution(room,target,sourceId);
-    if(target.kind==='player')target.silenceRemaining=Math.max(target.silenceRemaining,duration);
+    if(target.kind==='player'){
+      target.silenceRemaining=Math.max(target.silenceRemaining,duration);
+      interruptViQCharge(room,target);
+    }
     room.emitEffect({kind:'text',x:target.x,y:target.y-44,text:'沉默!',color:'#fde047'},targetScope);
     return true;
   }
@@ -308,9 +313,9 @@ export function applyCC(
     return true;
   }
 
-  // Hard CC
+  // Record a successful cast even if a longer existing hard CC still owns the timer.
+  recordControlContribution(room,target,sourceId);
   if (duration >= target.ccHardRemaining || target.ccHardType === null) {
-    if(duration>0)recordControlContribution(room,target,sourceId);
     target.ccHardType = type;
     target.ccHardRemaining = duration;
     if (target.kind === 'player') {
@@ -408,6 +413,7 @@ export function applyViWStack(
 
     // Shred 20% armor for 4s
     target.armorShredRemaining = VI_W.shredDuration;
+    if(target.kind==='player')computeStats(target,room);
     // Grant Vi AS buff for 4s
     vi.viWAsBuffPct = VI_W.asBonusPct[rIdx];
     vi.viWAsBuffTimer = VI_W.asDuration;

@@ -177,7 +177,7 @@ function castAscension(room:GameRoomContext,p:PlayerEntity,rank:number):boolean{
   state.rRemaining=RP.duration;
   let accumulated=0;
   addZone(room,p,{
-    x:p.x,y:p.y,radius:RP.radius,duration:RP.duration,visual:R_ZONE,
+    x:p.x,y:p.y,radius:RP.radius,duration:RP.duration,visual:R_ZONE,visibility:'owner',
     onTick:dt=>{
       // The area follows the authoritative position; it is not a stationary
       // damage field from the cast location. Death removes it with no burst.

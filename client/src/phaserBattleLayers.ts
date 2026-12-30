@@ -9,7 +9,7 @@ import {PhaserMinimap} from './phaserMinimap';
 import {CanvasWorldPaint} from './canvasWorldPaint';
 import type {GameRenderer} from './renderer';
 import {WebGLNameplates,type NativeNameplateRequest} from './webglNameplates';
-import {NativePaintBatch} from './nativePaintBatch';
+import {NativePaintBatch,NativePaintResources} from './nativePaintBatch';
 
 
 type Matrix={scale:number;x:number;y:number};
@@ -26,6 +26,7 @@ export class PhaserBattleLayers{
   private readonly canvasPaint?:CanvasWorldPaint;
   private readonly bushes=new Map<string,Phaser.GameObjects.Image>();
   private readonly batches=new Map<string,NativePaintBatch>();
+  private readonly resources?:NativePaintResources;
   private passRuns=new Map<string,{index:number;kind:string}>();
   private readonly snow:Phaser.GameObjects.Graphics;
   private readonly surfaces=new Map<string,Surface>();
@@ -34,7 +35,7 @@ export class PhaserBattleLayers{
   private frameStarted=0;
   private originX=0;private originY=0;private zoom=1;private density=1;
   constructor(private readonly scene:Phaser.Scene){
-    if(scene.game.renderer.type===Phaser.CANVAS)this.canvasPaint=new CanvasWorldPaint(scene);
+    if(scene.game.renderer.type===Phaser.CANVAS)this.canvasPaint=new CanvasWorldPaint(scene);else this.resources=new NativePaintResources();
     this.minimap=new PhaserMinimap(scene);this.terrain=new WebGLTerrain(scene);this.atlas=new NativeSpriteAtlas(scene);this.nameplates=new WebGLNameplates(scene,this.atlas);this.snow=scene.add.graphics().setDepth(9999);
     scene.events.once('shutdown',()=>this.dispose());
   }
@@ -104,19 +105,20 @@ export class PhaserBattleLayers{
     const key=prefix+':'+run.index,orderedDepth=depth+run.index*.001;
     if(!commands){this.fallback(key,orderedDepth,paint,bounds);return;}
     let batch=this.batches.get(key);
-    if(!batch){batch=new NativePaintBatch(this.scene,this.atlas);this.batches.set(key,batch);}
+    if(!batch){batch=new NativePaintBatch(this.scene,this.atlas,this.resources!);this.batches.set(key,batch);}
     if(batch.frame!==this.frame)batch.begin(this.frame,orderedDepth);
     batch.append(commands);
   }
   paintGround(paint:Painter,bounds?:readonly WorldViewport[]):void{this.submit('ground',-1000,paint,bounds);}
   paintForeground(paint:Painter,bounds?:readonly WorldViewport[]):void{this.submit('foreground',10000,paint,bounds);}
+  paintOverlay(paint:Painter,bounds?:readonly WorldViewport[]):void{this.submit('overlay',11000,paint,bounds);}
   actor(id:string,y:number,paint:Painter,bounds:WorldViewport):void{
     this.profile.actors++;
     if(this.canvasPaint){this.canvasPaint.add('actor:'+id,y,paint);return;}
     const commands=NativePaintBatch.collect(paint,this.scene.scale.width,this.scene.scale.height);
     if(!commands){this.fallback('actor:'+id,y,paint,[bounds]);return;}
     const key='actor:'+id;let batch=this.batches.get(key);
-    if(!batch){batch=new NativePaintBatch(this.scene,this.atlas);this.batches.set(key,batch);}
+    if(!batch){batch=new NativePaintBatch(this.scene,this.atlas,this.resources!);this.batches.set(key,batch);}
     batch.begin(this.frame,y);batch.append(commands);
   }
   drawMinimap(owner:GameRenderer):void{this.minimap.draw(owner);}
@@ -142,8 +144,14 @@ export class PhaserBattleLayers{
     const samples=debug.__webglMetrics??(debug.__webglMetrics=[]);samples.push(this.profile);if(samples.length>120)samples.shift();
   }
   private release(s:Surface):void{s.node.destroy();if(s.texture)this.scene.textures.remove(s.texture.key);}
-  private dispose():void{
-    for(const s of this.surfaces.values())this.release(s);
-    this.surfaces.clear();this.canvasPaint?.destroy();this.minimap.destroy();for(const b of this.bushes.values())b.destroy();this.bushes.clear();for(const batch of this.batches.values())batch.destroy();this.batches.clear();this.nameplates.destroy();this.atlas.clear();this.terrain.clear();this.snow.destroy();
+  /** The lobby does not advance battle frames. Release nodes and their
+   * texture references now, before high-detail atlas ImageBitmaps close. */
+  reset():void{
+    for(const s of this.surfaces.values())this.release(s);this.surfaces.clear();
+    this.canvasPaint?.destroy();this.minimap.begin();this.minimap.finish();
+    for(const b of this.bushes.values())b.destroy();this.bushes.clear();
+    for(const batch of this.batches.values())batch.destroy();this.batches.clear();
+    this.nameplates.reset();this.atlas.clear();this.resources?.clear();this.terrain.clear();this.snow.clear();
   }
+  private dispose():void{this.reset();this.minimap.destroy();this.nameplates.destroy();this.snow.destroy();}
 }

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type {SnapshotProjectile} from '../src/protocol';
 import {ProjectilePlayback} from '../src/projectilePlayback.ts';
-import {muzzleAnchor,projectileVisualPoint,visualAimSpan,aimedMuzzleSegment} from '../src/projectileMuzzle.ts';
+import {muzzleAnchor,projectileVisualPoint,visualAimSpan,aimedMuzzleSegment,projectileLaunchFacing} from '../src/projectileMuzzle.ts';
 const p=(x:number,endedAtTick?:number):SnapshotProjectile=>({id:'shot_1',kind:'hero_skillshot',ownerId:'p',team:'blue',ownerColor:'#fff',visual:'lucian_r',x,y:0,vx:3000,vy:0,radius:8,launch:{tick:10,x:0,y:0,fromCaster:true,facing:0,distance:300,championId:'lucian'},endedAtTick});
 test('projectile starts from exact launch, remains visible on delayed playback and reaches exact authority terminal once',()=>{
  const t=new ProjectilePlayback();t.observe(11,[p(100)]);assert.equal(t.sample(9).length,0);assert.equal(t.sample(10)[0].x,0);
@@ -109,7 +109,7 @@ test('all caster-launched ranged AA and skill projectile families start above th
 });
 
 
-test('free-aim projectiles pass the cursor along one immutable muzzle ray, then continue straight',()=>{
+test('free-aim projectiles pass the cursor on a straight ray, then smoothly rejoin the authority line',()=>{
  for(const hero of ['lux','lucian','morgana','blitzcrank','ashe','jinx','ahri'] as const){
   for(const angle of [0,Math.PI/2,Math.PI,-Math.PI/2,.73]){
    const dx=Math.cos(angle),dy=Math.sin(angle),origin={x:800,y:580},aimDistance=240,range=400;
@@ -118,11 +118,14 @@ test('free-aim projectiles pass the cursor along one immutable muzzle ray, then 
    const first=projectileVisualPoint(sample(0),undefined),cursor=projectileVisualPoint(sample(aimDistance),undefined),far=projectileVisualPoint(sample(range),undefined);
    assert.ok(Math.abs(cursor.x-origin.x-dx*aimDistance)<1e-8&&Math.abs(cursor.y-origin.y-dy*aimDistance)<1e-8,hero+' cursor');
    const vx=cursor.x-first.x,vy=cursor.y-first.y;
-   for(const d of [20,120,239,240,241,range]){
+   for(const d of [20,120,239,240]){
     const q=projectileVisualPoint(sample(d),undefined);
     assert.ok(Math.abs((q.x-first.x)*vy-(q.y-first.y)*vx)<1e-6,hero+' bent line at '+d);
     assert.ok(Math.abs(q.vx*vy-q.vy*vx)<1e-6,hero+' heading');
    }
+   assert.ok(Math.hypot(far.x-origin.x-dx*range,far.y-origin.y-dy*range)<1e-8,hero+' authority end');
+   for(let d=241;d<range;d++){const q=projectileVisualPoint(sample(d),undefined);assert.ok(Math.hypot(q.x-origin.x-dx*d,q.y-origin.y-dy*d)<1.8,hero+' tail deviation');}
+   const after=projectileVisualPoint(sample(240.001),undefined);assert.ok(Math.abs(Math.atan2(after.vy,after.vx)-Math.atan2(cursor.vy,cursor.vx))<.001,hero+' tail tangent');
    assert.deepEqual([projectileVisualPoint({...sample(range),endedAtTick:15},undefined).x,projectileVisualPoint({...sample(range),endedAtTick:15},undefined).y],[far.x,far.y]);
   }
  }
@@ -130,8 +133,8 @@ test('free-aim projectiles pass the cursor along one immutable muzzle ray, then 
 
 test('close direction-only clicks remain forward and do not diverge beyond one anchor',()=>{
  const anchor=muzzleAnchor('lux',1,0,'shot_1',false,'lux_q');
- const span=visualAimSpan(10,400,anchor);
- assert.ok(span>=2*Math.hypot(anchor.x,anchor.y)&&span>=200);
+ const span=visualAimSpan(10,anchor);
+ assert.ok(span>=2*Math.hypot(anchor.x,anchor.y)&&span<200);
  const start=projectileVisualPoint({...p(0),visual:'lux_q',launch:{...p(0).launch!,championId:'lux',distance:400,aimDistance:10}},undefined);
  const end=projectileVisualPoint({...p(400),visual:'lux_q',launch:{...p(0).launch!,championId:'lux',distance:400,aimDistance:10}},undefined);
  assert.ok(end.x>start.x&&Math.hypot(end.x-400,end.y)<=Math.hypot(anchor.x,anchor.y)+1e-8);
@@ -166,4 +169,34 @@ test('Jinx W windup laser endpoints exactly match the eventual projectile visual
   assert.deepEqual(segment.start,{x:first.x,y:first.y});
   assert.ok(Math.hypot(segment.end.x-last.x,segment.end.y-last.y)<1e-8);
  }
+});
+
+test('long-range arrows and rockets still pass a medium-distance cursor, tail ends on authority',()=>{
+ for(const [championId,visual] of [['jinx','jinx_r'],['ashe','ashe_r']] as const){
+  const launch={tick:10,x:1000,y:580,fromCaster:true,championId,facing:0,distance:1800,aimDistance:400};
+  const shot=(d:number)=>({...p(1000+d),visual,y:580,launch});
+  assert.deepEqual([projectileVisualPoint(shot(400),undefined).x,projectileVisualPoint(shot(400),undefined).y],[1400,580]);
+  assert.deepEqual([projectileVisualPoint(shot(1800),undefined).x,projectileVisualPoint(shot(1800),undefined).y],[2800,580]);
+ }
+});
+test('vertical Lucian dual-gun bullets converge with no wide crossed tail',()=>{
+ const launch={tick:10,x:1000,y:580,fromCaster:true,championId:'lucian' as const,facing:-Math.PI/2,distance:650,aimDistance:300};
+ const shot=(d:number,id:string)=>projectileVisualPoint({...p(1000),visual:'lucian_r',id,y:580-d,vx:0,vy:-1000,launch},undefined);
+ assert.equal(Math.abs(shot(0,'shot_1').x-shot(0,'shot_2').x),78);
+ for(let d=300;d<=650;d++)assert.ok(Math.abs(shot(d,'shot_1').x-shot(d,'shot_2').x)<3.6);
+ assert.equal(shot(650,'shot_1').x,1000);assert.equal(shot(650,'shot_2').x,1000);
+});
+test('Lux returns use actual home flight distance, not 3300 maximum travel; moving home is supported',()=>{
+ const prior={visual:'lux_w',facing:0,distance:380,aimDistance:190,traveled:380};
+ const launch={tick:20,x:1380,y:580,fromCaster:false,facing:Math.PI,championId:'lux' as const,distance:3300,aimDistance:380,returnOrigin:prior};
+ const shot=(x:number)=>({...p(x),y:580,visual:'lux_w_return',vx:-1000,launch});
+ assert.equal(projectileVisualPoint(shot(1000),undefined).y,540);
+ assert.equal(projectileVisualPoint(shot(1200),undefined,{x:1200,y:580}).y,540);
+ assert.equal(projectileVisualPoint(shot(1380),undefined,{x:1200,y:580}).y,580);
+});
+test('Blitz chain anchor uses immutable launch facing, not the projected velocity near a quadrant boundary',()=>{
+ const angle=43.3*Math.PI/180,launch={tick:10,x:1000,y:580,fromCaster:true,championId:'blitzcrank' as const,facing:angle,distance:600,aimDistance:300};
+ const shot=projectileVisualPoint({...p(1000),visual:'blitz_hook',y:580,vx:1000*Math.cos(angle),vy:1000*Math.sin(angle),launch},undefined);
+ const facing=projectileLaunchFacing(shot);assert.equal(facing,angle);
+ assert.deepEqual(muzzleAnchor('blitzcrank',Math.cos(facing),Math.sin(facing),shot.id,false,'blitz_hook'),{x:42,y:-24});
 });

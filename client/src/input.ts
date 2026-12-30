@@ -7,6 +7,7 @@ import type { GameRenderer } from './renderer';
 import { ChargeHoldInput } from './chargeHoldInput';
 import {physicalLetter,skillForKey,summonerSlotForKey,upgradeSkillForKey,upgradeShortcut} from './skillShortcuts';
 import {blockGamePageZoom} from './browserGestures';
+import {heroSkillClickMode} from './heroSkillClick';
 
 export interface InputCallbacks {
   onTrainingPlacement?:(x:number,y:number)=>boolean;
@@ -53,7 +54,11 @@ export class InputController {
     const me=this.renderer.getLocalPlayer();
     this.pantheonQ.observe(!!me?.skills.Q.active,!!me?.alive&&me.championId==='pantheon',ack);
     this.viQ.observe(!!me?.viQCharge?.active,!!me?.alive&&me.championId==='vi',ack);
-    if(this.inGame&&this.net.connected&&this.renderer.mouseInCanvas&&me?.alive&&
+    if(!me?.alive||this.renderer.snapshot?.matchState==='ended'){
+      this.renderer.aimedSkill=null;this.renderer.attackMoveMode=false;
+      this.viQ.reset();this.pantheonQ.reset();
+    }
+    if(this.canFight()&&this.renderer.mouseInCanvas&&me?.alive&&
       (me.championId==='pantheon'&&(this.pantheonQ.holding||me.skills.Q.active)||me.championId==='vi'&&(this.viQ.holding||me.viQCharge?.active))){
       const w=this.renderer.screenToWorld(this.renderer.mouseScreenX,this.renderer.mouseScreenY);
       if(!this.lastSyncedAim||Math.hypot(w.x-this.lastSyncedAim.x,w.y-this.lastSyncedAim.y)>1){
@@ -64,7 +69,7 @@ export class InputController {
 
   private startViQKeyboard():void{
     const me=this.renderer.getLocalPlayer();
-    if(!this.inGame||!this.net.connected||!me?.alive||me.championId!=='vi')return;
+    if(!this.canFight()||!me?.alive||me.championId!=='vi')return;
     if(this.viQ.holding){this.viQ.takeKeyboard();return;}
     this.viQ.start();
     // A charge started by the mouse can also be released by the keyboard.
@@ -76,26 +81,32 @@ export class InputController {
   }
 
   private releaseViQ(source?:'keyboard'|'pointer'):void{
-    if(!this.viQ.release(source)||!this.inGame||!this.net.connected)return;
+    if(!this.viQ.release(source)||!this.canFight())return;
     const w=this.renderer.screenToWorld(this.renderer.mouseScreenX,this.renderer.mouseScreenY);
     this.net.send({type:'cast_release',skill:'Q',targetX:w.x,targetY:w.y});
   }
 
   private startPantheonQ():void {
     const me=this.renderer.getLocalPlayer();
-    if(!this.inGame||!this.net.connected||!me?.alive||me.championId!=='pantheon'||me.skills.Q.active||me.skills.Q.rank<=0||me.skills.Q.cd>0||me.mp<me.skills.Q.manaCost||!this.pantheonQ.start())return;
+    if(!this.canFight()||!me?.alive||me.championId!=='pantheon'||me.skills.Q.active||me.skills.Q.rank<=0||me.skills.Q.cd>0||me.mp<me.skills.Q.manaCost||!this.pantheonQ.start())return;
     this.renderer.attackMoveMode=false;
     const w=this.renderer.screenToWorld(this.renderer.mouseScreenX,this.renderer.mouseScreenY);
     this.pantheonQ.sent(this.net.send({type:'cast_start',skill:'Q',targetX:w.x,targetY:w.y}));
   }
 
   private releasePantheonQ():void {
-    if(!this.pantheonQ.release()||!this.inGame||!this.net.connected)return;
+    if(!this.pantheonQ.release()||!this.canFight())return;
     const w=this.renderer.screenToWorld(this.renderer.mouseScreenX,this.renderer.mouseScreenY);
     this.net.send({type:'cast_release',skill:'Q',targetX:w.x,targetY:w.y});
   }
 
+  private canFight():boolean{
+    return this.inGame&&this.net.connected&&this.renderer.snapshot?.matchState==='playing'&&!!this.renderer.getLocalPlayer()?.alive;
+  }
+
   private isTyping(): boolean {
+    // Modal confirmation is non-blocking for networking, but owns keyboard focus.
+    if(document.querySelector('dialog[open]'))return true;
     const el = document.activeElement;
     if (!el) return false;
     const tag = el.tagName.toLowerCase();
@@ -103,6 +114,7 @@ export class InputController {
   }
 
   private issuePointerOrder(point:{x:number;y:number},attackMove=false):void{
+    if(!this.canFight())return;
     this.renderer.attackMoveMode=false;
     const enemy=this.renderer.findEnemyAt(point.x,point.y);
     if(enemy)this.net.send({type:'attack',targetId:enemy.id});
@@ -125,12 +137,12 @@ export class InputController {
       if (!this.inGame) return;
 
       if (this.draggingMinimap) {
-        this.renderer.panCameraByMinimap(x, y);
+        this.renderer.panCameraByMinimap(x, y,true);
         return;
       }
 
       const me = this.renderer.getLocalPlayer();
-      if (me&&(me.championId==='vi'&&(this.viQ.holding||me.viQCharge?.active)||me.championId==='pantheon'&&this.pantheonQ.holding)) {
+      if (this.canFight()&&me&&(me.championId==='vi'&&(this.viQ.holding||me.viQCharge?.active)||me.championId==='pantheon'&&this.pantheonQ.holding)) {
         const w = this.renderer.screenToWorld(x, y);
         this.net.send({ type: 'cast_aim', targetX: w.x, targetY: w.y });
       }
@@ -150,7 +162,8 @@ export class InputController {
           this.cb.onCameraLockChange(false);
           return;
         }
-        if(this.cb.onTrainingPlacement?.(w.x,w.y)){this.renderer.aimedSkill=null;this.renderer.attackMoveMode=false;return;}
+        if(this.renderer.snapshot?.matchState==='playing'&&this.cb.onTrainingPlacement?.(w.x,w.y)){this.renderer.aimedSkill=null;this.renderer.attackMoveMode=false;return;}
+        if(!this.canFight())return;
         // Explicit aimed cast: Shift+skill, then left click to confirm.
         if (this.renderer.aimedSkill) {
           const skill=this.renderer.aimedSkill;this.renderer.aimedSkill=null;
@@ -185,6 +198,7 @@ export class InputController {
       const skill=upgradeShortcut(e);
       if(skill){
         e.preventDefault();e.stopImmediatePropagation();
+        if(this.renderer.snapshot?.matchState!=='playing')return;
         if(!e.repeat){this.upgradeKeys.add(skill);this.net.send({type:'level_up',skill});}
         return;
       }
@@ -250,6 +264,14 @@ export class InputController {
         return;
       }
 
+      if (key === 'escape') {
+        this.cb.onCancelTrainingPlacement?.();
+        this.renderer.aimedSkill=null;
+        this.renderer.attackMoveMode = false;
+        return;
+      }
+      if(!this.canFight())return;
+
       if (letter === 's') {
         this.net.send({ type: 'stop' });
         return;
@@ -257,13 +279,6 @@ export class InputController {
 
       if (letter === 'a') {
         this.renderer.attackMoveMode = !this.renderer.attackMoveMode;
-        return;
-      }
-
-      if (key === 'escape') {
-        this.cb.onCancelTrainingPlacement?.();
-        this.renderer.aimedSkill=null;
-        this.renderer.attackMoveMode = false;
         return;
       }
 
@@ -310,13 +325,21 @@ export class InputController {
   }
 
   clickSkill(skill:ActionKey):void {
-    if(isSummonerSlot(skill))this.armSummoner(skill);
-    else this.triggerSkill(skill);
+    if(!this.canFight())return;
+    if(isSummonerSlot(skill)){this.armSummoner(skill);return;}
+    const me=this.renderer.getLocalPlayer()!;
+    const mode=heroSkillClickMode(me,skill);
+    if(mode==='aim'){
+      this.renderer.aimedSkill=this.renderer.aimedSkill===skill?null:skill;
+      this.renderer.attackMoveMode=false;
+    }else if(mode==='instant'){
+      this.renderer.aimedSkill=null;this.triggerSkill(skill);
+    }
   }
 
   private armSummoner(slot:SummonerSlot):void {
     const me=this.renderer.getLocalPlayer(),spell=me?.summonerSpells?.[slot];
-    if(!this.inGame||!this.net.connected||!me?.alive||!spell||!canCastSummoner(spell))return;
+    if(!this.canFight()||!me?.alive||!spell||!canCastSummoner(spell))return;
     if(needsSummonerAim(spell)){
       this.renderer.aimedSkill=this.renderer.aimedSkill===slot?null:slot;
       this.renderer.attackMoveMode=false;
@@ -327,7 +350,7 @@ export class InputController {
   }
 
   private triggerSummoner(slot:SummonerSlot):void {
-    if(!this.inGame||!this.net.connected)return;
+    if(!this.canFight())return;
     const me=this.renderer.getLocalPlayer();if(!me?.alive)return;
     const point=this.renderer.screenToWorld(this.renderer.mouseScreenX,this.renderer.mouseScreenY);
     const cast=summonerCastPayload(slot,me.summonerSpells?.[slot],point,this.renderer.findEnemyAt(point.x,point.y));
@@ -336,7 +359,7 @@ export class InputController {
 
   triggerSkill(skill: ActionKey): void {
     if(isSummonerSlot(skill)){this.triggerSummoner(skill);return;}
-    if(!this.inGame||!this.net.connected)return;
+    if(!this.canFight())return;
     const me = this.renderer.getLocalPlayer();
     if (!me || !me.alive) return;
     const w = this.renderer.screenToWorld(this.renderer.mouseScreenX, this.renderer.mouseScreenY);

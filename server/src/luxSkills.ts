@@ -150,6 +150,9 @@ function castFinalSpark(room: GameRoomContext, p: PlayerEntity, tx: number, ty: 
 
 export const luxKit: HeroKit = {
   cast(room, p, skill, tx, ty, rank) {
+    // Re-triggering a live E is instantaneous; a new windup must not replace
+    // Final Spark's committed cast timer while the beam is still charging.
+    if(findZone(room,p,BEAM)&&!(skill==='E'&&(p.heroState.luxE??0)>0&&findZone(room,p,ZONE)))return false;
     switch (skill) {
       case 'Q': {
         const q = Q.params;

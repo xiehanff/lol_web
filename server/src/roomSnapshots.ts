@@ -1,3 +1,4 @@
+import {canTurretTarget} from './worldVisibility.js';
 import {projectileEnds,projectileForTeam,snapshotProjectile,pendingProjectileEnds,markProjectileEndsSent} from './projectileTimeline.js';
 import {castBlocksWalking,preservesWalkOnCast} from './castMobility.js';
 import {respawnSeconds} from './respawnSchedule.js';
@@ -80,6 +81,10 @@ export function buildSkillState(ctx: GameRoom, p: PlayerEntity, skill: 'Q' | 'W'
     } else if (p.championId === 'vi') {
       if (skill === 'Q') {
         base.active = p.viQCharging;
+        if(p.viQCharging){
+          base.activeTimer=Math.max(0,VI_Q.maxChargeTime-p.viQChargeElapsed);
+          base.activeDuration=VI_Q.maxChargeTime;
+        }
       } else if (skill === 'E') {
         base.charges = p.viECharges;
         base.maxCharges = VI_E.maxCharges;
@@ -111,7 +116,7 @@ export function broadcastSnapshots(ctx: GameRoom): void {
       maxHp: s.maxHp,
       alive: s.alive,
       invulnerable: getStructureInvulnerable(ctx, s),
-      targetId: s.targetId,
+      targetId: s.targetId&&canTurretTarget(s,ctx.getUnit(s.targetId))?s.targetId:null,
     }));
 
     const minionsSnap:SnapshotMinion[] = Array.from(ctx.minions.values()).map((m) => ({
@@ -158,6 +163,11 @@ export function broadcastSnapshots(ctx: GameRoom): void {
     const ends=projectileEnds(ctx);
 
     const joinedPlayers = Array.from(ctx.players.values()).filter((x) => x.joined);
+    const scoreboard=joinedPlayers.filter(p=>!p.trainingDummy).map(p=>({
+      id:p.id,username:p.username,championId:p.championId,championName:p.championName,team:p.team,themeColor:p.themeColor,
+      level:p.level,kills:p.kills,deaths:p.deaths,assists:p.assists,turretKills:p.turretKills,turretAssists:p.turretAssists,
+      growthPoints:growthPoints(p),cs:p.cs,cannonCs:p.cannonCs,damageDealt:Math.round(p.damageDealt),
+    }));
     const playersNeeded = Math.max(1, Math.ceil(joinedPlayers.filter(p=>!p.trainingDummy&&p.ws.readyState===WebSocket.OPEN).length / 2));
     const effectsByTeam = {blue:visibleEffectsForTeam(ctx,'blue'),red:visibleEffectsForTeam(ctx,'red')};
     const abilitiesByTeam={blue:abilitySnapshot(ctx,'blue'),red:abilitySnapshot(ctx,'red')};
@@ -339,6 +349,7 @@ export function broadcastSnapshots(ctx: GameRoom): void {
         rematchVotes: ctx.rematchVotes.size,
         playersNeeded,
         players: visiblePlayers,
+        scoreboard,
         minions: minionsSnap.map(m=>{const live=ctx.minions.get(m.id);return {...m,...marked(m.id),...(live&&isMinionExecutable(viewer,live)?{lastHit:true}:{})};}),
         structures: structuresSnap,
         projectiles: [...projectilesByTeam[viewerTeam],...abilities.projectiles],

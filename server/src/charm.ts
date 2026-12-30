@@ -1,3 +1,4 @@
+import {WORLD_COMBAT} from './champions.js';
 import {hasControlShield} from './combatStats.js';
 import {interruptForHardControl} from './combat.js';
 import {heroKitFor,isUntargetable} from './heroKits.js';
@@ -30,7 +31,7 @@ export function advanceCharm(room:GameRoomContext,target:PlayerEntity|MinionEnti
   if(free&&target.rootRemaining<=0){
     const dx=source.x-target.x,dy=source.y-target.y,dist=Math.hypot(dx,dy);
     const gap=Math.max(0,dist-target.radius-source.radius);
-    const speed=target.kind==='player'?target.stats.ms:target.ms*(target.slowRemaining>0?1-target.slowPct:1);
+    const speed=target.kind==='player'?target.stats.ms:target.ms*(target.slowRemaining>0?Math.max(WORLD_COMBAT.minionAi.minSlowMultiplier,1-target.slowPct):1);
     const next=walkToward(room,target.x,target.y,source.x,source.y,target.radius,Math.min(gap,speed*c.speedPct*elapsed));
     const moved=Math.hypot(next.x-target.x,next.y-target.y);
     if(dist>0)target.facing=Math.atan2(dy,dx);

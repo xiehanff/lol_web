@@ -10,11 +10,15 @@ export function projectileLaunch(room:GameRoomContext,x:number,y:number,fromCast
   // Shots created before updateProjectiles/updateAbilityRuntime advance during
   // room.tick; shots spawned inside updateAbilityRuntime begin moving next tick.
   const launch:ProjectileLaunch={tick:deferred?room.tick:Math.max(0,room.tick-1),x,y,fromCaster,facing,distance,championId,targetKind};
-  if(fromCaster&&owner?.kind==='player'){
+  if(fromCaster&&owner?.kind==='player')protectLaunchVisibility(room,launch,owner);
+  return launch;
+}
+/** A homing return can also reveal a caster who hid after the outward shot. */
+export function protectLaunchVisibility(room:GameRoomContext,launch:ProjectileLaunch,owner:CombatUnit):void{
+  if(owner.kind==='player'){
     const enemy:Team=owner.team==='blue'?'red':'blue';
     if(!room.isEnemyVisibleToTeam(owner,enemy,true))hiddenLaunchTeam.set(launch,enemy);
   }
-  return launch;
 }
 /** A return's relative visual origin can reconstruct a hidden launch; retain
  * that initial fog restriction just as for the original projectile. */

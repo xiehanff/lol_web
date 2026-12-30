@@ -42,5 +42,6 @@ export class WebGLNameplates{
       if(this.frame-item.frame>120){item.badge.destroy();item.level.destroy();this.items.delete(id);}
     }
   }
-  destroy():void{this.bars.destroy();for(const i of this.items.values()){i.badge.destroy();i.level.destroy();}this.items.clear();}
+  reset():void{this.bars.clear();for(const i of this.items.values()){i.badge.destroy();i.level.destroy();}this.items.clear();}
+  destroy():void{this.reset();this.bars.destroy();}
 }

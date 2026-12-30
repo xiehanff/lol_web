@@ -1,5 +1,6 @@
 import type {Painter} from './battleLayers';
-import {drawOneVfx,drawOneFloatingText} from './renderEffects';
+import {drawOneVfx,drawOneFloatingText,vfxRenderMargin} from './renderEffects';
+import {shouldDrawAim} from './renderAim';
 import {drawArenaProjectile} from './renderProjectile';
 import {projectileVisualPoint} from './projectileMuzzle';
 
@@ -72,6 +73,7 @@ export function render(owner: GameRenderer, dt: number, keysDown: Set<string>): 
     const line=(x:number,y:number,x2:number,y2:number,r:number):WorldViewport=>({left:Math.min(x,x2)-r,right:Math.max(x,x2)+r,top:Math.min(y,y2)-r,bottom:Math.max(y,y2)+r});
     const ground=(bounds:WorldViewport,paint:Painter)=>owner.layers.paintGround(paint,[bounds]);
     const foreground=(bounds:WorldViewport,paint:Painter)=>owner.layers.paintForeground(paint,[bounds]);
+    const overlay=(bounds:WorldViewport,paint:Painter)=>owner.layers.paintOverlay(paint,[bounds]);
 
     for(const r of snapshot.relics){
       const margin=Math.max(r.healRadius,r.pickupRadius,60)+24;
@@ -85,7 +87,7 @@ export function render(owner: GameRenderer, dt: number, keysDown: Set<string>): 
       const ip=owner.interp.get(p.id)??p,range=Math.max(180,...Object.values(p.skills).flatMap(s=>typeof s==='object'&&s?.active?[s.geometry?.range??0]:[]))+80;
       if(pointInView(view,ip.x,ip.y,range))ground(around(ip.x,ip.y,range),ctx=>drawHeroAura(owner,ctx,p));
     }
-    if(me?.alive&&(owner.aimedSkill||owner.hoveredSkill||owner.attackMoveMode||snapshot.structures.some(s=>s.alive&&s.kind==='turret'&&s.team!==me.team&&Math.hypot(s.x-me.x,s.y-me.y)<=s.range+me.radius+260)))ground(view,ctx=>owner.drawAim(ctx,me));
+    if(me&&shouldDrawAim({...me,...(owner.interp.get(me.id)??{})},owner,snapshot.structures))ground(view,ctx=>owner.drawAim(ctx,me));
     for(const rp of [...owner.ripples].reverse()){
       if(!pointInView(view,rp.x,rp.y,40))continue;
       ground(around(rp.x,rp.y,40),ctx=>{
@@ -134,15 +136,16 @@ export function render(owner: GameRenderer, dt: number, keysDown: Set<string>): 
       },{left:s.x-145,right:s.x+145,top:s.y-180,bottom:s.y+95});
     }
     for(const m of snapshot.minions){
-      const ip=owner.interp.get(m.id)??m;if(visible(ip.x,ip.y))owner.layers.actor(m.id,ip.y,ctx=>owner.drawMinion(ctx,m,ip),{left:ip.x-Math.max(60,m.radius*3),right:ip.x+Math.max(60,m.radius*3),top:ip.y-Math.max(95,m.radius*4)-Math.ceil(ip.z/64)*64,bottom:ip.y+Math.max(35,m.radius*2)});
+      const ip=owner.interp.get(m.id)??m,aura=m.summonAuraRadius??0,extent=Math.max(60,m.radius*3,aura+3);
+      if(pointInView(view,ip.x,ip.y,Math.max(180,extent)))owner.layers.actor(m.id,ip.y,ctx=>owner.drawMinion(ctx,m,ip),{left:ip.x-extent,right:ip.x+extent,top:ip.y-Math.max(95,m.radius*4,aura+3)-Math.ceil(ip.z/64)*64,bottom:ip.y+Math.max(35,m.radius*2,aura+3)});
     }
     for(const p of snapshot.players){
       if(!p.alive&&!p.deathVisual)continue;const ip=owner.interp.get(p.id)??p;
       if(visible(ip.x,ip.y))owner.layers.actor(p.id,ip.y,ctx=>owner.drawChampion(ctx,p.id===owner.localPlayerId?owner.localPrediction.pose(p):p,ip),{left:ip.x-145,right:ip.x+145,top:ip.y-185-Math.ceil(ip.z/64)*64,bottom:ip.y+100});
     }
 
-    const heroes=new Map(snapshot.players.map(p=>[p.id,p.championId]));
-    const displayedProjectiles=owner.projectilePlayback.sample(owner.positionInterpolator.playbackTick).map(p=>projectileVisualPoint(p,heroes.get(p.ownerId??'')));
+    const heroes=new Map(snapshot.players.map(p=>[p.id,p]));
+    const displayedProjectiles=owner.projectilePlayback.sample(owner.positionInterpolator.playbackTick).map(p=>{const hero=heroes.get(p.ownerId??'');return projectileVisualPoint(p,hero?.championId,p.visual==='lux_w_return'?hero:undefined);});
     owner.fx.update(dt,view,
       displayedProjectiles,snapshot.zones??[],owner.interp);
     const nativeBadges=new Set<string>();
@@ -168,12 +171,9 @@ export function render(owner: GameRenderer, dt: number, keysDown: Set<string>): 
       foreground(caster?line(caster.x,caster.y,pr.x,pr.y,margin):around(pr.x,pr.y,margin),ctx=>drawArenaProjectile(owner,ctx,pr));
     }
     for(const v of [...owner.activeVfx].reverse()){
-      if(!segmentInView(view,v.x,v.y,v.x2??v.x,v.y2??v.y,v.radius+45))continue;
-      foreground(line(v.x,v.y,v.x2??v.x,v.y2??v.y,v.radius+45),ctx=>drawOneVfx(ctx,v));
-    }
-    for(const f of [...owner.floatingTexts].reverse()){
-      const margin=Math.max(40,f.size*f.text.length);
-      if(pointInView(view,f.x,f.y,margin))foreground(around(f.x,f.y,margin),ctx=>drawOneFloatingText(ctx,f));
+      const margin=vfxRenderMargin(v);
+      if(!segmentInView(view,v.x,v.y,v.x2??v.x,v.y2??v.y,margin))continue;
+      foreground(line(v.x,v.y,v.x2??v.x,v.y2??v.y,margin),ctx=>drawOneVfx(ctx,v));
     }
     for(const p of snapshot.players){
       if(!p.alive)continue;
@@ -181,7 +181,11 @@ export function render(owner: GameRenderer, dt: number, keysDown: Set<string>): 
       if(!pointInView(view,ip.x,ip.y,210+ip.z))continue;
       const nativeBadge=nativeBadges.has(p.id);
       if(nativeBadge&&!p.statuses?.length&&!['annie','pantheon','masteryi'].includes(p.championId))continue;
-      foreground({left:ip.x-180,right:ip.x+180,top:ip.y-ip.z-240,bottom:ip.y+50},ctx=>owner.drawChampionNameplate(ctx,p,ip,nativeBadge));
+      overlay({left:ip.x-180,right:ip.x+180,top:ip.y-ip.z-240,bottom:ip.y+50},ctx=>owner.drawChampionNameplate(ctx,p,ip,nativeBadge));
+    }
+    for(const f of [...owner.floatingTexts].reverse()){
+      const margin=Math.max(40,f.size*f.text.length);
+      if(pointInView(view,f.x,f.y,margin))overlay(around(f.x,f.y,margin),ctx=>drawOneFloatingText(ctx,f));
     }
     owner.layers.drawMinimap(owner);
     owner.layers.finish();owner.updateCursor();

@@ -61,7 +61,7 @@ export class LobbyCoordinator {
       else if(!this.tryRematch(r))this.publishRoom(r);
     }
   }
-  message(ws:WebSocket,raw:string):void{
+  message(ws:WebSocket,raw:string|null):void{
     const peer=this.peers.get(ws);if(!peer)return;
     const t=this.now();peer.credits=Math.min(240,peer.credits+Math.max(0,t-peer.creditAt)*.18);peer.creditAt=t;
     if(peer.credits<1){
@@ -70,6 +70,8 @@ export class LobbyCoordinator {
       this.rejectPeer(ws,'input rate exceeded');return;
     }
     peer.credits--;
+    // Binary frames are not part of the JSON protocol, but still consume credits.
+    if(raw===null)return;
     const msg=parsePacket(raw);
     if(!msg){this.error(ws,'invalid_message','无效消息');return;}
     try{
@@ -122,7 +124,7 @@ export class LobbyCoordinator {
     const resumed=!!s;
     if(s?.disconnectedAt!==undefined&&this.now()-s.disconnectedAt>=MEMBER_GRACE_MS&&s.roomId&&!this.hasCombatSeat(this.roomOf(s),s.guestId))this.leave(s,false);
     if(!s){
-      if(this.sessions.size>=MAX_GUESTS){this.error(peer.ws,'room_full','服务器人数已满');this.rejectPeer(peer.ws,'server busy');return;}
+      if(this.sessions.size>=MAX_GUESTS&&!this.evictIdleGuest()){this.error(peer.ws,'room_full','服务器人数已满');this.rejectPeer(peer.ws,'server busy');return;}
       s={guestId:randomUUID(),resumeToken:token(),username:'召唤师'+String(++this.guestNumber).padStart(3,'0'),ws:null,devAllowed:peer.devAllowed};
       this.sessions.set(s.resumeToken,s);this.byGuest.set(s.guestId,s);
     }
@@ -140,6 +142,22 @@ export class LobbyCoordinator {
       if(p&&r.game){sendBattleWelcome(r.game,p);sendBattleJoined(r.game,p);}
     }
   }
+  /** Under pressure only, release the oldest disconnected lobby-only guest.
+   * A voluntarily left battle may still have a resumable seat in another room. */
+  private evictIdleGuest():boolean{
+    let oldest:Session|undefined;
+    const reserved=new Set<string>();
+    for(const r of this.rooms.values())for(const m of r.members.values()){
+      if(this.hasCombatSeat(r,m.guestId))reserved.add(m.guestId);
+    }
+    for(const s of this.sessions.values()){
+      if(s.ws||s.roomId||s.disconnectedAt===undefined||reserved.has(s.guestId))continue;
+      if(!oldest||s.disconnectedAt<oldest.disconnectedAt!)oldest=s;
+    }
+    if(!oldest)return false;
+    this.removeSession(oldest);return true;
+  }
+  private removeSession(s:Session):void{this.sessions.delete(s.resumeToken);this.byGuest.delete(s.guestId);}
   private lobbyAction(s:Session,msg:Exclude<LobbyClientMessage,{type:'hello'}>):void{
     if(msg.type==='guest_name'){
       const name=cleanName(msg.username,14);if(!name){this.fail(s,'name_invalid','昵称不能为空',msg.type);return;}
@@ -350,7 +368,7 @@ export class LobbyCoordinator {
       const elapsed=now-s.disconnectedAt;
       if(s.roomId&&elapsed>=MEMBER_GRACE_MS&&!this.hasCombatSeat(this.roomOf(s),s.guestId))this.leave(s,false);
       const reserved=[...this.rooms.values()].some(r=>this.hasCombatSeat(r,s.guestId));
-      if(!s.roomId&&!reserved&&elapsed>=GUEST_GRACE_MS){this.sessions.delete(s.resumeToken);this.byGuest.delete(s.guestId);}
+      if(!s.roomId&&!reserved&&elapsed>=GUEST_GRACE_MS)this.removeSession(s);
     }
     for(const r of [...this.rooms.values()]){
       if(!r.members.get(r.hostId)?.connected||this.byGuest.get(r.hostId)?.roomId!==r.id){

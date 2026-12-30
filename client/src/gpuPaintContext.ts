@@ -75,10 +75,11 @@ export class GpuPaintContext{
   rect(x:number,y:number,w:number,h:number){this.moveTo(x,y);this.lineTo(x+w,y);this.lineTo(x+w,y+h);this.lineTo(x,y+h);this.closePath();}
   arc(x:number,y:number,r:number,start:number,end:number,ccw=false){this.ellipse(x,y,r,r,0,start,end,ccw);}
   ellipse(x:number,y:number,rx:number,ry:number,rotation:number,start:number,end:number,ccw=false){
+    if(![x,y,rx,ry,rotation,start,end].every(Number.isFinite))return;
     if(rx<0||ry<0)throw new UnsupportedPaint('ellipse radius');
     let delta=end-start;
-    if(ccw){if(delta<=-Math.PI*2)delta=-Math.PI*2;else while(delta>0)delta-=Math.PI*2;}
-    else {if(delta>=Math.PI*2)delta=Math.PI*2;else while(delta<0)delta+=Math.PI*2;}
+    if(ccw){if(delta<=-Math.PI*2)delta=-Math.PI*2;else if(delta>0)delta=delta%(Math.PI*2)-(delta%(Math.PI*2)===0?0:Math.PI*2);}
+    else {if(delta>=Math.PI*2)delta=Math.PI*2;else if(delta<0)delta=delta%(Math.PI*2)+(delta%(Math.PI*2)===0?0:Math.PI*2);}
     const segments=Math.max(2,Math.min(96,Math.ceil(Math.abs(delta)*Math.sqrt(Math.max(rx,ry)+1)/2))),c=Math.cos(rotation),s=Math.sin(rotation);
     for(let i=0;i<=segments;i++){
       const a=start+delta*i/segments,dx=Math.cos(a)*rx,dy=Math.sin(a)*ry;

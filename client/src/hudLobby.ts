@@ -28,7 +28,7 @@ export class LobbyManager implements LobbyViewModel{
   error='';
   pending:string|null=null;
   private visible=true;
-  private readonly previewWarmup=new IdleWarmup();
+  private readonly previewWarmup=new IdleWarmup(4,50);
   private readonly paintedPreviews=new WeakMap<HTMLCanvasElement,string>();
   private submittedName:string|null=null;
   private expected:LobbyClientMessage|null=null;
@@ -139,7 +139,7 @@ export class LobbyManager implements LobbyViewModel{
         canvas.drawImage(sp,(cv.width-sp.width)/2,(cv.height-sp.height)/2+2);
         this.paintedPreviews.set(cv,key);
       };
-      // Selected hero first, then one preview per idle slice. Room-state
+      // Selected hero first, then a small batch per idle slice. Room-state
       // WebSocket events no longer repaint the entire roster synchronously.
       if(id===me?.championId)pending.unshift(paint);else pending.push(paint);
     }

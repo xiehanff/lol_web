@@ -1,5 +1,5 @@
 import {softDisc} from './skillVisualField';
-import {muzzleAnchor} from './projectileMuzzle';
+import {muzzleAnchor,projectileLaunchFacing} from './projectileMuzzle';
 import {drawAnnieV2Projectile} from './annieV2Effects';
 import {drawAsheV2Projectile,drawAsheVision} from './asheV2Art';
 import {drawBlitzV2Hook} from './blitzV2Effects';
@@ -44,7 +44,7 @@ export function drawHeroProjectile(owner:GameRenderer,ctx:CanvasRenderingContext
     const caster=owner.snapshot?.players.find(u=>u.id===p.ownerId);
     if(caster){
       const pos=owner.interp.get(caster.id)??caster;
-      const hand=muzzleAnchor('blitzcrank',p.vx,p.vy,p.id,false,'blitz_hook');
+      const angle=projectileLaunchFacing(p),hand=muzzleAnchor('blitzcrank',Math.cos(angle),Math.sin(angle),p.id,false,'blitz_hook');
       const from={x:pos.x+hand.x,y:pos.y+hand.y};
       ctx.strokeStyle='#50677a';ctx.lineWidth=5;ctx.beginPath();ctx.moveTo(from.x,from.y);ctx.lineTo(p.x,p.y);ctx.stroke();
       ctx.strokeStyle='#d7e3e9';ctx.lineWidth=2;ctx.setLineDash([5,6]);ctx.beginPath();ctx.moveTo(from.x,from.y);ctx.lineTo(p.x,p.y);ctx.stroke();ctx.setLineDash([]);

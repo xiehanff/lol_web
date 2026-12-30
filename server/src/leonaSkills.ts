@@ -19,7 +19,7 @@ function eclipse(room:GameRoomContext,p:PlayerEntity,rank:number):boolean{
   computeStats(p,room);
   const initialState=p.heroState;
   addZone(room,p,{
-    x:p.x,y:p.y,radius:W.radius,duration:W.duration,visual:'leona_w',cancelWhenOwnerReset:true,
+    x:p.x,y:p.y,radius:W.radius,duration:W.duration,visual:'leona_w',visibility:'owner',cancelWhenOwnerReset:true,
     onTick:()=>{const zone=findZone(room,p,'leona_w');if(zone){zone.x=p.x;zone.y=p.y;}},
     onEnd:()=>{
       if(!p.alive||p.heroState!==initialState)return;
@@ -75,7 +75,7 @@ export const leonaKit:HeroKit={
   cast(room,p,skill,tx,ty,rank,targetId){
     switch(skill){
       case 'Q':
-        if(!beginCast(p,'Q',Q.mana,Q.cd[rank]))return false;
+        if(state(p,'qEmpower')>0||!beginCast(p,'Q',Q.mana,Q.cd[rank]))return false;
         p.heroState.qEmpower=Q.duration;p.heroState.qRank=rank;
         resetBasicAttack(p);computeStats(p,room);return true;
       case 'W':return eclipse(room,p,rank);
@@ -103,7 +103,7 @@ export const leonaKit:HeroKit={
     if(state(p,'wBuff')>0){stats.armor+=state(p,'wResist');stats.mr+=state(p,'wResist');}
   },
   onAttack(room,p,target){
-    if(state(p,'qEmpower')<=0)return;
+    if(state(p,'qEmpower')<=0||target.kind==='structure')return;
     const rank=state(p,'qRank');
     p.heroState.qEmpower=0;
     return {onHit:t=>{

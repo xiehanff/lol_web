@@ -146,8 +146,11 @@ function castE(room:GameRoomContext,p:PlayerEntity,tx:number,ty:number,r:number)
       startKnockback(room,t,p.x,p.y,E.knockDistance,false,0,p.id,E.knockSpeed);
   }
   for(const s of [...spheres(p)]){
-    const d=direction(p,s.x,s.y),dist=Math.hypot(s.x-p.x,s.y-p.y);
-    if(dist>E.range+Q.sphereRadius||d.dx*aim.dx+d.dy*aim.dy<Math.cos(half))continue;
+    const dist=Math.hypot(s.x-p.x,s.y-p.y);
+    const d=dist<=.001?aim:direction(p,s.x,s.y);
+    if(dist>E.range+Q.sphereRadius)continue;
+    const offset=Math.acos(Math.max(-1,Math.min(1,d.dx*aim.dx+d.dy*aim.dy)));
+    if(dist>Q.sphereRadius&&offset>half+Math.asin(Math.min(1,Q.sphereRadius/dist)))continue;
     remove(room,p,s);
     launchLine(room,p,{startX:s.x,startY:s.y,tx:s.x+d.dx*E.sphereRange,ty:s.y+d.dy*E.sphereRange,
       range:E.sphereRange,speed:E.sphereSpeed,radius:E.sphereLineRadius,visual:'syndra_e_sphere',cancelWhenOwnerReset:true,

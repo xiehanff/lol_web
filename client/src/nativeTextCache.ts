@@ -8,6 +8,7 @@ export class NativeTextCache{
   private readonly cache=new Map<string,TextAsset>();
   private readonly measure=document.createElement('canvas').getContext('2d')!;
   private bytes=0;
+  clear():void{this.cache.clear();this.bytes=0;}
   get(c:TextPaintCommand,density:number,frame:number):TextAsset{
     const key=JSON.stringify([c.text,c.color,c.stroke,c.font,c.align,c.baseline,c.lineWidth,c.shadowColor,c.shadowBlur,c.shadowOffsetX,c.shadowOffsetY,c.maxWidth,density]);
     const old=this.cache.get(key);if(old){old.stamp=frame;return old;}

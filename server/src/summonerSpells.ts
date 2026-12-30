@@ -1,3 +1,4 @@
+import {markPositionDiscontinuity} from './positionDiscontinuity.js';
 import config from './config/summoners.json' with {type:'json'};
 import type {SkillGeometry} from './champions.js';
 import type {CombatUnit,GameRoomContext,PlayerEntity} from './types.js';
@@ -88,7 +89,7 @@ function markTargetValid(room:GameRoomContext,p:PlayerEntity,slot:SummonerSlot):
 
 export function castSummoner(room:GameRoomContext,p:PlayerEntity,slot:SummonerSlot,tx?:number,ty?:number,targetId?:string):boolean{
   if(slot!=='D'&&slot!=='F')return false;
-  if(!p.joined||!p.alive||p.trainingDummy||room.matchState==='ended'||p.ccHardRemaining>0||p.charm||p.silenceRemaining>0||isUntargetable(p))return false;
+  if(!p.joined||!p.alive||p.trainingDummy||room.matchState==='ended'||p.ccHardRemaining>0||p.charm||p.knockback||p.silenceRemaining>0||isUntargetable(p))return false;
   if((tx!==undefined&&!Number.isFinite(tx))||(ty!==undefined&&!Number.isFinite(ty))||(targetId!==undefined&&typeof targetId!=='string'))return false;
   const id=p.summoners[slotIndex(slot)];
   if(!names(id))return false;
@@ -120,7 +121,7 @@ export function castSummoner(room:GameRoomContext,p:PlayerEntity,slot:SummonerSl
       const aim=direction(p,tx,ty),distance=sweepTerrain(room,p.x,p.y,aim.dx,aim.dy,requested,p.radius);
       if(distance<=1e-6)return false;
       spend();clearOrders(p);
-      const x=p.x,y=p.y;p.x+=aim.dx*distance;p.y+=aim.dy*distance;p.facing=aim.angle;
+      const x=p.x,y=p.y;markPositionDiscontinuity(p);p.x+=aim.dx*distance;p.y+=aim.dy*distance;p.facing=aim.angle;
       room.emitEffect({kind:'hero_area',x,y,radius:p.radius,color:'#fef08a'},{subjectId:p.id});
       room.emitEffect({kind:'hero_line',x,y,x2:p.x,y2:p.y,radius:p.radius/3,color:'#fef08a'},{subjectId:p.id});
       room.emitEffect({kind:'hero_area',x:p.x,y:p.y,radius:p.radius,color:'#fef08a'},{subjectId:p.id});

@@ -30,7 +30,7 @@ export function drawAsheVision(ctx:CanvasRenderingContext2D,z:SnapshotZone,clock
  if(z.visual!=='ashe_vision')return false;
  const r=z.radius,t=z.duration>0?z.remaining/z.duration:0;
  ctx.save();ctx.translate(z.x,z.y);softDisc(ctx,0,0,r,ice,.16);
- ctx.lineWidth=1.5;ctx.globalAlpha=.28+.36*Math.max(0,Math.min(1,t));
+ ctx.strokeStyle=ice;ctx.lineWidth=1.5;ctx.globalAlpha=.28+.36*Math.max(0,Math.min(1,t));
  for(let n=0;n<8;n++){const a=n*tau/8+clock*.35;gem(ctx,Math.cos(a)*r*.91,Math.sin(a)*r*.91,3);}
  arc(ctx,r*(.25+.66*(clock%1)),0,tau);ctx.restore();return true;
 }

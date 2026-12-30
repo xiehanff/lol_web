@@ -27,11 +27,11 @@ function executeCastInternal(
   }
 
   const kit=heroKitFor(p.championId);
-  if ((p.ccHardRemaining > 0 || p.silenceRemaining>0 || p.charm)&&!kit?.canCastWhileControlled?.(p,skill)) return false;
+  if ((p.ccHardRemaining > 0 || p.silenceRemaining>0 || p.charm || p.knockback)&&!kit?.canCastWhileControlled?.(p,skill)) return false;
   if(p.rootRemaining>0&&(kit?.requiresMobility?.(p,skill)||getSkillGeometry(p.championId,skill)?.kind==='dash'||(p.championId==='xinzhao'&&skill==='E')||(p.championId==='vi'&&skill==='R')||(p.championId==='malphite'&&skill==='R')))return false;
 
   // Block most casts while dashing
-  if (p.dash) return false;
+  if (p.dash&&!kit?.canCastWhileControlled?.(p,skill)) return false;
 
   // Block other casts during Vi Q charge (except letting Q release above)
   if (p.viQCharging) return false;

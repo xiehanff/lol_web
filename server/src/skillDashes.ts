@@ -19,6 +19,11 @@ import {isUntargetable} from './heroKits.js';
 import { clampToBridge,rayCircle,sweepTerrain } from './physics.js';
 import type { CombatUnit,GameRoomContext,PlayerEntity } from './types.js';
 
+function settleViR(room:GameRoomContext,p:PlayerEntity):void{
+  const point=clampToBridge(room,p.x,p.y,p.radius);
+  p.x=point.x;p.y=point.y;p.dash=null;p.unstoppable=false;p.anim='idle';
+}
+
 function resumeDirectAttack(room:GameRoomContext,p:PlayerEntity,id:string|undefined,onlyInRange=false):void{
   if(!id||!p.alive||p.attackTargetId||p.moveTarget||p.attackMoveTarget||p.pendingCast)return;
   if(p.championId==='lucian'&&(p.heroState.lucianRRemaining??0)>0)return;
@@ -60,8 +65,9 @@ export function updatePlayerDash(
     if(gap<=1){p.dash=null;p.anim='idle';d.onArrive?.(target);return;}
     const step=Math.min(gap,d.speed*dt),actual=sweepTerrain(room,p.x,p.y,dx/dist,dy/dist,step,p.radius);
     p.x+=dx/dist*actual;p.y+=dy/dist*actual;d.traveled+=actual;p.facing=Math.atan2(dy,dx);
-    if(actual<step-.001||d.elapsed>=d.maxDuration){p.dash=null;p.anim='idle';return;}
-    if(gap-actual<=1){p.dash=null;p.anim='idle';d.onArrive?.(target);}
+    if(actual<step-.001){p.dash=null;p.anim='idle';return;}
+    if(gap-actual<=1){p.dash=null;p.anim='idle';d.onArrive?.(target);return;}
+    if(d.elapsed>=d.maxDuration){p.dash=null;p.anim='idle';}
     return;
   }
 
@@ -174,9 +180,7 @@ export function updatePlayerDash(
   if (d.kind === 'vi_r') {
     const target = d.targetId ? room.getUnit(d.targetId) : null;
     if (!target || !target.alive || target.kind !== 'player' || isUntargetable(target) || d.elapsed >= d.maxDuration) {
-      p.dash = null;
-      p.unstoppable = false;
-      p.anim = 'idle';
+      settleViR(room,p);
       return;
     }
 
@@ -211,9 +215,9 @@ export function updatePlayerDash(
     }
 
     // Impact target!
+    if(!p.alive||p.dash!==d)return;
     if (dist - step <= contact + 0.001) {
-      p.dash = null;
-      p.unstoppable = false;
+      settleViR(room,p);
       p.anim = 'cast';
       p.castSkill = 'R';
       p.animTimer = VI_R.impactCastSeconds;
@@ -228,7 +232,7 @@ export function updatePlayerDash(
         color: p.themeColor.hex,
       },{subjectId:target.id});
     } else if(d.traveled>=d.maxDist-0.001) {
-      p.dash=null;p.unstoppable=false;p.anim='idle';
+      settleViR(room,p);
     }
   }
 }

@@ -93,3 +93,16 @@ test('return preserves relative outbound aim geometry and does not reveal a hidd
  assert.deepEqual(returned.launch?.returnOrigin,{visual:'lux_w',facing:0,distance:400,aimDistance:240,traveled:400});
  assert.equal(abilitySnapshot(room,'red').projectiles.find(pr=>pr.visual==='lux_w_return')?.launch,undefined);
 });
+
+test('Lux home return records actual return distance and hides metadata if caster hid after outgoing launch',()=>{
+ const room=new GameRoom(),p=join(room,'lux','blue');p.x=3000;p.y=LANE_Y;
+ room.isEnemyVisibleToTeam=()=>true;
+ launchLine(room,p,{tx:p.x+190,ty:p.y,range:380,radius:8,speed:1000,visual:'lux_w',onEnd(x,y,source){
+  room.isEnemyVisibleToTeam=()=>false;
+  launchLine(room,p,{startX:x,startY:y,tx:p.x,ty:p.y,range:3300,radius:8,speed:1000,visual:'lux_w_return',returnFrom:source,homeToCaster:true});
+ }});
+ updateAbilityRuntime(room,.38);
+ const returned=abilitySnapshot(room,'blue').projectiles.find(pr=>pr.visual==='lux_w_return')!;
+ assert.equal(returned.launch?.distance,3300);assert.equal(returned.launch?.aimDistance,380);
+ assert.equal(abilitySnapshot(room,'red').projectiles.find(pr=>pr.visual==='lux_w_return')?.launch,undefined);
+});

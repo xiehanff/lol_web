@@ -7,6 +7,12 @@ import type {
 
 import type { GameRenderer,ActiveVfx,FloatingText } from './renderer';
 
+const MAX_ACTIVE_VFX=128, MAX_FLOATING_TEXTS=96;
+export function vfxRenderMargin(v:ActiveVfx):number{
+  // Garen's sword is authored above the hit footprint, including in fallback.
+  return v.visual==='garen_r'?Math.max(115,v.radius+45):v.radius+45;
+}
+
 export function handleVfxEvent(owner: GameRenderer, eff: VfxEvent): void {
     // The authoritative flurry is already a moving hero_aa projectile.
     if(eff.kind==='hero_line'&&eff.visual==='ashe_q')return;
@@ -33,9 +39,17 @@ export function handleVfxEvent(owner: GameRenderer, eff: VfxEvent): void {
         size = 16;
         maxLife = 1.05;
       }
+      if(owner.floatingTexts.length>=MAX_FLOATING_TEXTS)owner.floatingTexts.shift();
+      // Successive hits at the same target stay legible rather than stacking
+      // identical glyphs at the exact same origin. Placement is cosmetic.
+      let y=eff.y;
+      for(let slot=0;slot<5;slot++){
+        if(!owner.floatingTexts.some(f=>Math.abs(f.x-eff.x)<28&&Math.abs(f.y-y)<Math.max(f.size,size)))break;
+        y-=size+2;
+      }
       owner.floatingTexts.push({
         x: eff.x,
-        y: eff.y,
+        y,
         text: (eff.text??'')+(eff.critical?'!':''),
         color,
         life: maxLife,
@@ -67,6 +81,11 @@ export function handleVfxEvent(owner: GameRenderer, eff: VfxEvent): void {
       level_up: 0.85,
     };
     const maxLife = eff.duration??durMap[eff.kind]??0.35;
+    if(owner.activeVfx.length>=MAX_ACTIVE_VFX){
+      const expendable=owner.activeVfx.findIndex(v=>!v.telegraph);
+      if(expendable<0&&!eff.telegraph)return;
+      owner.activeVfx.splice(Math.max(0,expendable),1);
+    }
     owner.activeVfx.push({
       kind: eff.kind,
       visual:eff.visual,
@@ -125,11 +144,11 @@ export function advanceEffects(owner:GameRenderer,dt:number):void{
 export function drawVfx(owner: GameRenderer, ctx: CanvasRenderingContext2D,view?:WorldViewport,native?:ReadonlySet<ActiveVfx>): void {
     for (let i = owner.activeVfx.length - 1; i >= 0; i--) {
       const v = owner.activeVfx[i];if(native?.has(v))continue;
-      if(view&&!segmentInView(view,v.x,v.y,v.x2??v.x,v.y2??v.y,v.radius+45))continue;
+      if(view&&!segmentInView(view,v.x,v.y,v.x2??v.x,v.y2??v.y,vfxRenderMargin(v)))continue;
       // Keep lifetime accurate offscreen; skip expensive themed rendering outside the viewport.
       if(owner.viewW>0&&owner.viewH>0&&owner.zoom>0){
         const left=-owner.renderOriginX,right=left+owner.viewW/owner.zoom,top=-owner.renderOriginY,bottom=top+owner.viewH/owner.zoom;
-        const margin=v.radius+12;
+        const margin=vfxRenderMargin(v);
         if(Math.max(v.x,v.x2??v.x)+margin<left||Math.min(v.x,v.x2??v.x)-margin>right||
            Math.max(v.y,v.y2??v.y)+margin<top||Math.min(v.y,v.y2??v.y)-margin>bottom)continue;
       }

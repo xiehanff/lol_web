@@ -1,3 +1,4 @@
+import {markPositionDiscontinuity} from './positionDiscontinuity.js';
 import maokai from './config/maokai.json' with { type:'json' };
 import {applyCC,applyDamage,resetBasicAttack} from './combat.js';
 import { BUSHES, BRIDGE_LEFT, BRIDGE_RIGHT, BRIDGE_TOP, BRIDGE_BOTTOM, LANE_Y } from './constants.js';
@@ -38,13 +39,14 @@ function twist(room:GameRoomContext,p:PlayerEntity,targetId:string|undefined,ran
   if(p.rootRemaining>0||p.cooldowns.W>0||p.mp<W.mana)return false;
   const target=enemyTarget(room,p,targetId,W.range,'W');
   if(!target||!beginCast(p,'W',W.mana,W.cd[rank]))return false;
+  markPositionDiscontinuity(p);
   const state=p.heroState;
   dashToTarget(room,p,target,W.dashSpeed,t=>{
     if(!p.alive||p.heroState!==state||!t.alive||t.team===p.team)return;
     applyDamage(room,p,t,W.damage[rank],'magic','skill');
     if(t.alive)applyCC(room,t,'root',W.rootDuration[rank],0,p.id);
     room.emitEffect({kind:'hero_area',visual:'maokai_w',x:t.x,y:t.y,radius:t.radius,color:TREE});
-  });
+  },true);
   return true;
 }
 
@@ -59,7 +61,7 @@ function throwSapling(room:GameRoomContext,p:PlayerEntity,tx:number,ty:number,ra
     let id:string;
     id=addZone(room,p,{
       x,y,radius:E.triggerRadius,duration:bush?E.bushDuration:E.duration,
-      visual:bush?'maokai_e_bush':'maokai_e_trap',reveal:true,cancelWhenOwnerReset:true,
+      visual:bush?'maokai_e_bush':'maokai_e_trap',visibility:bush?'bush':undefined,reveal:true,cancelWhenOwnerReset:true,
       onTick:dt=>{
         arming=Math.max(0,arming-dt);
         if(arming>0||!enemiesInRadius(room,p,x,y,E.triggerRadius).length)return;
@@ -129,7 +131,7 @@ export const maokaiKit:HeroKit={
     }
   },
   requiresMobility(_p,skill){return skill==='W';},
-  untargetable(p){return p.dash?.kind==='hero_dash'&&!!p.dash.targetId;},
+  untargetable(p){return p.dash?.kind==='hero_dash'&&p.dash.untargetable===true;},
   reset(p){p.heroState.sapCooldown=0;},
   tick(_room,p,dt){p.heroState.sapCooldown=Math.max(0,passiveCd(p)-dt);},
   onNearbyCast(_room,p,caster){

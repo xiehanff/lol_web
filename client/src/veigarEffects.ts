@@ -57,11 +57,13 @@ export function drawVeigarProjectile(ctx:CanvasRenderingContext2D,p:SnapshotProj
   ctx.globalAlpha=1;
 
   // A visible, enlarged magical atmosphere surrounding the exact radius.
-  const outer=r*(2.24+.09*Math.sin(a));
+  const outer=r*2.24;
+  // Scale the fixed gradient, rather than bake a new texture on every pulse.
+  ctx.save();const pulse=1+.09/2.24*Math.sin(a);ctx.scale(pulse,pulse);
   const corona=ctx.createRadialGradient(0,0,r*.78,0,0,outer);
   corona.addColorStop(0,'rgba(199,111,249,.52)');corona.addColorStop(.45,'rgba(151,65,235,.27)');
   corona.addColorStop(.76,'rgba(101,48,183,.13)');corona.addColorStop(1,'rgba(113,46,181,0)');
-  disc(ctx,outer,corona);
+  disc(ctx,outer,corona);ctx.restore();
   ctx.save();ctx.rotate(a);
   ring(ctx,r*1.5,'rgba(238,171,255,.52)',Math.max(1,r*.11),.1,Math.PI*.94);
   ring(ctx,r*1.5,'rgba(238,171,255,.52)',Math.max(1,r*.11),Math.PI+ .1,Math.PI*1.94);

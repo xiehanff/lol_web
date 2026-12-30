@@ -5,6 +5,7 @@ import { SoundEngine } from './audio';
 import {PhaserBattleLayers} from './phaserBattleLayers';
 import {battleCameraZoom,cameraScroll} from './renderResolution';
 import {CameraFollow,CameraShake} from './cameraMotion';
+import {minimapPoint} from './minimapLayout';
 import {FxSystem} from './fx/fxSystem';
 import { MapRenderer } from './mapRenderer';
 import {LocalMovementPrediction} from './localMovementPrediction';
@@ -104,6 +105,7 @@ export class GameRenderer {
   activeVfx: ActiveVfx[] = [];
   ripples: ClickRipple[] = [];
   private lastEffectId=0;
+  private effectsSuspended=document.hidden;
   animClock = 0;
   readonly cameraFollow=new CameraFollow();
   readonly cameraShake=new CameraShake();
@@ -151,6 +153,7 @@ export class GameRenderer {
   }
 
   addRipple(wx: number, wy: number, kind: 'move' | 'attack'): void {
+    if(this.ripples.length>=32)this.ripples.shift();
     this.ripples.push({
       x: wx,
       y: wy,
@@ -171,12 +174,11 @@ export class GameRenderer {
     this.clampCamera();this.applyCamera();
   }
 
-  panCameraByMinimap(sx: number, sy: number): boolean {
+  panCameraByMinimap(sx: number, sy: number,dragging=false): boolean {
     if (!this.map) return false;
     const r = this.minimapRect;
-    if (r.w <= 0 || r.h <= 0 || sx < r.x || sx > r.x + r.w || sy < r.y || sy > r.y + r.h) return false;
-    const rx = (sx - r.x) / r.w;
-    const ry = (sy - r.y) / r.h;
+    const point=minimapPoint(r,sx,sy,dragging);if(!point)return false;
+    const {x:rx,y:ry}=point;
     this.camLocked = false;this.cameraFollow.reset();
     this.camX = rx * this.map.worldW - this.viewW / this.zoom / 2;
     this.camY = ry * this.map.worldH - this.viewH / this.zoom / 2;
@@ -204,14 +206,21 @@ export class GameRenderer {
     this.interp.clear();this.positionInterpolator=new PositionInterpolator();this.projectilePlayback.reset();
     this.lastEffectId=0;this.localPrediction.reset();this.activeVfx=[];this.floatingTexts=[];this.ripples=[];
     this.aimedSkill=null;this.hoveredSkill=null;this.hoveredEnemyId=null;this.attackMoveMode=false;
-    this.cameraShake.reset();this.cameraFollow.reset();
-    this.layers.begin(-this.renderOriginX,-this.renderOriginY,this.zoom,this.rasterDensity);
-    this.layers.finish();
+    this.cameraShake.reset();this.cameraFollow.reset();this.audio.reset();
+    this.layers.reset();
   }
 
   getLocalPlayer(): SnapshotPlayer | null {
     if (!this.snapshot || !this.localPlayerId) return null;
     return this.snapshot.players.find((p) => p.id === this.localPlayerId) ?? null;
+  }
+
+  setSuspended(hidden:boolean):void{
+    if(hidden===this.effectsSuspended)return;
+    this.effectsSuspended=hidden;this.fx.setSuspended(hidden);this.audio.setSuspended(hidden);
+    // Consume event IDs while hidden, but never replay transient VFX on return.
+    this.activeVfx.length=this.floatingTexts.length=this.ripples.length=0;this.cameraShake.reset();
+    if(!hidden)this.resumePlayback();
   }
 
   resumePlayback():void{
@@ -257,7 +266,8 @@ export class GameRenderer {
     // Both regular frames and fallback event packets use the same sequence.
     for(const eff of effects){
       if(eff.id<=this.lastEffectId)continue;
-      this.lastEffectId=eff.id;this.fx.queue(eff);this.handleVfxEvent(eff);
+      this.lastEffectId=eff.id;if(this.effectsSuspended||document.hidden)continue;
+      this.fx.queue(eff);this.handleVfxEvent(eff);
     }
   }
 

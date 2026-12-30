@@ -48,7 +48,7 @@ export function updatePlayer(ctx: GameRoom, p: PlayerEntity, dt: number): void {
     tickDurableCombatCooldowns(p,dt);
     // Respawn handling
     if (!p.alive) {
-      p.respawnTimer -= dt;
+      p.respawnTimer = Math.max(0,p.respawnTimer-dt);
       if (p.respawnTimer <= 0) {
         const spawn = p.team === 'blue' ? BLUE_FOUNTAIN : RED_FOUNTAIN;
         p.alive = true;
@@ -62,6 +62,7 @@ export function updatePlayer(ctx: GameRoom, p: PlayerEntity, dt: number): void {
         p.hp=p.stats.maxHp;
         p.mp=resourceTypeOf(p.championId)==='rage'?0:p.stats.maxMp;
         restoreReadyMalphiteShield(p);
+        if(p.championId==='malphite')computeStats(p,ctx);
       }
       return;
     }
@@ -259,7 +260,7 @@ export function updatePlayer(ctx: GameRoom, p: PlayerEntity, dt: number): void {
           ctx.firePlayerAutoAttack(p, tgt, p.aaEmpoweredSnapshot);
         }
       }
-      p.anim = 'attack';
+      if(p.alive)p.anim = 'attack';
       return;
     }
 

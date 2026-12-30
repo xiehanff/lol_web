@@ -7,17 +7,17 @@ export function drawJinxWGuide(ctx:CanvasRenderingContext2D,p:SnapshotPlayer,ip:
   const w=p.skills.W;
   if(p.championId!=='jinx'||!p.alive||!w.active||(w.activeTimer??0)<=0||w.aimAngle===undefined||!w.geometry?.range)return;
   const segment=aimedMuzzleSegment('jinx','jinx_w',ip.x,ip.y,w.aimAngle,w.geometry.range,w.aimDistance??w.geometry.range);
-  const dx=segment.end.x-segment.start.x,dy=segment.end.y-segment.start.y,range=Math.hypot(dx,dy);
-  ctx.save();ctx.translate(segment.start.x,segment.start.y);ctx.rotate(Math.atan2(dy,dx));
-  ctx.strokeStyle='rgba(214,76,154,.44)';ctx.lineWidth=5;
-  ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(range,0);ctx.stroke();
-  ctx.strokeStyle='#ff84ca';ctx.lineWidth=1.8;
-  ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(range,0);ctx.stroke();
-  // Moving laser ticks are decorative, and remain inside the locked line.
-  ctx.strokeStyle='#df8eff';ctx.lineWidth=1.4;ctx.setLineDash([12,28]);ctx.lineDashOffset=-clock*96;
-  ctx.beginPath();ctx.moveTo(0,-2.5);ctx.lineTo(range,-2.5);ctx.moveTo(0,2.5);ctx.lineTo(range,2.5);ctx.stroke();ctx.setLineDash([]);
+  const points=segment.points;
+  const path=()=>{ctx.beginPath();ctx.moveTo(points[0].x,points[0].y);for(let i=1;i<points.length;i++)ctx.lineTo(points[i].x,points[i].y);};
+  ctx.save();ctx.strokeStyle='rgba(214,76,154,.44)';ctx.lineWidth=5;path();ctx.stroke();
+  ctx.strokeStyle='#ff84ca';ctx.lineWidth=1.8;path();ctx.stroke();
+  // The guide shares the trajectory including its tiny post-cursor transition.
+  ctx.strokeStyle='#df8eff';ctx.lineWidth=1.4;ctx.setLineDash([12,28]);ctx.lineDashOffset=-clock*96;path();ctx.stroke();ctx.setLineDash([]);
+  const end=segment.end;let previous=segment.start;
+  for(let i=points.length-2;i>=0;i--)if(Math.hypot(end.x-points[i].x,end.y-points[i].y)>1e-6){previous=points[i];break;}
+  const length=Math.max(1e-6,Math.hypot(end.x-previous.x,end.y-previous.y)),nx=(previous.y-end.y)*5/length,ny=(end.x-previous.x)*5/length;
   ctx.strokeStyle='#ffd2f0';ctx.lineWidth=1.5;
-  ctx.beginPath();ctx.moveTo(range,-5);ctx.lineTo(range,5);ctx.stroke();
+  ctx.beginPath();ctx.moveTo(end.x-nx,end.y-ny);ctx.lineTo(end.x+nx,end.y+ny);ctx.stroke();
   ctx.restore();
 }
 

@@ -1,7 +1,7 @@
 import type Phaser from 'phaser';
 import type {GameRenderer} from './renderer';
 import type {MapConfig,SnapshotMessage} from './protocol';
-import {minimapLayout} from './minimapLayout';
+import {minimapLayout,minimapViewport} from './minimapLayout';
 
 type Layout=ReturnType<typeof minimapLayout>;
 const rgb=(hex:string)=>Number.parseInt(hex.slice(1),16);
@@ -22,7 +22,7 @@ export class PhaserMinimap{
   private seen=false;
   constructor(scene:Phaser.Scene){
     this.background=scene.add.graphics();this.markers=scene.add.graphics();this.viewport=scene.add.graphics();
-    this.container=scene.add.container(0,0,[this.background,this.markers,this.viewport]).setDepth(10000.9).setVisible(false);
+    this.container=scene.add.container(0,0,[this.background,this.markers,this.viewport]).setDepth(20000).setVisible(false);
   }
   begin():void{this.seen=false;}
   draw(owner:GameRenderer):void{
@@ -38,7 +38,7 @@ export class PhaserMinimap{
     if(changed||snapshot!==this.snapshot||owner.localPlayerId!==this.localId){
       this.drawMarkers(snapshot,l,owner.localPlayerId);this.snapshot=snapshot;this.localId=owner.localPlayerId;
     }
-    const x=owner.camX*l.sx,y=owner.camY*l.sy,w=owner.viewW/owner.zoom*l.sx,h=owner.viewH/owner.zoom*l.sy;
+    const {x,y,w,h}=minimapViewport(l,owner.camX,owner.camY,owner.viewW/owner.zoom,owner.viewH/owner.zoom);
     const viewKey=[x,y,w,h].join(':');
     if(changed||viewKey!==this.viewKey){this.viewport.clear().lineStyle(1.2,0xffffff).strokeRect(x,y,w,h);this.viewKey=viewKey;}
   }

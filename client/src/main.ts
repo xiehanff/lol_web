@@ -11,6 +11,7 @@ import { HudManager } from './hud';
 import { LobbyManager } from './hudLobby';
 import { InputController } from './input';
 import { DevPanel } from './devPanel';
+import { LeaveRoomDialog } from './leaveRoomDialog';
 import { NetworkClient } from './network';
 import { GameRenderer } from './renderer';
 import './style.css';
@@ -54,6 +55,7 @@ function bootBattle(scene:Phaser.Scene){
   let artLab:ArtLabSession|undefined;
   let input!:InputController,hud!:HudManager,training!:DevPanel,lobby!:LobbyManager;
   let leavePending=false,detailRoster='';
+  const leaveDialog=new LeaveRoomDialog();
   let detailTimer:ReturnType<typeof setTimeout>|undefined;
   const prepareRoster=(visible:ChampionId[]=[])=>{
     const members=lobby.room?.members??[],self=members.find(m=>m.guestId===lobby.guestId);
@@ -63,7 +65,7 @@ function bootBattle(scene:Phaser.Scene){
   };
 
   const resetBattle=()=>{
-    leavePending=false;detailRoster='';clearTimeout(detailTimer);clearBattleSpriteWarmup();void syncHeroDetails([]);training.reset();input.resetSession();renderer.resetSession();hud.leaveGame();lobby.show();
+    leaveDialog.cancel();leavePending=false;detailRoster='';clearTimeout(detailTimer);clearBattleSpriteWarmup();training.reset();input.resetSession();renderer.resetSession();void syncHeroDetails([]);hud.leaveGame();lobby.show();
   };
   const net=new NetworkClient({
     onStatus(status){
@@ -145,29 +147,32 @@ function bootBattle(scene:Phaser.Scene){
   });
   hud=new HudManager(hudRoot,{
     onSkillClick:skill=>input.clickSkill(skill),
-    onLevelUp:skill=>net.send({type:'level_up',skill}),
+    onLevelUp:skill=>{if(renderer.snapshot?.matchState==='playing')net.send({type:'level_up',skill});},
     onHoverSkillRange:skill=>{renderer.hoveredSkill=skill;},
     onToggleMute:()=>{audio.muted=!audio.muted;hud.setMuted(audio.muted);},
     onToggleCamLock:()=>{renderer.camLocked=!renderer.camLocked;hud.setCamLocked(renderer.camLocked);},
     onRematch:()=>net.send({type:'rematch'}),
-    onLeaveRoom:()=>{
-      if(!input.inGame||!net.connected||leavePending)return;
+    onLeaveRoom:async()=>{
+      if(!input.inGame||!net.connected||leavePending||leaveDialog.open)return;
+      const roomId=lobby.room?.id;
       const host=lobby.room?.hostId===lobby.guestId;
-      const ended=lobby.room?.status==='ended';
-      if(!window.confirm(lobby.room?.training?'退出训练将结束本次练习，确定返回大厅？':ended?'本局已结束，确定返回大厅？':host?'房主退出后，仍有参战玩家则转移房主，无人参战则解散房间。确定退出？':'返回大厅后，本局英雄和成长将保留，英雄仍可能受到攻击。确定退出？'))return;
+      const ended=renderer.snapshot?.matchState==='ended'||lobby.room?.status==='ended';
+      if(!await leaveDialog.confirm(lobby.room?.training?'退出训练将结束本次练习，确定返回大厅？':ended?'本局已结束，确定返回大厅？':host?'房主退出后，仍有参战玩家则转移房主，无人参战则解散房间。确定退出？':'返回大厅后，本局英雄和成长将保留，英雄仍可能受到攻击。确定退出？'))return;
+      if(!input.inGame||!net.connected||leavePending||lobby.room?.id!==roomId)return;
       leavePending=true;net.send({type:'room_leave'});
     },
   });
   lobby=new LobbyManager(hudRoot,defaultWsUrl,msg=>net.send(msg),url=>net.connect(url));
   const focus=()=>net.performance.observeFocus();
-  const visibility=()=>{hud.resetFps();net.performance.observeVisibility(document.hidden);renderer.fx.setSuspended(document.hidden);if(!document.hidden)renderer.resumePlayback();};
+  const visibility=()=>{hud.resetFps();net.performance.observeVisibility(document.hidden);renderer.setSuspended(document.hidden);};
   window.addEventListener('focus',focus);window.addEventListener('blur',focus);
   document.addEventListener('visibilitychange',visibility);
   scene.events.once('shutdown',()=>{
     window.removeEventListener('focus',focus);window.removeEventListener('blur',focus);
     document.removeEventListener('visibilitychange',visibility);
-    clearTimeout(detailTimer);hud.destroy();lobby.destroy();training.destroy();renderer.fx.reset();renderer.mapRenderer.dispose();net.disconnect();
+    clearTimeout(detailTimer);leaveDialog.cancel();hud.destroy();lobby.destroy();training.destroy();renderer.fx.reset();renderer.mapRenderer.dispose();net.disconnect();
   });
+  renderer.setSuspended(document.hidden);
   net.connect(defaultWsUrl);
   return {renderer,input,net,hud};
 }

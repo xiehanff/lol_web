@@ -5,6 +5,7 @@ import {sendPacket} from './socketDelivery.js';
 import {hasLeeQMark} from './leesinSkills.js';
 import {hasSummonerMark} from './summonerSpells.js';
 import {isUntargetable} from './heroKits.js';
+import {bushVisibleToTeam,canTurretTarget} from './worldVisibility.js';
 import {tagEffect,type EffectScope} from './effectVisibility.js';
 import { WebSocket } from 'ws';
 import {hasScoutVision,updateAbilityRuntime} from './heroRuntime.js';
@@ -16,7 +17,6 @@ import {
   computeStats
 } from './combat.js';
 import {
-  BUSHES,
   DT,
   MINION_FIRST_WAVE,
   MINION_WAVE_INTERVAL,
@@ -147,31 +147,18 @@ export class GameRoom implements GameRoomContext {
     if (target.invisibleRemaining > 0) return false; // Vayne R+Q invisibility
     if (target.bushRevealTimer > 0 || hasScoutVision(this,target,viewerTeam)) return true;
 
-    // Check if any alive allied champion is in the same bush
-    const bush = BUSHES.find(
-      (b) => target.x >= b.x && target.x <= b.x + b.w && target.y >= b.y && target.y <= b.y + b.h
-    );
-    if (!bush) return true;
-    for (const ally of this.players.values()) {
-      if (!ally.joined || !ally.alive || ally.team !== viewerTeam) continue;
-      if (ally.x >= bush.x && ally.x <= bush.x + bush.w && ally.y >= bush.y && ally.y <= bush.y + bush.h) {
-        return true;
-      }
-    }
-    return false;
+    return bushVisibleToTeam(this,target,viewerTeam);
   }
 
   switchTurretAggro(attacker: PlayerEntity, victim: PlayerEntity): void {
     for (const s of this.structures.values()) {
-      if (!s.alive || s.structureType !== 'turret' || s.team !== victim.team) continue;
-      if (
-        Math.hypot(attacker.x - s.x, attacker.y - s.y) <= s.range + attacker.radius &&
-        Math.hypot(victim.x - s.x, victim.y - s.y) <= s.range + victim.radius + 80
-      ) {
-        if (s.targetId !== attacker.id) {
-          s.targetId = attacker.id;
-        }
-      }
+      if (s.team !== victim.team || !canTurretTarget(s,attacker)) continue;
+      if (Math.hypot(victim.x - s.x, victim.y - s.y)>s.range+victim.radius+80)continue;
+      const current=s.targetId?this.getUnit(s.targetId):null;
+      // Aggro from champion damage supersedes minions, never a living valid
+      // champion already tanking this tower (alternating damage must not reset ramp).
+      if(current?.kind==='player'&&canTurretTarget(s,current))continue;
+      if(s.targetId!==attacker.id){s.targetId=attacker.id;s.rampTargetId=null;s.rampStacks=0;}
     }
   }
 

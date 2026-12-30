@@ -1,3 +1,4 @@
+import {markPositionDiscontinuity} from './positionDiscontinuity.js';
 import {clearAsSlows,clearSlows} from './timedEffects.js';
 import config from './config/masteryi.json' with {type:'json'};
 import {applyDamage,applyAttackBonusDamage,applyHeal,resetBasicAttack} from './combat.js';
@@ -12,7 +13,7 @@ const n=(p:PlayerEntity,key:string)=>p.heroState[key]??0;
 const down=(p:PlayerEntity,key:string,dt:number)=>p.heroState[key]=Math.max(0,n(p,key)-dt);
 const activeQ=(p:PlayerEntity)=>p.alive&&n(p,'yiQ')>0;
 const activeW=(p:PlayerEntity)=>p.alive&&n(p,'yiW')>0;
-const activeR=(p:PlayerEntity)=>p.alive&&n(p,'yiR')>0;
+const activeR=(p:PlayerEntity)=>p.alive&&p.ranks.R>0&&n(p,'yiR')>0;
 interface AlphaStrike {primary:CombatUnit;targets:CombatUnit[];hits:Map<string,number>;next:number;amount:number;startX:number;startY:number;}
 const strikes=new WeakMap<PlayerEntity,AlphaStrike>();
 
@@ -35,7 +36,7 @@ function finishQ(room:GameRoomContext,p:PlayerEntity,state:AlphaStrike):void {
     const aim=direction({x:state.startX,y:state.startY,facing:p.facing},t.x,t.y);
     const gap=p.radius+t.radius;
     const pos=clampToBridge(room,t.x-aim.dx*gap,t.y-aim.dy*gap,p.radius);
-    p.x=pos.x;p.y=pos.y;p.facing=aim.angle;
+    markPositionDiscontinuity(p);p.x=pos.x;p.y=pos.y;p.facing=aim.angle;
   }
   p.heroState.yiQ=0;strikes.delete(p);p.anim='idle';p.animTimer=0;
 }
@@ -54,7 +55,7 @@ function alphaHit(room:GameRoomContext,p:PlayerEntity,state:AlphaStrike):void {
 }
 function startQ(room:GameRoomContext,p:PlayerEntity,rank:number,targetId?:string):boolean {
   if(p.cooldowns.Q>0||p.mp<Q.mana[rank])return false;
-  const target=enemyTarget(room,p,targetId,Q.range,'Q');
+  const target=enemyTarget(room,p,targetId,Q.range,'Q',!activeW(p));
   if(!target||!beginCast(p,'Q',Q.mana[rank],Q.cd[rank],Q.duration))return false;
   // One reset on accepted cast. The untargetable channel gates all ordinary
   // attacks so the timer stays ready until Alpha Strike actually ends.
@@ -90,6 +91,7 @@ export const masteryiKit:HeroKit={
   tick(room,p,dt){
     if(down(p,'yiPRemaining',dt)<=0)p.heroState.yiP=0;
     down(p,'yiE',dt);down(p,'yiR',dt);
+    if(p.ranks.R<=0)p.heroState.yiR=0;
     if(activeR(p))clearSlow(p);
     tickQ(room,p,dt);
     if(activeW(p)){

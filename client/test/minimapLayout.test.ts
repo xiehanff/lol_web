@@ -11,3 +11,12 @@ test('native and canvas share logical layout at desktop, 4K and narrow sizes',()
     assert.equal(l.sx*map.worldW,l.w);assert.equal(l.sy*map.worldH,l.h);
   }
 });
+
+test('viewport clips to actual map and drag clamps outside the hit box',async()=>{
+  const {minimapViewport,minimapPoint}=await import('../src/minimapLayout.ts');
+  const l=minimapLayout(map,800,600);
+  assert.deepEqual(minimapViewport(l,-20,-80,8000,1500),{x:0,y:0,w:l.w,h:l.h});
+  assert.equal(minimapPoint(l,l.x-5,l.y-5),null);
+  assert.deepEqual(minimapPoint(l,l.x-100,l.y+l.h+300,true),{x:0,y:1});
+  assert.deepEqual(minimapPoint(l,l.x+l.w,l.y),{x:1,y:0});
+});

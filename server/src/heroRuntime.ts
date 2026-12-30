@@ -1,3 +1,4 @@
+import {bushVisibleToTeam} from './worldVisibility.js';
 import {captureFollowEpoch,withFollowEpoch} from './skillFollow.js';
 import type { GameRoomContext, PlayerEntity, CombatUnit, MinionEntity } from './types.js';
 import type { SkillKey, Team, ProjectileLaunch, SnapshotProjectile } from './protocol.js';
@@ -7,7 +8,7 @@ import {COMBAT_TUNING} from './champions.js';
 import {isUntargetable} from './heroKits.js';
 import { applyCC } from './combat.js';
 import { startKnockback } from './skillDashes.js';
-import {projectileForTeam,projectileLaunch,inheritLaunchVisibility,recordProjectileEnd} from './projectileTimeline.js';
+import {projectileForTeam,projectileLaunch,inheritLaunchVisibility,protectLaunchVisibility,recordProjectileEnd} from './projectileTimeline.js';
 import {emitBraumBlock,findBraumIntercept,withProjectileDirection} from './braumDefense.js';
 
 export function beginCast(p:PlayerEntity,skill:SkillKey,mana:number,cd:number,castSeconds=0):boolean{
@@ -24,10 +25,11 @@ export function direction(p:{x:number;y:number;facing?:number},tx:number,ty:numb
   const angle=length>.001?Math.atan2(ty-p.y,tx-p.x):p.facing??0;
   return{dx:Math.cos(angle),dy:Math.sin(angle),angle};
 }
-export function enemyTarget(room:GameRoomContext,p:PlayerEntity,targetId:string|undefined,range:number,skill:SkillKey):CombatUnit|null{
+export function enemyTarget(room:GameRoomContext,p:PlayerEntity,targetId:string|undefined,range:number,skill:SkillKey,queueOutOfRange=true):CombatUnit|null{
   const t=targetId?room.getUnit(targetId):null;
   if(!t||!t.alive||t.team===p.team||t.kind==='structure'||(t.kind==='player'&&!room.isEnemyVisibleToTeam(t,p.team)))return null;
   if(Math.hypot(t.x-p.x,t.y-p.y)>range+t.radius){
+    if(!queueOutOfRange)return null;
     p.pendingCast={skill,targetId:t.id};p.moveTarget={x:t.x,y:t.y};p.attackTargetId=null;p.attackMoveTarget=null;p.aaWindup=0;p.aaWindupTargetId=null;
     return null;
   }
@@ -87,13 +89,14 @@ export function dashToPoint(room:GameRoomContext,p:PlayerEntity,tx:number,ty:num
   p.facing=d.angle;p.anim='dash';return true;
 }
 
-export function dashToTarget(room:GameRoomContext,p:PlayerEntity,target:CombatUnit,speed:number,onArrive:(target:CombatUnit)=>void):void{
+export function dashToTarget(room:GameRoomContext,p:PlayerEntity,target:CombatUnit,speed:number,onArrive:(target:CombatUnit)=>void,untargetable=false):void{
   const d=direction(p,target.x,target.y);const distance=Math.max(0,Math.hypot(target.x-p.x,target.y-p.y)-p.radius-target.radius);
-  if(distance<=0){onArrive(target);return;}
-  p.moveTarget=null;p.attackMoveTarget=null;p.pendingCast=null;p.attackTargetId=p.team===target.team?null:target.id;p.aaWindup=0;p.aaWindupTargetId=null;
+  p.moveTarget=null;p.attackMoveTarget=null;p.pendingCast=null;p.attackTargetId=p.team===target.team?null:target.id;p.aaWindup=0;p.aaWindupTargetId=null;p.aaEmpoweredSnapshot=false;
+  p.facing=d.angle;
+  if(distance<=0){p.anim='idle';onArrive(target);return;}
   p.dash={kind:'hero_dash',startX:p.x,startY:p.y,targetX:target.x,targetY:target.y,
-    dirX:d.dx,dirY:d.dy,maxDist:distance,traveled:0,speed,elapsed:0,maxDuration:distance/speed+COMBAT_TUNING.heroDashTimeGrace,targetId:target.id,onArrive};
-  p.facing=d.angle;p.anim='dash';
+    dirX:d.dx,dirY:d.dy,maxDist:distance,traveled:0,speed,elapsed:0,maxDuration:distance/speed+COMBAT_TUNING.heroDashTimeGrace,targetId:target.id,onArrive,untargetable};
+  p.anim='dash';
 }
 export interface LineVisualEnd{launch:ProjectileLaunch;visual:string;traveled:number}
 export interface LineOptions{
@@ -107,7 +110,7 @@ interface Shot extends LineOptions{
 }
 export interface ZoneOptions{
   x:number;y:number;radius:number;duration:number;visual:string;
-  onTick?:(dt:number)=>void;onEnd?:()=>void;reveal?:boolean;cancelWhenOwnerReset?:boolean;linkedTargetIds?:string[];armSeconds?:number;
+  onTick?:(dt:number)=>void;onEnd?:()=>void;reveal?:boolean;cancelWhenOwnerReset?:boolean;linkedTargetIds?:string[];armSeconds?:number;visibility?:'owner'|'bush';
 }
 export interface Zone extends ZoneOptions{
   id:string;ownerId:string;team:Team;color:string;remaining:number;ownerState:PlayerEntity['heroState'];
@@ -129,7 +132,8 @@ export function launchLine(room:GameRoomContext,p:PlayerEntity,o:LineOptions):vo
   const epoch=captureFollowEpoch(p);
   const wrapped={...o,wallMargin,onTravel:o.onTravel?(x:number,y:number,traveled:number)=>withFollowEpoch(p,epoch,()=>o.onTravel!(x,y,traveled)):undefined,onHit:o.onHit?(target:CombatUnit,traveled:number)=>withFollowEpoch(p,epoch,()=>o.onHit!(target,traveled)):undefined,onEnd:o.onEnd?(x:number,y:number,source:LineVisualEnd)=>withFollowEpoch(p,epoch,()=>o.onEnd!(x,y,source)):undefined};
   const launch=projectileLaunch(room,x,y,!o.homeToCaster&&Math.hypot(x-p.x,y-p.y)<.01,o.visual==='ashe_w'?p.facing:d.angle,o.range,p.championId,undefined,p,inRuntimeUpdate.has(room));
-  if(launch.fromCaster)launch.aimDistance=o.aimDistance??Math.hypot(o.tx-x,o.ty-y);
+  if(launch.fromCaster||o.homeToCaster)launch.aimDistance=o.aimDistance??Math.hypot(o.tx-x,o.ty-y);
+  if(o.homeToCaster)protectLaunchVisibility(room,launch,p);
   const source=o.returnFrom,previous=source?.launch;
   if(source&&previous?.aimDistance!==undefined&&previous.facing!==undefined&&previous.distance!==undefined){
     launch.returnOrigin={visual:source.visual,facing:previous.facing,distance:previous.distance,aimDistance:previous.aimDistance,traveled:source.traveled};
@@ -164,7 +168,7 @@ export function detonateZone(room:GameRoomContext,p:PlayerEntity,visual:string):
   if(i<0)return false;
   const [z]=r.zones.splice(i,1);z.onEnd?.();return true;
 }
-export function hasScoutVision(room:GameRoomContext,target:PlayerEntity,team:Team):boolean{
+export function hasScoutVision(room:GameRoomContext,target:Pick<PlayerEntity,'x'|'y'|'radius'>,team:Team):boolean{
   const r=runtime(room);
   return r.zones.some(z=>z.reveal&&z.team===team&&Math.hypot(z.x-target.x,z.y-target.y)<=z.radius+target.radius)||r.shots.some(s=>s.revealRadius&&s.team===team&&Math.hypot(s.x-target.x,s.y-target.y)<=s.revealRadius+target.radius);
 }
@@ -245,7 +249,14 @@ export function abilitySnapshot(room:GameRoomContext,viewerTeam:Team){
   const r=runtime(room),ended=room.matchState==='ended';
   return{
     projectiles:r.shots.map(s=>projectileForTeam(shotSnapshot(s),viewerTeam,ended)),
-    zones:r.zones.filter(z=>!z.reveal||z.team===viewerTeam||z.visual!=='ashe_vision').map(z=>({id:z.id,ownerId:z.ownerId,team:z.team,visual:z.visual,color:z.color,x:z.x,y:z.y,radius:z.radius,remaining:z.remaining,duration:z.duration,...(z.armSeconds===undefined?{}:{armed:z.duration-z.remaining+1e-8>=z.armSeconds}),linkedTargetIds:z.linkedTargetIds?.filter(id=>{const t=room.getUnit(id);return t?.alive&&(t.kind!=='player'||room.isEnemyVisibleToTeam(t,viewerTeam,true));})}))
+    zones:r.zones.filter(z=>{
+      if(z.team===viewerTeam)return true;
+      if(z.reveal&&z.visual==='ashe_vision')return false;
+      if(ended)return true;
+      if(z.visibility==='owner'){const owner=room.players.get(z.ownerId);return !!owner&&room.isEnemyVisibleToTeam(owner,viewerTeam,true);}
+      if(z.visibility==='bush'){const point={x:z.x,y:z.y,radius:0};return bushVisibleToTeam(room,point,viewerTeam)||hasScoutVision(room,point,viewerTeam);}
+      return true;
+    }).map(z=>({id:z.id,ownerId:z.ownerId,team:z.team,visual:z.visual,color:z.color,x:z.x,y:z.y,radius:z.radius,remaining:z.remaining,duration:z.duration,...(z.armSeconds===undefined?{}:{armed:z.duration-z.remaining+1e-8>=z.armSeconds}),linkedTargetIds:z.linkedTargetIds?.filter(id=>{const t=room.getUnit(id);return t?.alive&&(t.kind!=='player'||room.isEnemyVisibleToTeam(t,viewerTeam,true));})}))
   };
 }
 export function summonTibbers(room:GameRoomContext,p:PlayerEntity,o:{x:number;y:number;duration:number;hp:number;radius:number;ad:number;armor:number;mr:number;range:number;as:number;ms:number;auraRadius:number;auraDps:number}):void{

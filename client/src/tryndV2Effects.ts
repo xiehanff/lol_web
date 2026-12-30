@@ -22,7 +22,7 @@ export function drawTryndV2Burst(ctx:CanvasRenderingContext2D,v:ActiveVfx,progre
    softDisc(ctx,0,0,r,GOLD,.2);
  }else{
    const rad=r*(.5+.5*t);if(ult)ring(ctx,r*(.8+.2*t),BLOOD,5);
-   ctx.rotate(t*TAU);for(let i=0;i<4;i++){const a=i*TAU/4;ring(ctx,rad,a%2?GOLD:BLOOD,6,a,a+.9);ring(ctx,rad-2,WHITE,1.4,a,a+.7);spark(ctx,Math.cos(a)*rad,Math.sin(a)*rad,GOLD,2);}
+   ctx.rotate(t*TAU);for(let i=0;i<4;i++){const a=i*TAU/4;ring(ctx,rad,i%2?GOLD:BLOOD,6,a,a+.9);ring(ctx,rad-2,WHITE,1.4,a,a+.7);spark(ctx,Math.cos(a)*rad,Math.sin(a)*rad,GOLD,2);}
  }
  ctx.restore();return true;
 }

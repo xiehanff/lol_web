@@ -30,7 +30,8 @@ export interface ActiveDash {
   maxDist: number;
   traveled: number;
   sourceId?: string;
-  targetId?: string; // For Vi R
+  targetId?: string; // For targeted dashes
+  untargetable?: boolean; // Explicitly granted by the originating skill
   resumeAttackTargetId?: string; // Direct attack after Vayne Q, only if still in range
   chargeRatio?: number; // For Vi Q
   wallSlamPending?: boolean; // For Vayne E knockback

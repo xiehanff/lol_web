@@ -155,3 +155,21 @@
   .portrait-canvas { width: 46px; height: 46px; }
   .top-bar { left: 10px; transform: none; gap: 8px; }
 }
+
+/* Reserve the right-hand map instead of centering the HUD over it. */
+@media (min-width:701px) and (max-width:1050px){
+  .bottom-hud{left:10px;transform:none;max-width:calc(100vw - clamp(180px,21vw,260px) - 34px);}
+}
+@media (max-width:560px){
+  .bottom-hud{bottom:65px;left:50%;transform:translateX(-50%);}
+  .tooltip-box{bottom:193px;}
+}
+.leave-room-dialog{
+  margin:auto;width:min(405px,92vw);max-height:90vh;padding:18px;
+  border:2px solid #8b795a;background:#101d2b;color:var(--text);
+  box-shadow:0 8px 30px #000b;pointer-events:auto;
+}
+.leave-room-dialog::backdrop{background:#0008;}
+.leave-room-dialog strong{color:#ffe19e;}
+.leave-room-dialog p{margin:12px 0;line-height:1.5;font-size:14px;}
+.leave-room-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap;}

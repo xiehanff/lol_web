@@ -69,7 +69,7 @@ export const xinzhaoKit:HeroKit={
     }
     const due=p.heroState.wThrustAt??0;
     if(due>0){
-      if(p.ccHardRemaining>0||p.knockback||p.silenceRemaining>0){
+      if(p.ccHardRemaining>0||p.knockback||p.silenceRemaining>0||p.charm){
         p.heroState.wThrustAt=0;
       }else if(room.time>=due){
         p.heroState.wThrustAt=0;

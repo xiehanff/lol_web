@@ -19,7 +19,7 @@ export function serveFrontend(req:IncomingMessage,res:ServerResponse,root=fronte
   if(file!==base&&!file.startsWith(base+sep)){res.writeHead(403);res.end();return;}
   let size:number;
   try{const stat=statSync(file);if(!stat.isFile())throw Error();size=stat.size;}catch{res.writeHead(404);res.end('Not Found');return;}
-  const cached=path.startsWith('/assets/');
+  const cached=file.startsWith(resolve(base,'assets')+sep);
   res.writeHead(200,{'Content-Type':mime[extname(file)]??'application/octet-stream','Content-Length':size,
     'Cache-Control':cached?'public, max-age=31536000, immutable':'no-cache','X-Content-Type-Options':'nosniff'});
   if(req.method==='HEAD'){res.end();return;}

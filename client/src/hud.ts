@@ -104,7 +104,7 @@ export class HudManager {
     this.mode='lobby';
     this.resetFps();
     this.gameEl.style.display='none';this.gameEl.replaceChildren();
-    this.tooltipEl.style.display='none';this.scoreboardEl.style.display='none';this.endEl.style.display='none';
+    this.tooltipEl.style.display='none';this.scoreboardEl.style.display='none';this.scoreboardEl.replaceChildren();this.endEl.style.display='none';
     this.scoreboardVisible=false;this.helpVisible=false;this.hoveredSkill=null;
     this.cb.onHoverSkillRange(null);
     this.killFeed=[];this.lastHudUpdate=0;this.lastMatchTick=-1;
@@ -298,6 +298,7 @@ export class HudManager {
           <div><strong>Q / W / E / R</strong>：快速施放技能</div>
           <div><strong>D / F</strong>：召唤师技能（按键快速施放）</div>
           <div><strong>Shift + Q/W/E/R/D/F</strong>：预瞄，左键确认，右键取消</div>
+          <div><strong>点击技能图标</strong>：需要目标的技能先预瞄，自身技能直接施放</div>
           <div><strong>蔚 Q</strong>：按下蓄力 / 松开突进 / 轻按短冲</div>
           <div><strong>潘森 Q</strong>：轻按突刺 / 按住蓄力松手投矛</div>
           <div><strong>${upgradeShortcutLabel()}</strong>：升级技能</div>
@@ -347,7 +348,7 @@ export class HudManager {
 
     // Scoreboard
     if (this.scoreboardVisible) {
-      const playersSorted = snap.players.filter(p=>!p.trainingDummy).sort((a, b) => {
+      const playersSorted = (snap.scoreboard?[...snap.scoreboard]:snap.players.filter(p=>!p.trainingDummy)).sort((a, b) => {
         if (a.team !== b.team) return a.team === 'blue' ? -1 : 1;
         return b.kills - a.kills;
       });

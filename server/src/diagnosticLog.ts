@@ -44,38 +44,47 @@ export class DiagnosticLog {
     this.timer.unref();
   }
   async flush():Promise<void>{
-    if(this.writing){await this.writing;return;}
+    // A caller arriving during an append must flush anything queued meanwhile,
+    // not just wait for the previous batch. Concurrent callers recheck state.
+    while(this.writing)await this.writing;
     if(!this.pending.length&&!this.overflow&&!this.dropped)return;
+    if(this.timer){clearTimeout(this.timer);this.timer=undefined;}
     const lines=this.pending;this.pending=[];this.pendingBytes=0;
-    if(this.overflow||this.dropped){
-      lines.unshift(this.line('log_dropped',{overflow:this.overflow,failed:this.dropped},'warn'));this.overflow=0;this.dropped=0;
-    }
+    const overflow=this.overflow,dropped=this.dropped;
+    this.overflow=this.dropped=0;
     this.writing=(async()=>{
       try{
         this.ready??=mkdir(this.directory,{recursive:true}).then(()=>{}).catch(error=>{this.ready=undefined;throw error;});
         await this.ready;
-        const batch=lines.join(''),bytes=Buffer.byteLength(batch);
-        if(this.fileBytes&&this.fileBytes+bytes>this.maxFile){
-          this.fileBytes=0;this.segment++;this.nextPruneAt=0;
+        const notice=overflow||dropped?this.line('log_dropped',{overflow,failed:dropped},'warn'):'';
+        const batch=notice+lines.join(''),bytes=Buffer.byteLength(batch);
+        const rotated=!!this.fileBytes&&this.fileBytes+bytes>this.maxFile;
+        const segment=this.segment+(rotated?1:0);
+        await appendFile(this.segmentPath(segment),batch,{encoding:'utf8',mode:0o600});
+        // Commit rotation only after the new segment was actually written.
+        if(rotated){
+          this.segment=segment;this.fileBytes=0;this.nextPruneAt=0;
           // Retain at most 24 segments per process; don't touch unrelated files.
-          if(this.segment>=MAX_FILES)await unlink(this.segmentPath(this.segment-MAX_FILES)).catch(()=>{});
+          if(segment>=MAX_FILES)await unlink(this.segmentPath(segment-MAX_FILES)).catch(()=>{});
         }
-        await appendFile(this.segmentPath(this.segment),batch,{encoding:'utf8',mode:0o600});
         this.fileBytes+=bytes;this.warned=false;
         if(Date.now()>=this.nextPruneAt){
           this.nextPruneAt=Date.now()+60_000;
           await pruneGameLogs(this.directory).catch(()=>{/* keep logging if retention fails */});
         }
       }catch{
-        this.dropped+=lines.length;
+        this.ready=undefined;this.overflow+=overflow;this.dropped+=dropped+lines.length;
         if(!this.warned){this.warned=true;console.warn('Game diagnostics: log write failed; gameplay continues.');}
       }
     })();
-    try{await this.writing;}finally{this.writing=undefined;if(this.pending.length)this.schedule();}
+    try{await this.writing;}finally{
+      this.writing=undefined;
+      if(this.pending.length||this.overflow||this.dropped)this.schedule();
+    }
   }
   private segmentPath(segment:number):string{return join(this.directory,`${this.prefix}-${String(segment).padStart(3,'0')}.ndjson`);}
   async close():Promise<void>{
     this.closed=true;if(this.timer){clearTimeout(this.timer);this.timer=undefined;}
-    await this.writing;await this.flush();
+    await this.flush();
   }
 }

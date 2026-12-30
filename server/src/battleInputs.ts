@@ -17,7 +17,9 @@ export class BattleInputs {
     const last=entry.pending.at(-1)?.input,queued={input,at:performance.now()};
     // Adjacent aim updates / move destinations within one tick are replaceable.
     // Never coalesce across a cast, stop, attack, or other action.
-    if(last?.type===input.type&&(input.type==='move'||input.type==='cast_aim')){entry.pending[entry.pending.length-1]=queued;entry.coalesced++;}
+    if(last?.type===input.type&&(input.type==='move'||input.type==='cast_aim')&&!(last.seq!==undefined&&input.seq===undefined)){
+      entry.pending[entry.pending.length-1]=queued;entry.coalesced++;
+    }
     else {
       if(entry.pending.length>=MAX_PENDING)return false;
       entry.pending.push(queued);

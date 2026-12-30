@@ -117,7 +117,7 @@ function shackles(room:GameRoomContext,p:PlayerEntity,rank:number):boolean{
   castState.morganaR=R.duration;
   let slowTimer=0;
   addZone(room,p,{
-    x:p.x,y:p.y,radius:R.breakRadius,duration:R.duration,visual:CHAINS,linkedTargetIds:ids,
+    x:p.x,y:p.y,radius:R.breakRadius,duration:R.duration,visual:CHAINS,visibility:'owner',linkedTargetIds:ids,
     cancelWhenOwnerReset:true,
     onTick:dt=>{
       if(!p.alive||p.heroState!==castState)return;

@@ -1,4 +1,5 @@
 import config from './config/veigar.json' with {type:'json'};
+import {positionDiscontinuityEpoch} from './positionDiscontinuity.js';
 import type {HeroKit} from './heroKit.js';
 import type {GameRoomContext,PlayerEntity,CombatUnit} from './types.js';
 import {applyDamage,applyCC} from './combat.js';
@@ -28,18 +29,22 @@ function touchesRim(a:Point,b:Point,center:Point,radius:number,body:number){
   return nearest<=radius+body&&farthest>=Math.max(0,radius-body);
 }
 function castCage(room:GameRoomContext,p:PlayerEntity,pos:Point,r:number){
-  const prev=new Map<string,Point>(),stunned=new Set<string>();
+  let prev=new Map<string,Point&{epoch:number}>();const stunned=new Set<string>();
   const scan=()=>{
+    const next=new Map<string,Point&{epoch:number}>();
     for(const t of room.getTeamUnits(p.team==='blue'?'red':'blue')){
       if(!t.alive||t.kind==='structure')continue;
-      const a=prev.get(t.id)??t;
+      const epoch=t.kind==='player'?positionDiscontinuityEpoch(t):0;
+      const before=prev.get(t.id);
+      const a=before?.epoch===epoch?before:t;
       if(!stunned.has(t.id)&&touchesRim(a,t,pos,E.radius,t.radius+E.edgeWidth)){
         if(applyCC(room,t,'stun',E.stunDuration[r],0,p.id)){
           stunned.add(t.id);if(t.kind==='player')gain(p,P.championHit);
         }
       }
-      prev.set(t.id,{x:t.x,y:t.y});
+      next.set(t.id,{x:t.x,y:t.y,epoch});
     }
+    prev=next; // Removed/dead/untargetable units cannot carry a stale segment across scans.
   };
   scan();
   addZone(room,p,{...pos,radius:E.radius,duration:E.duration,visual:'veigar_e_cage',onTick:scan});

@@ -3,7 +3,8 @@ import type {DevClientMessage} from './clientMessages';
 import type {SnapshotMessage,SnapshotPlayer} from './protocol';
 
 type TrainingState=NonNullable<SnapshotMessage['training']>;
-type Send=(data:DevClientMessage)=>void;
+type Send=(data:DevClientMessage)=>number|undefined;
+type Options=Pick<TrainingState,'noCooldown'|'infiniteResource'>;
 export class DevPanel {
   private root:HTMLElement|null=null;
   private body:HTMLElement|null=null;
@@ -12,6 +13,7 @@ export class DevPanel {
   private placing=false;
   private latest:TrainingState|null=null;
   private lastLevel=-1;
+  private pendingOptions?:Options&{seq:number};
   constructor(private host:HTMLElement,private send:Send){}
   private ensureRoot(){
     if(this.root)return;
@@ -42,11 +44,16 @@ export class DevPanel {
     action('dev-restore',()=>this.command({type:'dev_restore'}));
     action('dev-place',()=>{this.placing=!this.placing;this.updatePlacement();});
     action('dev-clear',()=>{this.command({type:'dev_clear_dummies'});this.cancelPlacement();});
-    const opts=()=>this.command({type:'dev_options',noCooldown:get<HTMLInputElement>('dev-no-cooldown').checked,infiniteResource:get<HTMLInputElement>('dev-infinite-resource').checked});
+    const opts=()=>{
+      const value={noCooldown:get<HTMLInputElement>('dev-no-cooldown').checked,infiniteResource:get<HTMLInputElement>('dev-infinite-resource').checked};
+      const seq=this.command({type:'dev_options',...value});
+      if(seq!==undefined)this.pendingOptions={...value,seq};
+      else if(this.latest)this.paintOptions(this.pendingOptions??this.latest);
+    };
     get('dev-no-cooldown').addEventListener('change',opts);get('dev-infinite-resource').addEventListener('change',opts);
     root.addEventListener('pointerdown',e=>e.stopPropagation());root.addEventListener('contextmenu',e=>e.preventDefault());
   }
-  private command(msg:DevClientMessage){if(this.allowed&&this.inGame&&this.latest)this.send(msg);}
+  private command(msg:DevClientMessage){if(this.allowed&&this.inGame&&this.latest)return this.send(msg);}
   authorize(enabled:boolean,training=false){
     if(enabled)this.ensureRoot();
     this.allowed=enabled&&!!this.root;
@@ -57,7 +64,7 @@ export class DevPanel {
     this.updateVisibility();
   }
   enter(){this.inGame=true;this.updateVisibility();}
-  reset(){this.allowed=false;this.inGame=false;this.latest=null;this.lastLevel=-1;this.cancelPlacement();this.root?.querySelector('#dev-toggle')?.setAttribute('aria-expanded','false');if(this.body)this.body.hidden=true;this.updateVisibility();}
+  reset(){this.allowed=false;this.inGame=false;this.latest=null;this.pendingOptions=undefined;this.lastLevel=-1;this.cancelPlacement();this.root?.querySelector('#dev-toggle')?.setAttribute('aria-expanded','false');if(this.body)this.body.hidden=true;this.updateVisibility();}
   destroy(){this.reset();document.body.classList.remove('dev-placing');this.root?.remove();this.root=null;this.body=null;}
   private updateVisibility(){if(this.root)this.root.hidden=!this.allowed||!this.inGame;}
   private updatePlacement(){
@@ -79,7 +86,11 @@ export class DevPanel {
     set('dev-current-level',String(me.level));set('dev-dummy-count',st.dummies+' / 20');
     const level=this.root.querySelector<HTMLInputElement>('#dev-level')!;
     if(this.lastLevel!==me.level){level.value=String(me.level);this.lastLevel=me.level;}
-    this.root.querySelector<HTMLInputElement>('#dev-no-cooldown')!.checked=st.noCooldown;
-    this.root.querySelector<HTMLInputElement>('#dev-infinite-resource')!.checked=st.infiniteResource;
+    if(this.pendingOptions&&(snapshot.inputAck??0)>=this.pendingOptions.seq)this.pendingOptions=undefined;
+    this.paintOptions(this.pendingOptions??st);
+  }
+  private paintOptions(st:Options){
+    this.root!.querySelector<HTMLInputElement>('#dev-no-cooldown')!.checked=st.noCooldown;
+    this.root!.querySelector<HTMLInputElement>('#dev-infinite-resource')!.checked=st.infiniteResource;
   }
 }

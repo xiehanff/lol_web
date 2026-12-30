@@ -431,3 +431,12 @@ test('fixed faction palette rejects custom tint by ignoring legacy configuration
   assert.equal(ja.themeColor.id,'azure');assert.equal(jb.themeColor.id,'azure');assert.equal(jc.themeColor.id,'crimson');
   assert.equal(ja.themeColor.hex,jb.themeColor.hex);assert.notEqual(ja.themeColor.hex,jc.themeColor.hex);
 });
+
+test('unsupported binary frames consume the same rate-limit budget as text',async t=>{
+ const {lobby,client}=await fixture(t,()=>0);
+ const {c}=await client();
+ const closed=once(c.ws,'close');
+ for(let i=0;i<241;i++)c.ws.send(Buffer.from([1,2,3]));
+ const [code]=await closed;
+ assert.equal(code,1013);assert.equal(lobby.playerCount,0);
+});

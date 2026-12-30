@@ -10,7 +10,7 @@ export const TILE_WORLD=TILE_PX*SCALE;
 export const TILE_VARIANTS=3;
 type Bounds={x:number;y:number;width:number;height:number};
 export type MapTile={index:number;x:number;width:number};
-export type TerrainSprite={key:string;kind:'deck'|'abyss'|'mark'|'rail';x:number;y:number;width:number;height:number;source?:HTMLCanvasElement|ImageBitmap;sourceWidth?:number;bridgeTop?:number;bridgeBottom?:number};
+export type TerrainSprite={key:string;kind:'deck'|'abyss'|'mark'|'rail';x:number;y:number;width:number;height:number;source?:HTMLCanvasElement|ImageBitmap;sourceKey?:string;sourceWidth?:number;bridgeTop?:number;bridgeBottom?:number};
 /** Enumerate only intersecting bands, regardless of world length. */
 export function visibleMapTiles(left:number,right:number,viewLeft:number,viewRight:number):MapTile[]{
   const first=Math.max(0,Math.floor((viewLeft-left)/TILE_WORLD)),last=Math.min(Math.ceil((right-left)/TILE_WORLD)-1,Math.ceil((viewRight-left)/TILE_WORLD)-1);
@@ -62,6 +62,7 @@ function landmarks(map:MapConfig):(()=>Landmark)[]{
 export class MapTiles {
   private bands:(HTMLCanvasElement|ImageBitmap)[]=[];
   private abyss?:HTMLCanvasElement|ImageBitmap;
+  private rail?:HTMLCanvasElement;
   private generation=0;
   private marks:Landmark[]=[];
   prepare(map:MapConfig):(()=>void)[]{
@@ -72,26 +73,27 @@ export class MapTiles {
         if(generation!==this.generation){bitmap.close();return;}set(bitmap);
       },()=>{});
     };
-    return [make(0,true),make(0,false),...Array.from({length:TILE_VARIANTS-1},(_,i)=>make(i+1,true)),...landmarks(map).map(make=>()=>{this.marks.push(make());})];
+    return [()=>{const rail=canvas(6,Math.max(1,Math.ceil((map.bridgeBottom-map.bridgeTop)/SCALE))),ctx=rail.getContext('2d')!;ctx.fillStyle='#3a5262';ctx.fillRect(0,0,6,rail.height);ctx.fillStyle='#7d9aa4';ctx.fillRect(3,0,2,rail.height);this.rail=rail;},make(0,true),make(0,false),...Array.from({length:TILE_VARIANTS-1},(_,i)=>make(i+1,true)),...landmarks(map).map(make=>()=>{this.marks.push(make());})];
   }
   dispose():void{
     this.generation++;for(const band of [...this.bands,this.abyss])if(band&&'close' in band)band.close();
-    this.bands=[];this.marks=[];this.abyss=undefined;
+    this.bands=[];this.marks=[];this.abyss=undefined;this.rail=undefined;
   }
   visibleSprites(map:MapConfig,view:Bounds):TerrainSprite[]{
     const left=view.x,right=view.x+view.width,top=view.y,bottom=view.y+view.height;
     const result:TerrainSprite[]=[];
     const add=(tile:MapTile,deck:boolean)=>{
-      const source=deck?this.bands[tile.index]??this.bands[0]:this.abyss;
-      result.push({key:'tile:'+tile.x,kind:deck?'deck':'abyss',x:tile.x,y:0,width:tile.width,height:map.worldH,source,sourceWidth:tile.width/SCALE,bridgeTop:map.bridgeTop,bridgeBottom:map.bridgeBottom});
+      const index=this.bands[tile.index]?tile.index:0;
+      const source=deck?this.bands[index]:this.abyss;
+      result.push({key:'tile:'+tile.x,kind:deck?'deck':'abyss',x:tile.x,y:0,width:tile.width,height:map.worldH,source,sourceKey:deck?'band:'+index:'abyss',sourceWidth:tile.width/SCALE,bridgeTop:map.bridgeTop,bridgeBottom:map.bridgeBottom});
     };
     for(const tile of visibleMapTiles(0,map.bridgeLeft,left,right))add(tile,false);
     for(const tile of visibleMapTiles(map.bridgeRight,map.worldW,left,right))add(tile,false);
     for(const tile of visibleMapTiles(map.bridgeLeft,map.bridgeRight,left,right))add(tile,true);
     for(const [i,m] of this.marks.entries())if(m.x+m.width>left&&m.x<right&&m.y+m.height>top&&m.y<bottom)
-      result.push({key:'mark:'+i,kind:'mark',x:m.x,y:m.y,width:m.width,height:m.height,source:m.canvas});
+      result.push({key:'mark:'+i,kind:'mark',x:m.x,y:m.y,width:m.width,height:m.height,source:m.canvas,sourceKey:'mark:'+i});
     for(const x of [map.bridgeLeft,map.bridgeRight])if(x>=left-10&&x<=right+10)
-      result.push({key:'rail:'+x,kind:'rail',x:x-3,y:map.bridgeTop,width:6,height:map.bridgeBottom-map.bridgeTop});
+      result.push({key:'rail:'+x,kind:'rail',x:x-3,y:map.bridgeTop,width:6,height:map.bridgeBottom-map.bridgeTop,source:this.rail,sourceKey:'rail'});
     return result;
   }
 }

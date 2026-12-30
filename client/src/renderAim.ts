@@ -1,7 +1,15 @@
-import type {SnapshotPlayer} from './protocol';
+import type {SnapshotPlayer,SnapshotStructure} from './protocol';
 import type {GameRenderer} from './renderer';
 import {drawSkillIndicators} from './skillIndicators';
 import {drawWorldIndicators} from './worldIndicators';
+
+/** Every indicator has an explicit trigger even outside enemy-tower range. */
+export function shouldDrawAim(me:SnapshotPlayer,owner:Pick<GameRenderer,'aimedSkill'|'hoveredSkill'|'attackMoveMode'|'hoveredEnemyId'|'mouseInCanvas'>,structures:SnapshotStructure[]):boolean{
+  return me.alive&&!!(owner.aimedSkill||owner.hoveredSkill||owner.attackMoveMode||
+    owner.mouseInCanvas&&owner.hoveredEnemyId||me.viQCharge?.active||
+    me.championId==='pantheon'&&me.skills.Q.active||me.championId==='leesin'&&me.skills.Q.markedCast||
+    structures.some(t=>t.alive&&t.kind==='turret'&&t.team!==me.team&&Math.hypot(t.x-me.x,t.y-me.y)<=t.range+me.radius+260));
+}
 
 /** Adapt the renderer's current frame to independent indicator modules. */
 export function drawAim(owner:GameRenderer,ctx:CanvasRenderingContext2D,authority:SnapshotPlayer):void{

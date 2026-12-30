@@ -58,7 +58,8 @@ export function muzzleAnchor(id:ChampionId,vx:number,vy:number,projectileId:stri
  * Never change flight geometry after contact is discovered. */
 const RETURNING=new Set(['lux_w_return','ahri_q_return','swain_e_return']);
 const isGroundLanding=(visual:string)=>visual==='ashe_e'||visual==='lux_e_flight'||visual==='maokai_e_flight'||visual.startsWith('syndra_w_')&&visual.endsWith('_throw');
-export function projectileVisualPoint(p:PlaybackProjectile,fallbackId:ChampionId|undefined):PlaybackProjectile{
+export function projectileLaunchFacing(p:PlaybackProjectile):number{return p.launch?.facing??Math.atan2(p.vy,p.vx);}
+export function projectileVisualPoint(p:PlaybackProjectile,fallbackId:ChampionId|undefined,visibleHome?:{x:number;y:number}):PlaybackProjectile{
   const l=p.launch,id=l?.championId??fallbackId,visual=p.visual??p.kind;
   const turret=p.kind==='turret_shot',minion=p.kind==='minion_shot',groundLanding=isGroundLanding(visual);
   if(GROUND_PROJECTILES.has(visual))return p;
@@ -75,32 +76,40 @@ export function projectileVisualPoint(p:PlaybackProjectile,fallbackId:ChampionId
   const delayedAA=p.kind==='hero_aa'&&!l.fromCaster;
   const ricochet=p.kind==='hero_homing'&&!l.fromCaster;
   if(!l.fromCaster&&!returning&&!turret&&!minion&&!delayedAA&&!ricochet)return p;
-  const angle=l.facing??Math.atan2(p.vy,p.vx);
+  const angle=projectileLaunchFacing(p);
   // Server spawns turret shots at s.y - 38; -50 aligns launch with the turret laser at s.y - 88.
   let a=turret?{x:0,y:-50}:minion?{x:Math.cos(angle)*14,y:-15}:(returning||ricochet)?{x:0,y:-40}:muzzleAnchor(id!,Math.cos(angle),Math.sin(angle),p.id,['lucian_r','lucian_p','lucian_aa','missfortune_aa'].includes(visual),visual,p.kind==='hero_aa'?id+'_aa':undefined);
-  // Outbound free-aim line: at the cursor's original distance the offset
-  // is exactly zero, and beyond it the same straight ray continues. Never
-  // clamp t at the cursor, which would bend the projectile at that point.
+  // The visible ray goes straight through the actual cursor, except for
+  // degenerate direction-only clicks inside the muzzle envelope. Beyond
+  // the cursor, a tiny C1 transition aligns back to the authority ray:
+  // a full linear extension would descend below feet and cross dual guns.
   if(p.kind==='hero_skillshot'&&l.fromCaster&&!returning&&!groundLanding&&l.aimDistance!==undefined){
-    const span=visualAimSpan(l.aimDistance,l.distance,a);
-    const speed=Math.hypot(p.vx,p.vy),traveled=Math.hypot(p.x-l.x,p.y-l.y),offset=rayOffset(a,traveled,span);
+    const span=visualAimSpan(l.aimDistance,a),speed=Math.hypot(p.vx,p.vy),traveled=Math.hypot(p.x-l.x,p.y-l.y);
+    const {factor,slope}=rayProjection(traveled,span,l.distance);
     const vx=speed>1e-6?p.vx:Math.cos(angle),vy=speed>1e-6?p.vy:Math.sin(angle);
-    const rate=(speed||1)/span;
-    return {...p,x:p.x+offset.x,y:p.y+offset.y,vx:vx-a.x*rate,vy:vy-a.y*rate};
+    const rate=(speed||1)*slope;
+    return {...p,x:p.x+a.x*factor,y:p.y+a.y*factor,vx:vx+a.x*rate,vy:vy+a.y*rate};
   }
   // A return is launched at the *same visual point* as the outgoing shot
   // ended, including early wall/contact termination. Only relative metadata
   // is needed; server withholds it when the original origin was hidden.
   if(returning&&l.returnOrigin&&id){
     const prior=l.returnOrigin,anchor=muzzleAnchor(id,Math.cos(prior.facing),Math.sin(prior.facing),p.id,false,prior.visual);
-    a=rayOffset(anchor,prior.traveled,visualAimSpan(prior.aimDistance,prior.distance,anchor));
+    const {factor}=rayProjection(prior.traveled,visualAimSpan(prior.aimDistance,anchor),prior.distance);
+    a={x:anchor.x*factor,y:anchor.y*factor};
   }
   const height=l.targetKind==='minion'?-14:l.targetKind==='structure'?-55:-40;
   const b={x:0,y:groundLanding?0:height};
   // Use only the immutable launch range, never the later-discovered impact
   // distance (which would retroactively bend or jump the visible projectile).
-  const span=groundLanding?Math.max(l.distance??Infinity,1):Math.max(l.distance??Infinity,2*Math.hypot(b.x-a.x,b.y-a.y),1);
-  const dx=p.x-l.x,dy=p.y-l.y,traveled=Math.hypot(dx,dy),t=Math.min(1,traveled/span);
+  const dx=p.x-l.x,dy=p.y-l.y,traveled=Math.hypot(dx,dy);
+  // Lux W homes back to a moving caster. Its gameplay maximum travel is a
+  // failsafe, not a visual flight length. Compute blend from the visible
+  // return target when available, otherwise use the initial return distance.
+  const homingReturn=visual==='lux_w_return'&&l.aimDistance!==undefined;
+  const remaining=homingReturn&&visibleHome?Math.hypot(p.x-visibleHome.x,p.y-visibleHome.y):undefined;
+  const span=homingReturn?Math.max(1,remaining===undefined?l.aimDistance!:traveled+remaining):groundLanding?Math.max(l.distance??Infinity,1):Math.max(l.distance??Infinity,2*Math.hypot(b.x-a.x,b.y-a.y),1);
+  const t=Math.min(1,traveled/span);
   const x=p.x+a.x+(b.x-a.x)*t,y=p.y+a.y+(b.y-a.y)*t;
   // Homing shots can turn; project velocity onto the radial launch progress
   // rather than using a line-only orientation correction.
@@ -112,23 +121,29 @@ export function projectileVisualPoint(p:PlaybackProjectile,fallbackId:ChampionId
 }
 
 
-/** Direction-only clicks very near the caster cannot define a stable
- * muzzle-to-cursor ray over the full authoritative range. Clamp only that
- * degenerate case: preserve forward motion and bound the end offset to
- * at most one weapon-anchor length. Ordinary aim points remain exact. */
-export function visualAimSpan(aimDistance:number,range:number|undefined,anchor:{x:number;y:number}):number{
-  return Math.max(1,Number.isFinite(aimDistance)?aimDistance:0,2*Math.hypot(anchor.x,anchor.y),(range??0)/2);
+/** Direction-only clicks inside the muzzle envelope do not define a stable
+ * forward ray. No half-range clamp: medium-distance targets of long skills
+ * retain their actual cursor, even if the skill can fly much farther. */
+export function visualAimSpan(aimDistance:number,anchor:{x:number;y:number}):number{
+  return Math.max(1,Number.isFinite(aimDistance)?aimDistance:0,2*Math.hypot(anchor.x,anchor.y));
+}
+const TAIL_BLEND=24;
+function rayProjection(traveled:number,span:number,range:number|undefined):{factor:number;slope:number}{
+  if(traveled<=span)return {factor:1-traveled/span,slope:-1/span};
+  const length=Math.min(TAIL_BLEND,Math.max(0,(range??Infinity)-span));
+  if(length<=0||traveled>=span+length)return {factor:0,slope:0};
+  const u=(traveled-span)/length;
+  // Hermite tail joins with matching derivative and settles to zero; because
+  // span >= 2|anchor|, even the peak overshoot is < 1.8 world units.
+  return {factor:-length/span*u*(1-u)**2,slope:-(1-u)*(1-3*u)/span};
 }
 
-
-function rayOffset(anchor:{x:number;y:number},traveled:number,span:number){
-  const factor=1-traveled/span;return {x:anchor.x*factor,y:anchor.y*factor};
-}
-
-/** For cosmetic windup guides, use the very same immutable visual ray as
- * the subsequent projectile. Authority collision indicators stay unchanged. */
+/** Sample the common projection for a windup guide; no independent ray. */
 export function aimedMuzzleSegment(id:ChampionId,visual:string,x:number,y:number,angle:number,range:number,aimDistance:number){
-  const dx=Math.cos(angle),dy=Math.sin(angle),a=muzzleAnchor(id,dx,dy,visual,false,visual);
-  const offset=rayOffset(a,range,visualAimSpan(aimDistance,range,a));
-  return {start:{x:x+a.x,y:y+a.y},end:{x:x+dx*range+offset.x,y:y+dy*range+offset.y}};
+  const dx=Math.cos(angle),dy=Math.sin(angle),a=muzzleAnchor(id,dx,dy,visual,false,visual),span=visualAimSpan(aimDistance,a);
+  const point=(d:number)=>{const {factor}=rayProjection(d,span,range);return {x:x+dx*d+a.x*factor,y:y+dy*d+a.y*factor};};
+  const tail=Math.min(TAIL_BLEND,Math.max(0,range-span)),points=[point(0)];
+  if(span<range){points.push(point(span));for(const t of [.25,.5,.75,1])points.push(point(span+tail*t));}
+  points.push(point(range));
+  return {start:points[0],end:points.at(-1)!,points};
 }

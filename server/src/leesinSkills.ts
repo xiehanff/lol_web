@@ -93,7 +93,7 @@ function secondQ(room:GameRoomContext,p:PlayerEntity,rank:number):boolean {
 }
 function firstW(room:GameRoomContext,p:PlayerEntity,rank:number,targetId?:string):boolean {
   const target=targetId?room.getUnit(targetId):p;
-  if(!target||!target.alive||target.team!==p.team||target.kind==='structure')return false;
+  if(!target||!target.alive||target.team!==p.team||target.kind==='structure'||(target.kind==='player'&&isUntargetable(target)))return false;
   if(target.id!==p.id&&(Math.hypot(target.x-p.x,target.y-p.y)>W.range+target.radius||!canDash(p)))return false;
   if(!beginCast(p,'W',W.mana,W.cd[rank]))return false;
   activatePassive(p);

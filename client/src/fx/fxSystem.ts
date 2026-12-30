@@ -38,7 +38,7 @@ export class FxSystem{
     // Angle evaluated on emission, not every frame. Existing particles retain
     // their own velocity when the next source emits.
     pool.emitter=this.scene.add.particles(0,0,texture,{
-      emitting:false,frequency:-1,maxAliveParticles:PARTICLE_BUDGET.high,maxParticles:PARTICLE_BUDGET.high,
+      emitting:false,frequency:-1,maxAliveParticles:PARTICLE_BUDGET.high,maxParticles:0,
       lifespan:{min:cfg.life[0],max:cfg.life[1]},speed:{min:cfg.speed[0],max:cfg.speed[1]},
       angle:{onEmit:()=>pool.angle+(Math.random()-.5)*cfg.spread*2},
       scale:{start:cfg.scale[1],end:cfg.scale[0]*.2},alpha:{start:cfg.alpha,end:0},

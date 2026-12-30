@@ -1,18 +1,29 @@
 export class SoundEngine {
   private ctx: AudioContext | null = null;
   public muted = false;
+  private suspended=false;
+  private resumePending=false;
+  private generation=0;
+  reset():void{this.generation++;}
+  setSuspended(hidden:boolean):void{this.suspended=hidden;this.reset();}
+  private beepLater(delay:number,freq:number,endFreq:number,dur:number,type:OscillatorType,gain:number):void{
+    const generation=this.generation;
+    setTimeout(()=>{if(generation===this.generation)this.beep(freq,endFreq,dur,type,gain);},delay);
+  }
 
   private ensure(): AudioContext | null {
-    if (this.muted) return null;
+    if (this.muted||this.suspended||(typeof document!=='undefined'&&document.hidden)) return null;
     if (!this.ctx) {
       const AC = window.AudioContext || (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
       if (!AC) return null;
       this.ctx = new AC();
     }
-    if (this.ctx.state === 'suspended') {
-      void this.ctx.resume();
+    if (this.ctx.state === 'running') return this.ctx;
+    if(this.ctx.state!=='closed'&&!this.resumePending){
+      this.resumePending=true;
+      void this.ctx.resume().catch(()=>{}).finally(()=>{this.resumePending=false;});
     }
-    return this.ctx;
+    return null;
   }
 
   private beep(freq: number, endFreq: number, dur: number, type: OscillatorType, gain = 0.08): void {
@@ -40,7 +51,7 @@ export class SoundEngine {
   }
   playVayneW(): void {
     this.beep(680, 1280, 0.14, 'sine', 0.09);
-    setTimeout(() => this.beep(980, 1560, 0.12, 'triangle', 0.07), 50);
+    this.beepLater(50,980,1560,.12,'triangle',.07);
   }
   playWallSlam(): void {
     this.beep(180, 52, 0.24, 'sawtooth', 0.11);
@@ -60,10 +71,10 @@ export class SoundEngine {
   }
   playKill(): void {
     this.beep(440, 660, 0.12, 'square', 0.08);
-    setTimeout(() => this.beep(660, 880, 0.18, 'square', 0.08), 110);
+    this.beepLater(110,660,880,.18,'square',.08);
   }
   playLevelUp(): void {
     this.beep(523, 659, 0.1, 'triangle', 0.07);
-    setTimeout(() => this.beep(659, 1046, 0.2, 'triangle', 0.08), 90);
+    this.beepLater(90,659,1046,.2,'triangle',.08);
   }
 }

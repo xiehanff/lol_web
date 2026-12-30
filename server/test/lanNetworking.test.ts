@@ -33,6 +33,17 @@ test('input FIFO coalesces only adjacent movement, preserves discrete actions an
  q.drain((_,s)=>s===a,()=>assert.fail('retired transport applied an action'));
  assert.equal(q.ack('a'),0);
 });
+test('legacy unsequenced moves cannot erase pending sequenced acknowledgement',()=>{
+ const q=new BattleInputs(),ws=socket() as unknown as WebSocket;
+ q.enqueue('a',ws,{type:'move',x:1,y:1,seq:1});
+ q.enqueue('a',ws,{type:'move',x:2,y:2});
+ q.enqueue('a',ws,{type:'move',x:3,y:3});
+ const applied:number[]=[];q.drain(()=>true,(_,m)=>{if(m.type==='move')applied.push(m.x);});
+ assert.deepEqual(applied,[1,3]);assert.equal(q.ack('a'),1);
+ q.enqueue('a',ws,{type:'cast_aim',targetX:1,targetY:1,seq:2});
+ q.enqueue('a',ws,{type:'cast_aim',targetX:2,targetY:2});
+ q.drain(()=>true,()=>{});assert.equal(q.ack('a'),2);
+});
 test('queue overload is bounded and invalid sequence numbers rejected',()=>{
  const q=new BattleInputs(),ws=socket() as unknown as WebSocket;
  for(let i=1;i<=60;i++)assert.ok(q.enqueue('a',ws,{type:'stop',seq:i}));

@@ -49,3 +49,48 @@ test('input overflow immediately clears retired player queue and permits token r
   assert.equal(game.inputs.takeMetrics(player.id).queue,1);
  }finally{lobby.stop();}
 });
+
+test('guest pressure evicts only the oldest offline lobby-only guest and preserves a vacated combat seat',()=>{
+ let now=0;const lobby=new LobbyCoordinator(false,()=>now);
+ const connect=(resumeToken?:string)=>{
+  const raw=socket(),ws=raw as unknown as WebSocket;
+  lobby.attach(ws);lobby.message(ws,JSON.stringify({type:'hello',resumeToken}));
+  return {raw,ws,welcome:raw.sent.find(p=>p.type==='lobby_welcome')};
+ };
+ const host=connect(),member=connect();
+ const send=(ws:WebSocket,msg:object)=>lobby.message(ws,JSON.stringify(msg));
+ try{
+  send(host.ws,{type:'room_create'});const room=[...lobby.rooms.values()][0];
+  send(member.ws,{type:'room_join',roomId:room.id});send(member.ws,{type:'room_ready',ready:true});
+  send(host.ws,{type:'room_ready',ready:true});send(host.ws,{type:'room_start'});
+  room.game!.stop();const seat=room.members.get(member.welcome.guestId)!,playerId=seat.playerId;
+  send(member.ws,{type:'room_leave'});lobby.detach(member.ws);
+  assert.ok(playerId&&room.game!.players.has(playerId!));
+  let oldest='',newest='';
+  for(let i=0;i<510;i++){
+   now++;const idle=connect();assert.ok(idle.welcome);lobby.detach(idle.ws);
+   if(!i)oldest=idle.welcome.resumeToken;
+   newest=idle.welcome.resumeToken;
+  }
+  now++;const visitor=connect();assert.ok(visitor.welcome);
+  const old=connect(oldest);assert.equal(old.welcome.resumed,false);
+  const recent=connect(newest);assert.equal(recent.welcome.resumed,true);
+  const resumed=connect(member.welcome.resumeToken);assert.equal(resumed.welcome.resumed,true);
+  send(resumed.ws,{type:'room_join',roomId:room.id});
+  assert.equal(room.members.get(member.welcome.guestId)?.playerId,playerId);
+  assert.equal(room.game!.players.get(playerId!)?.ws,resumed.ws);
+ }finally{lobby.stop();}
+});
+test('guest capacity never evicts an online session',()=>{
+ const lobby=new LobbyCoordinator(false,()=>0);
+ try{
+  for(let i=0;i<512;i++){
+   const raw=socket(),ws=raw as unknown as WebSocket;
+   lobby.attach(ws);lobby.message(ws,JSON.stringify({type:'hello'}));
+   assert.ok(raw.sent.some(p=>p.type==='lobby_welcome'));
+  }
+  const raw=socket(),ws=raw as unknown as WebSocket;
+  lobby.attach(ws);lobby.message(ws,JSON.stringify({type:'hello'}));
+  assert.equal(raw.code,1013);assert.equal(lobby.playerCount,512);
+ }finally{lobby.stop();}
+});
