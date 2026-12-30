@@ -101,7 +101,7 @@ function fireRBullet(room:GameRoomContext,p:PlayerEntity):void {
   const s=p.heroState,angle=s.lucianRAngle,amount=s.lucianRDamage;
   const aimX=p.x+Math.cos(angle)*R.range,aimY=p.y+Math.sin(angle)*R.range;
   launchLine(room,p,{
-    tx:aimX,ty:aimY,range:R.range,radius:R.corridorRadius,speed:R.speed,
+    tx:aimX,ty:aimY,range:R.range,aimDistance:s.lucianRAimDistance,radius:R.corridorRadius,speed:R.speed,
     visual:'lucian_r',maxHits:1,
     onHit(target){damage(room,p,target,amount,'physical',s);}
   });
@@ -244,7 +244,7 @@ export const lucianKit:HeroKit={
       p.anim=p.moveTarget?'walk':'idle';
       p.animTimer=0;
       const s=p.heroState;
-      s.lucianRAngle=direction(p,tx,ty).angle;
+      s.lucianRAngle=direction(p,tx,ty).angle;s.lucianRAimDistance=Math.hypot(tx-p.x,ty-p.y);
       p.facing=s.lucianRAngle;
       s.lucianRDamage=R.damage[rIdx]+p.stats.ad*R.adRatio;
       s.lucianRTotal=R.bulletCount[rIdx];

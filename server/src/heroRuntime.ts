@@ -7,7 +7,7 @@ import {COMBAT_TUNING} from './champions.js';
 import {isUntargetable} from './heroKits.js';
 import { applyCC } from './combat.js';
 import { startKnockback } from './skillDashes.js';
-import {projectileForTeam,projectileLaunch,recordProjectileEnd} from './projectileTimeline.js';
+import {projectileForTeam,projectileLaunch,inheritLaunchVisibility,recordProjectileEnd} from './projectileTimeline.js';
 import {emitBraumBlock,findBraumIntercept,withProjectileDirection} from './braumDefense.js';
 
 export function beginCast(p:PlayerEntity,skill:SkillKey,mana:number,cd:number,castSeconds=0):boolean{
@@ -95,11 +95,12 @@ export function dashToTarget(room:GameRoomContext,p:PlayerEntity,target:CombatUn
     dirX:d.dx,dirY:d.dy,maxDist:distance,traveled:0,speed,elapsed:0,maxDuration:distance/speed+COMBAT_TUNING.heroDashTimeGrace,targetId:target.id,onArrive};
   p.facing=d.angle;p.anim='dash';
 }
+export interface LineVisualEnd{launch:ProjectileLaunch;visual:string;traveled:number}
 export interface LineOptions{
   tx:number;ty:number;range:number;radius:number;speed:number;visual:string;wallMargin?:number;
   maxHits?:number;blockable?:boolean;onTravel?:(x:number,y:number,traveled:number)=>void;targetTeam?:'enemy'|'ally'|'none';championsOnly?:boolean;
   homeToCaster?:boolean;cancelWhenOwnerReset?:boolean;
-  startX?:number;startY?:number;revealRadius?:number;onHit?:(target:CombatUnit,traveled:number)=>void;onEnd?:(x:number,y:number)=>void;
+  aimDistance?:number;returnFrom?:LineVisualEnd;startX?:number;startY?:number;revealRadius?:number;onHit?:(target:CombatUnit,traveled:number)=>void;onEnd?:(x:number,y:number,visualEnd:LineVisualEnd)=>void;
 }
 interface Shot extends LineOptions{
   id:string;ownerId:string;team:Team;color:string;x:number;y:number;dx:number;dy:number;traveled:number;hits:Set<string>;ownerState:PlayerEntity['heroState'];launch:ProjectileLaunch;
@@ -126,8 +127,15 @@ export function launchLine(room:GameRoomContext,p:PlayerEntity,o:LineOptions):vo
   const nearWall=x<BRIDGE_LEFT+o.radius||x>BRIDGE_RIGHT-o.radius||y<BRIDGE_TOP+o.radius||y>BRIDGE_BOTTOM-o.radius;
   const wallMargin=o.wallMargin!==undefined?o.wallMargin:nearWall?0:o.radius;
   const epoch=captureFollowEpoch(p);
-  const wrapped={...o,wallMargin,onTravel:o.onTravel?(x:number,y:number,traveled:number)=>withFollowEpoch(p,epoch,()=>o.onTravel!(x,y,traveled)):undefined,onHit:o.onHit?(target:CombatUnit,traveled:number)=>withFollowEpoch(p,epoch,()=>o.onHit!(target,traveled)):undefined,onEnd:o.onEnd?(x:number,y:number)=>withFollowEpoch(p,epoch,()=>o.onEnd!(x,y)):undefined};
-  runtime(room).shots.push({...wrapped,id:'shot_'+room.nextEntityId++,ownerId:p.id,ownerState:p.heroState,team:p.team,color:p.themeColor.light,x,y,dx:d.dx,dy:d.dy,traveled:0,hits:new Set(),launch:projectileLaunch(room,x,y,!o.homeToCaster&&Math.hypot(x-p.x,y-p.y)<.01,o.visual==='ashe_w'?p.facing:d.angle,o.range,p.championId,undefined,p,inRuntimeUpdate.has(room))});
+  const wrapped={...o,wallMargin,onTravel:o.onTravel?(x:number,y:number,traveled:number)=>withFollowEpoch(p,epoch,()=>o.onTravel!(x,y,traveled)):undefined,onHit:o.onHit?(target:CombatUnit,traveled:number)=>withFollowEpoch(p,epoch,()=>o.onHit!(target,traveled)):undefined,onEnd:o.onEnd?(x:number,y:number,source:LineVisualEnd)=>withFollowEpoch(p,epoch,()=>o.onEnd!(x,y,source)):undefined};
+  const launch=projectileLaunch(room,x,y,!o.homeToCaster&&Math.hypot(x-p.x,y-p.y)<.01,o.visual==='ashe_w'?p.facing:d.angle,o.range,p.championId,undefined,p,inRuntimeUpdate.has(room));
+  if(launch.fromCaster)launch.aimDistance=o.aimDistance??Math.hypot(o.tx-x,o.ty-y);
+  const source=o.returnFrom,previous=source?.launch;
+  if(source&&previous?.aimDistance!==undefined&&previous.facing!==undefined&&previous.distance!==undefined){
+    launch.returnOrigin={visual:source.visual,facing:previous.facing,distance:previous.distance,aimDistance:previous.aimDistance,traveled:source.traveled};
+    inheritLaunchVisibility(launch,previous);
+  }
+  runtime(room).shots.push({...wrapped,id:'shot_'+room.nextEntityId++,ownerId:p.id,ownerState:p.heroState,team:p.team,color:p.themeColor.light,x,y,dx:d.dx,dy:d.dy,traveled:0,hits:new Set(),launch});
 }
 export function launchHoming(room:GameRoomContext,p:PlayerEntity,target:CombatUnit,o:{speed:number;radius:number;visual:string;damage:number;dmgType:'physical'|'magic'|'true';startX?:number;startY?:number;resolveDamage?:(target:CombatUnit)=>number;onHit?:(target:CombatUnit)=>void}):void{
   const x=o.startX??p.x,y=o.startY??p.y;
@@ -169,6 +177,7 @@ function wallDistance(s:Shot,max:number):number{
   if(s.dy< -1e-9)distance=Math.min(distance,(BRIDGE_TOP+m-s.y)/s.dy);
   return Math.max(0,distance);
 }
+const lineVisualEnd=(s:Shot):LineVisualEnd=>({launch:s.launch,visual:s.visual,traveled:s.traveled});
 function shotSnapshot(s:Shot):SnapshotProjectile{return{id:s.id,kind:'hero_skillshot',visual:s.visual,ownerId:s.ownerId,team:s.team,ownerColor:s.color,x:s.x,y:s.y,vx:s.dx*s.speed,vy:s.dy*s.speed,radius:s.radius,launch:s.launch};}
 export function updateAbilityRuntime(room:GameRoomContext,dt:number):void{
   const r=runtime(room);
@@ -181,7 +190,7 @@ export function updateAbilityRuntime(room:GameRoomContext,dt:number):void{
     if(s.homeToCaster){
       if(!p.alive){recordProjectileEnd(room,shotSnapshot(s));r.shots.splice(r.shots.indexOf(s),1);continue;}
       homeDistance=Math.hypot(p.x-s.x,p.y-s.y);
-      if(homeDistance<=.001){recordProjectileEnd(room,shotSnapshot(s),p.x,p.y);r.shots.splice(r.shots.indexOf(s),1);s.onEnd?.(p.x,p.y);continue;}
+      if(homeDistance<=.001){recordProjectileEnd(room,shotSnapshot(s),p.x,p.y);r.shots.splice(r.shots.indexOf(s),1);s.onEnd?.(p.x,p.y,lineVisualEnd(s));continue;}
       s.dx=(p.x-s.x)/homeDistance;s.dy=(p.y-s.y)/homeDistance;
     }
     const requested=Math.min(s.speed*dt,s.range-s.traveled,homeDistance),length=s.homeToCaster?requested:wallDistance(s,requested);
@@ -219,8 +228,8 @@ export function updateAbilityRuntime(room:GameRoomContext,dt:number):void{
       r.shots.splice(r.shots.indexOf(s),1);
       // Ground/explosion/return endpoints keep their existing impact behavior,
       // but the intercepted line can never continue through the shield.
-      if(blocked&&intercept)withProjectileDirection(intercept.target,s.dx,s.dy,()=>s.onEnd?.(s.x,s.y));
-      else s.onEnd?.(s.x,s.y);
+      if(blocked&&intercept)withProjectileDirection(intercept.target,s.dx,s.dy,()=>s.onEnd?.(s.x,s.y,lineVisualEnd(s)));
+      else s.onEnd?.(s.x,s.y,lineVisualEnd(s));
     }
   }
   for(const z of [...r.zones]){

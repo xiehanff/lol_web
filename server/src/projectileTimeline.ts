@@ -16,6 +16,11 @@ export function projectileLaunch(room:GameRoomContext,x:number,y:number,fromCast
   }
   return launch;
 }
+/** A return's relative visual origin can reconstruct a hidden launch; retain
+ * that initial fog restriction just as for the original projectile. */
+export function inheritLaunchVisibility(next:ProjectileLaunch,previous:ProjectileLaunch):void{
+  const hidden=hiddenLaunchTeam.get(previous);if(hidden)hiddenLaunchTeam.set(next,hidden);
+}
 export function projectileForTeam(pr:SnapshotProjectile,viewerTeam:Team,matchEnded=false):SnapshotProjectile{
   if(matchEnded||!pr.launch||hiddenLaunchTeam.get(pr.launch)!==viewerTeam)return pr;
   const {launch:_hidden,...visible}=pr;

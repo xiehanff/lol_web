@@ -49,14 +49,14 @@ function castBarrier(room: GameRoomContext, p: PlayerEntity, tx: number, ty: num
     speed: w.missileSpeed, visual: 'lux_w', targetTeam: 'ally', championsOnly: true,
     cancelWhenOwnerReset: true,
     onHit: target => shieldOnce(target, shieldedOut),
-    onEnd: (startX, startY) => {
+    onEnd: (startX, startY, source) => {
       if (!isCurrent()) return;
       if (Math.hypot(p.x - startX, p.y - startY) <= p.radius + w.corridorRadius) {
         shieldOnce(p, shieldedReturn);
         return;
       }
       launchLine(room, p, {
-        tx: p.x, ty: p.y, startX, startY,
+        tx: p.x, ty: p.y, startX, startY,returnFrom:source,
         range: w.returnMaxTravel,
         radius: w.corridorRadius, speed: w.returnSpeed, visual: 'lux_w_return',
         targetTeam: 'ally', championsOnly: true,

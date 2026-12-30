@@ -127,12 +127,12 @@ function castNevermove(room: GameRoomContext, p: PlayerEntity, tx: number, ty: n
   launchLine(room,p,{
     tx,ty,range:EP.range,radius:EP.corridorRadius,speed:EP.outSpeed,visual:'swain_e_out',
     onHit:target=>applyDamage(room,p,target,EP.outDamage[rank],'magic','skill'),
-    onEnd:(x,y)=>{
+    onEnd:(x,y,source)=>{
       if(room.getUnit(p.id)!==p || p.heroState!==state){return;}
       const endX=p.x,endY=p.y,range=Math.hypot(endX-x,endY-y);
       if(range<=0){state.eFlying=0;return;}
       launchLine(room,p,{
-        tx:endX,ty:endY,startX:x,startY:y,range,radius:EP.corridorRadius,
+        tx:endX,ty:endY,startX:x,startY:y,returnFrom:source,range,radius:EP.corridorRadius,
         speed:EP.returnSpeed,visual:'swain_e_return',maxHits:1,
         onHit:primary=>{
           const {x:cx,y:cy}=primary;

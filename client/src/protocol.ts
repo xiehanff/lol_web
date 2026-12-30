@@ -69,6 +69,7 @@ export interface SnapshotSkillState {
   geometry?: SkillGeometry;
   markedCast?: {targetId:string;range:number};
   aimAngle?:number;
+  aimDistance?:number;
   chargeRatio?:number;
   rank: number;
   cd: number;
@@ -257,7 +258,7 @@ export interface SnapshotStructure {
   targetId: string | null;
 }
 
-export interface ProjectileLaunch {tick:number;x:number;y:number;fromCaster:boolean;facing?:number;distance?:number;championId?:ChampionId;targetKind?:'player'|'minion'|'structure'}
+export interface ProjectileLaunch {tick:number;x:number;y:number;fromCaster:boolean;facing?:number;distance?:number;championId?:ChampionId;targetKind?:'player'|'minion'|'structure';aimDistance?:number;returnOrigin?:{visual:string;facing:number;distance:number;aimDistance:number;traveled:number}}
 export interface SnapshotProjectile {
   launch?:ProjectileLaunch;
   endedAtTick?:number;

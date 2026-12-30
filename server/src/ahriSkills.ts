@@ -86,19 +86,19 @@ function castOrb(room: GameRoomContext, p: PlayerEntity, tx: number, ty: number,
   launchLine(room, p, {
     tx: p.x + aim.dx * Q.range,
     ty: p.y + aim.dy * Q.range,
-    range: Q.range,
+    range: Q.range,aimDistance:Math.hypot(tx-p.x,ty-p.y),
     radius: Q.corridorRadius,
     speed: Q.missileSpeed,
     visual: 'ahri_q_out',
     onHit(target) { applyDamage(room, p, target, damage, 'magic', 'skill'); },
-    onEnd(x, y) {
+    onEnd(x, y, source) {
       // A new projectile owns a separate hit set, so one target can take
       // exactly one hit on each leg. Aim at Ahri's position at turnaround.
       const range = Math.min(Q.returnMaxRange, Math.hypot(p.x - x, p.y - y));
       if (range <= Number.EPSILON) return;
       launchLine(room, p, {
         tx: p.x, ty: p.y,
-        startX: x, startY: y,
+        startX: x, startY: y,returnFrom:source,
         range,
         radius: Q.corridorRadius,
         speed: Q.returnSpeed,

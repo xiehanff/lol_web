@@ -63,7 +63,7 @@ function castVolley(
     launchLine(room, p, {
       tx: p.x + Math.cos(dir) * W.range,
       ty: p.y + Math.sin(dir) * W.range,
-      range: W.range,
+      range: W.range, aimDistance: Math.hypot(tx-p.x,ty-p.y),
       radius: W.corridorRadius,
       speed: W.missileSpeed,
       visual: 'ashe_w',

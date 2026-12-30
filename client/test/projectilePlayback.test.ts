@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import type {SnapshotProjectile} from '../src/protocol';
 import {ProjectilePlayback} from '../src/projectilePlayback.ts';
-import {muzzleAnchor,projectileVisualPoint} from '../src/projectileMuzzle.ts';
+import {muzzleAnchor,projectileVisualPoint,visualAimSpan,aimedMuzzleSegment} from '../src/projectileMuzzle.ts';
 const p=(x:number,endedAtTick?:number):SnapshotProjectile=>({id:'shot_1',kind:'hero_skillshot',ownerId:'p',team:'blue',ownerColor:'#fff',visual:'lucian_r',x,y:0,vx:3000,vy:0,radius:8,launch:{tick:10,x:0,y:0,fromCaster:true,facing:0,distance:300,championId:'lucian'},endedAtTick});
 test('projectile starts from exact launch, remains visible on delayed playback and reaches exact authority terminal once',()=>{
  const t=new ProjectilePlayback();t.observe(11,[p(100)]);assert.equal(t.sample(9).length,0);assert.equal(t.sample(10)[0].x,0);
@@ -34,7 +34,7 @@ test('muzzle path is straight across full range and remains elevated at collisio
  const turretShot:SnapshotProjectile={id:'proj_1',kind:'turret_shot',team:'blue',ownerColor:'#fff',x:500,y:542,vx:600,vy:0,radius:8,launch:{tick:10,x:500,y:542,fromCaster:false,facing:0,distance:400,targetKind:'player'}};
  assert.equal(projectileVisualPoint(turretShot,undefined).y,492);
  const hiddenLuxQ={...p(120),y:580,visual:'lux_q',launch:undefined};
- assert.deepEqual([projectileVisualPoint(hiddenLuxQ,undefined).x,projectileVisualPoint(hiddenLuxQ,undefined).y],[120,540]);
+ assert.deepEqual([projectileVisualPoint(hiddenLuxQ,undefined).x,projectileVisualPoint(hiddenLuxQ,undefined).y],[120,580]);
 });
 test('return projectile launching at turnaround tick does not appear before turnaround',()=>{
  const t=new ProjectilePlayback();
@@ -106,4 +106,64 @@ test('all caster-launched ranged AA and skill projectile families start above th
     assert.ok(first.y<=-24,`${championId}/${visual}/${angle} starts at feet`);
     assert.ok([first.x,first.y,first.vx,first.vy].every(Number.isFinite));
   }
+});
+
+
+test('free-aim projectiles pass the cursor along one immutable muzzle ray, then continue straight',()=>{
+ for(const hero of ['lux','lucian','morgana','blitzcrank','ashe','jinx','ahri'] as const){
+  for(const angle of [0,Math.PI/2,Math.PI,-Math.PI/2,.73]){
+   const dx=Math.cos(angle),dy=Math.sin(angle),origin={x:800,y:580},aimDistance=240,range=400;
+   const visual=({lux:'lux_q',lucian:'lucian_r',morgana:'morgana_q',blitzcrank:'blitz_hook',ashe:'ashe_r',jinx:'jinx_w',ahri:'ahri_q_out'} as const)[hero];
+   const sample=(d:number)=>({...p(0),x:origin.x+dx*d,y:origin.y+dy*d,vx:dx*1000,vy:dy*1000,visual,launch:{tick:10,...origin,fromCaster:true,facing:angle,distance:range,aimDistance,championId:hero}});
+   const first=projectileVisualPoint(sample(0),undefined),cursor=projectileVisualPoint(sample(aimDistance),undefined),far=projectileVisualPoint(sample(range),undefined);
+   assert.ok(Math.abs(cursor.x-origin.x-dx*aimDistance)<1e-8&&Math.abs(cursor.y-origin.y-dy*aimDistance)<1e-8,hero+' cursor');
+   const vx=cursor.x-first.x,vy=cursor.y-first.y;
+   for(const d of [20,120,239,240,241,range]){
+    const q=projectileVisualPoint(sample(d),undefined);
+    assert.ok(Math.abs((q.x-first.x)*vy-(q.y-first.y)*vx)<1e-6,hero+' bent line at '+d);
+    assert.ok(Math.abs(q.vx*vy-q.vy*vx)<1e-6,hero+' heading');
+   }
+   assert.deepEqual([projectileVisualPoint({...sample(range),endedAtTick:15},undefined).x,projectileVisualPoint({...sample(range),endedAtTick:15},undefined).y],[far.x,far.y]);
+  }
+ }
+});
+
+test('close direction-only clicks remain forward and do not diverge beyond one anchor',()=>{
+ const anchor=muzzleAnchor('lux',1,0,'shot_1',false,'lux_q');
+ const span=visualAimSpan(10,400,anchor);
+ assert.ok(span>=2*Math.hypot(anchor.x,anchor.y)&&span>=200);
+ const start=projectileVisualPoint({...p(0),visual:'lux_q',launch:{...p(0).launch!,championId:'lux',distance:400,aimDistance:10}},undefined);
+ const end=projectileVisualPoint({...p(400),visual:'lux_q',launch:{...p(0).launch!,championId:'lux',distance:400,aimDistance:10}},undefined);
+ assert.ok(end.x>start.x&&Math.hypot(end.x-400,end.y)<=Math.hypot(anchor.x,anchor.y)+1e-8);
+});
+
+test('return ray starts at the exact projected end of its outbound shot, including early contact',()=>{
+ for(const [hero,visual,ret] of [['ahri','ahri_q_out','ahri_q_return'],['lux','lux_w','lux_w_return'],['swain','swain_e_out','swain_e_return']] as const){
+  for(const traveled of [180,400]){
+   const launch={tick:10,x:100,y:580,fromCaster:true,facing:0,distance:400,aimDistance:240,championId:hero};
+   const out={...p(100+traveled),y:580,visual,launch};
+   const end=projectileVisualPoint(out,undefined);
+   const returned={...out,id:'shot_2',visual:ret,vx:-1000,launch:{tick:20,x:out.x,y:out.y,fromCaster:false,facing:Math.PI,championId:hero,distance:traveled,returnOrigin:{visual,facing:0,distance:400,aimDistance:240,traveled}}};
+   const start=projectileVisualPoint(returned,undefined);
+   assert.ok(Math.abs(start.x-end.x)<1e-8&&Math.abs(start.y-end.y)<1e-8,hero+' return jump');
+  }
+ }
+});
+
+test('scout and ground landing still terminate on the authority point',()=>{
+ const launch={tick:10,x:100,y:580,fromCaster:true,facing:0,championId:'ashe' as const,distance:220,aimDistance:220};
+ const end=projectileVisualPoint({...p(320),visual:'ashe_e',y:580,launch},undefined);
+ assert.deepEqual([end.x,end.y],[320,580]);
+});
+
+
+test('Jinx W windup laser endpoints exactly match the eventual projectile visual ray',()=>{
+ for(const angle of [0,Math.PI/2,Math.PI,-Math.PI/2,.61]){
+  const x=300,y=580,range=624,aimDistance=430,dx=Math.cos(angle),dy=Math.sin(angle);
+  const segment=aimedMuzzleSegment('jinx','jinx_w',x,y,angle,range,aimDistance);
+  const sample=(d:number)=>({...p(x+dx*d),visual:'jinx_w',y:y+dy*d,vx:dx*1000,vy:dy*1000,launch:{tick:10,x,y,fromCaster:true,facing:angle,distance:range,aimDistance,championId:'jinx' as const}});
+  const first=projectileVisualPoint(sample(0),undefined),last=projectileVisualPoint(sample(range),undefined);
+  assert.deepEqual(segment.start,{x:first.x,y:first.y});
+  assert.ok(Math.hypot(segment.end.x-last.x,segment.end.y-last.y)<1e-8);
+ }
 });

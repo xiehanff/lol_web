@@ -1,12 +1,14 @@
 import type {SnapshotPlayer,SnapshotProjectile} from './protocol';
 import type {InterpPos} from './renderer';
+import {aimedMuzzleSegment} from './projectileMuzzle';
 
 /** Locked W windup guide uses server geometry and disappears on inactive. */
 export function drawJinxWGuide(ctx:CanvasRenderingContext2D,p:SnapshotPlayer,ip:InterpPos,clock=0){
   const w=p.skills.W;
   if(p.championId!=='jinx'||!p.alive||!w.active||(w.activeTimer??0)<=0||w.aimAngle===undefined||!w.geometry?.range)return;
-  const range=w.geometry.range;
-  ctx.save();ctx.translate(ip.x,ip.y);ctx.rotate(w.aimAngle);
+  const segment=aimedMuzzleSegment('jinx','jinx_w',ip.x,ip.y,w.aimAngle,w.geometry.range,w.aimDistance??w.geometry.range);
+  const dx=segment.end.x-segment.start.x,dy=segment.end.y-segment.start.y,range=Math.hypot(dx,dy);
+  ctx.save();ctx.translate(segment.start.x,segment.start.y);ctx.rotate(Math.atan2(dy,dx));
   ctx.strokeStyle='rgba(214,76,154,.44)';ctx.lineWidth=5;
   ctx.beginPath();ctx.moveTo(0,0);ctx.lineTo(range,0);ctx.stroke();
   ctx.strokeStyle='#ff84ca';ctx.lineWidth=1.8;

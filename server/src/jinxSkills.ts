@@ -30,7 +30,7 @@ function zap(room:GameRoomContext,p:PlayerEntity,angle:number,rank:number,damage
   const tx=p.x+Math.cos(angle)*w.range,ty=p.y+Math.sin(angle)*w.range;
   p.facing=angle;
   launchLine(room,p,{
-    tx,ty,range:w.range,radius:w.corridorRadius,speed:w.missileSpeed,visual:'jinx_w',maxHits:1,
+    tx,ty,range:w.range,aimDistance:p.heroState.jinxZapAimDistance,radius:w.corridorRadius,speed:w.missileSpeed,visual:'jinx_w',maxHits:1,
     onHit(target){
       applyDamage(room,p,target,damage,'physical','skill');
       applyCC(room,target,'slow',w.slowDuration,w.slowPct[rank],p.id);
@@ -153,7 +153,7 @@ export const jinxKit:HeroKit={
       activeTimer:state(p,'jinxStackTimer'),
     };
     if(skill==='W'&&chargingZap(p))return{
-      active:true,activeTimer:state(p,'jinxZap'),activeDuration:w.castSeconds,aimAngle:state(p,'jinxZapAngle'),
+      active:true,activeTimer:state(p,'jinxZap'),activeDuration:w.castSeconds,aimAngle:state(p,'jinxZapAngle'),aimDistance:state(p,'jinxZapAimDistance'),
     };
     return {};
   },
@@ -170,7 +170,7 @@ export const jinxKit:HeroKit={
         if(!beginCast(p,skill,w.mana,w.cd[rank],w.castSeconds))return false;
         // Capture aim once. Both the snapshot guide and eventual projectile use it.
         p.facing=direction(p,tx,ty).angle;
-        p.heroState.jinxZap=w.castSeconds;p.heroState.jinxZapAngle=p.facing;
+        p.heroState.jinxZap=w.castSeconds;p.heroState.jinxZapAngle=p.facing;p.heroState.jinxZapAimDistance=Math.hypot(tx-p.x,ty-p.y);
         p.heroState.jinxZapRank=rank;p.heroState.jinxZapDamage=w.damage[rank]+p.stats.ad*w.adRatio;
         return true;
       case 'E':
