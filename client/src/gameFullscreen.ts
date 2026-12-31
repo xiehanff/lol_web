@@ -18,20 +18,24 @@ export function bindGameFullscreen(doc:Document):()=>void{
   notice.hidden=true;
   doc.body.appendChild(notice);
   let timer:ReturnType<typeof setTimeout>|undefined;
-  let pending=false,disposed=false;
+  let pending=false,disposed=false,autoAttempted=false;
   const sync=()=>{
     root.classList.toggle('game-fullscreen-active',doc.fullscreenElement===root);
     notice.hidden=true;
     clearTimeout(timer);
   };
   const click=async (event:MouseEvent)=>{
-    const button=event.target instanceof Element?event.target.closest<HTMLButtonElement>('[data-fullscreen-toggle]'):null;
+    const button=event.target instanceof Element?event.target.closest<HTMLButtonElement>('[data-fullscreen-toggle],[data-auto-fullscreen]'):null;
     if(!button||pending||button.disabled)return;
-    // Pointer focus must not consume Space/Enter during combat.
-    if(event.detail>0)button.blur();
+    const manual=button.hasAttribute('data-fullscreen-toggle');
+    if(!manual&&(autoAttempted||doc.fullscreenElement===root))return;
+    // Enter from the initiating gesture, before lobby rerenders its buttons.
+    // A voluntary exit (including Esc) is respected for the rest of this page.
+    autoAttempted=true;
+    if(manual&&event.detail>0)button.blur();
     pending=true;
     try{
-      if(doc.fullscreenElement===root)await doc.exitFullscreen();
+      if(manual&&doc.fullscreenElement===root)await doc.exitFullscreen();
       else await root.requestFullscreen();
       if(!disposed)sync();
     }catch{
@@ -43,12 +47,12 @@ export function bindGameFullscreen(doc:Document):()=>void{
       }
     }finally{pending=false;}
   };
-  doc.addEventListener('click',click);
+  doc.addEventListener('click',click,true);
   doc.addEventListener('fullscreenchange',sync);
   sync();
   return ()=>{
     disposed=true;
-    doc.removeEventListener('click',click);
+    doc.removeEventListener('click',click,true);
     doc.removeEventListener('fullscreenchange',sync);
     clearTimeout(timer);
     notice.remove();

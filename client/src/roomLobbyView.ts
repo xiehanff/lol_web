@@ -116,11 +116,11 @@ function roomMarkup(v:LobbyViewModel,room:RoomState):string{
       <div class="room-teams">${teamMembers(v,room,'blue')}${teamMembers(v,room,'red')}</div>
       ${a.me?draftMarkup(v,a.me,a.canConfig&&!blocked):'<div class="room-empty">正在同步房间成员…</div>'}
       <div class="room-start-footer">
-        ${a.waiting&&room.training?`<div><strong>单人训练</strong><p>选择英雄与召唤师技能后直接开始，无需准备。</p></div><button class="pixel-btn gold" data-action="start" type="button" ${controlsDisabled(blocked||!a.canStart)}>开始训练</button>`:
+        ${a.waiting&&room.training?`<div><strong>单人训练</strong><p>选择英雄与召唤师技能后直接开始，无需准备。</p></div><button class="pixel-btn gold" data-action="start" data-auto-fullscreen type="button" ${controlsDisabled(blocked||!a.canStart)}>开始训练</button>`:
         a.waiting?`<div><strong>${a.allReady?'所有玩家已准备':a.me?.ready?'等待其他玩家准备':'选择配置后点击准备'}</strong><p>只有房主可以在所有玩家准备完成后开局。</p></div>
-          <div class="room-action-buttons"><button class="pixel-btn ${a.me?.ready?'secondary':'gold'}" data-action="ready" type="button" ${controlsDisabled(blocked||!a.canReady)}>${a.me?.ready?'取消准备':'准备'}</button>
-          ${a.host?`<button class="pixel-btn gold" data-action="start" type="button" ${controlsDisabled(blocked||!a.canStart)}>开始对战</button>`:''}</div>`:
-          a.late?`<div><strong>房间正在对战</strong><p>你可以先选边和英雄，再加入当前战斗。</p></div><button class="pixel-btn gold" data-action="enter" type="button" ${controlsDisabled(blocked||!a.canEnter)}>确认进入战斗</button>`:
+          <div class="room-action-buttons"><button class="pixel-btn ${a.me?.ready?'secondary':'gold'}" data-action="ready" ${a.me?.ready?'':'data-auto-fullscreen'} type="button" ${controlsDisabled(blocked||!a.canReady)}>${a.me?.ready?'取消准备':'准备'}</button>
+          ${a.host?`<button class="pixel-btn gold" data-action="start" data-auto-fullscreen type="button" ${controlsDisabled(blocked||!a.canStart)}>开始对战</button>`:''}</div>`:
+          a.late?`<div><strong>房间正在对战</strong><p>你可以先选边和英雄，再加入当前战斗。</p></div><button class="pixel-btn gold" data-action="enter" data-auto-fullscreen type="button" ${controlsDisabled(blocked||!a.canEnter)}>确认进入战斗</button>`:
           '<div><strong>正在同步对战信息</strong><p>请等待服务器恢复你的战斗连接。</p></div>'}
       </div>
     </section>`;

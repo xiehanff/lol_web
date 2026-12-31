@@ -35,8 +35,8 @@ try{
     await page.waitForFunction(()=>!document.fullscreenElement);
     await page.waitForFunction(canvasMatchesViewport);
    };
-   await enter(lobby);
    await page.screenshot({path:out+'/'+renderer+'-lobby.png'});
+   assert.equal(await page.evaluate(isFull),false);
    // Fullscreen must survive entering the real training room.
    await page.locator('[data-action=training]').click();
    await page.locator('[data-action=start]').click();
