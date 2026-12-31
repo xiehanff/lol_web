@@ -15,9 +15,10 @@ const cases=[
  {name:'mature',angle:0,gap:520,ball:180,target:350,hit:true},
  {name:'near-combo',angle:0,gap:50,ball:140,target:200,hit:true,knock:true},
  {name:'lateral-miss',angle:0,gap:50,ball:180,target:350,off:95,hit:false},
- {name:'out-of-e-range',angle:0,gap:50,ball:320,target:430,hit:false,noShot:true},
+ {name:'max-range-qe',angle:0,gap:50,ball:324,target:430,hit:true},
+ {name:'out-of-e-range',angle:0,gap:50,ball:360,target:450,hit:false,noShot:true},
  {name:'e-first',angle:0,gap:50,ball:180,target:350,hit:false,noShot:true,reverse:true},
- {name:'direct-e',angle:0,gap:50,target:150,hit:false,noShot:true,direct:true},
+ {name:'direct-e',angle:0,gap:50,target:324,hit:false,noShot:true,direct:true},
 ];
 const selected=process.env.QA_CASE?cases.filter(c=>process.env.QA_CASE.split(',').includes(c.name)):cases;
 await mkdir(output,{recursive:true});const results=[];

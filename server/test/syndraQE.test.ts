@@ -41,7 +41,7 @@ test('fast Q→E still uses the E cast direction after caster moves',()=>{
   step(.25);assert.equal(t.ccHardType,'stun');
 });
 for(const c of [
- {name:'out of push range',x:3120,y:550,dist:450,off:0},
+ {name:'out of push range',x:3160,y:550,dist:450,off:0},
  {name:'outside cast cone',x:2900,y:750,dist:350,off:0},
 ] as const)test('pending Q '+c.name+' cannot be pushed',()=>{
   const {t,step,q,e,shots,spheres}=fixture(c.dist,c.off);
@@ -71,4 +71,23 @@ test('one E reserves multiple existing/pending balls but only damages a target o
   assert.equal(shots().length,2);const before=t.hp;step(.13);assert.equal(t.ccHardType,'stun');const after=t.hp;
   assert.ok(after<before);step(.13);assert.ok(t.hp>=after-.01,'second ball duplicated E damage');
   assert.ok(t.ccHardRemaining<=config.skills.E.params.stunDuration);
+});
+
+test('Syndra E reaches the extended cast boundary, preserving Q range and ball travel',()=>{
+  const range=config.skills.E.params.range;
+  assert.equal(range,324);
+  assert.equal(config.skills.E.params.sphereRange,278);
+  const {room,p,t,q,e,step,shots}=fixture(430);
+  assert.equal(room.buildSkillState(p,'E').geometry?.range,range);
+  assert.equal(room.buildSkillState(p,'Q').geometry?.range,370);
+  assert.ok(q(p.x+range,p.y));step(.05);assert.ok(e());step(.43);
+  assert.equal(shots().length,1);step(.2);assert.equal(t.ccHardType,'stun');
+});
+test('Syndra direct E reaches its cast edge without hitting targets beyond their radius',()=>{
+  const range=config.skills.E.params.range;
+  for(const extra of [0,40]){
+    const {t,e}=fixture(range+extra);
+    assert.ok(e());
+    assert.equal(t.ccHardType,extra===0?'knockback':null);
+  }
 });

@@ -141,7 +141,7 @@
     "E": {
       "geometryKind": "cone",
       "params": {
-        "range": 240,
+        "range": 324,
         "coneHalfAngleDeg": 42,
         "mana": 60,
         "cd": [
@@ -160,7 +160,7 @@
         ],
         "knockDistance": 100,
         "knockSpeed": 730,
-        "sphereRange": 300,
+        "sphereRange": 278,
         "sphereSpeed": 1000,
         "sphereLineRadius": 19,
         "stunDuration": 1.25
