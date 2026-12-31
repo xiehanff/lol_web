@@ -239,6 +239,8 @@ export interface SnapshotStructure {
 
 export interface ProjectileLaunch {tick:number;x:number;y:number;fromCaster:boolean;facing?:number;distance?:number;championId?:ChampionId;targetKind?:'player'|'minion'|'structure';aimDistance?:number;returnOrigin?:{visual:string;facing:number;distance:number;aimDistance:number;traveled:number}}
 export interface SnapshotProjectile {
+  parkedBladeId?:string; // Public stationary blade replaced by this return flight.
+  previousProjectileId?:string; // Public outward blade replaced by this return flight.
   visualHeight?:number;
   launch?:ProjectileLaunch;
   endedAtTick?:number;
@@ -256,6 +258,8 @@ export interface SnapshotProjectile {
 }
 
 export interface SnapshotZone {
+  angle?:number;
+  visualHeight?:number;
   armed?:boolean;
   ownerId?:string;
   linkedTargetIds?:string[];id:string;team:Team;visual:string;color:string;x:number;y:number;radius:number;remaining:number;duration:number;}

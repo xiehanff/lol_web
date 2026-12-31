@@ -100,11 +100,11 @@ export function dashToTarget(room:GameRoomContext,p:PlayerEntity,target:CombatUn
     dirX:d.dx,dirY:d.dy,maxDist:distance,traveled:0,speed,elapsed:0,maxDuration:distance/speed+COMBAT_TUNING.heroDashTimeGrace,targetId:target.id,onArrive,untargetable,behindTargetGap,followEpoch:captureFollowEpoch(p)};
   p.anim='dash';
 }
-export interface LineVisualEnd{launch:ProjectileLaunch;visual:string;traveled:number}
+export interface LineVisualEnd{projectileId:string;launch:ProjectileLaunch;visual:string;traveled:number}
 export interface LineOptions{
   tx:number;ty:number;range:number;radius:number;speed:number;visual:string;wallMargin?:number;
   maxHits?:number;blockable?:boolean;onTravel?:(x:number,y:number,traveled:number)=>void;targetTeam?:'enemy'|'ally'|'none';championsOnly?:boolean;
-  homeToCaster?:boolean;cancelWhenOwnerReset?:boolean;
+  homeToCaster?:boolean;cancelWhenOwnerReset?:boolean;stopTravel?:()=>boolean;parkedBladeId?:string;previousProjectileId?:string;
   aimDistance?:number;aimVisual?:string;returnFrom?:LineVisualEnd;startX?:number;startY?:number;revealRadius?:number;onHit?:(target:CombatUnit,traveled:number)=>void;onEnd?:(x:number,y:number,visualEnd:LineVisualEnd)=>void;
 }
 interface Shot extends LineOptions{
@@ -112,7 +112,7 @@ interface Shot extends LineOptions{
 }
 export interface ZoneOptions{
   x:number;y:number;radius:number;duration:number;visual:string;
-  onTick?:(dt:number)=>void;onEnd?:()=>void;reveal?:boolean;cancelWhenOwnerReset?:boolean;linkedTargetIds?:string[];armSeconds?:number;visibility?:'owner'|'bush'|'internal';
+  angle?:number;visualHeight?:number;onTick?:(dt:number)=>void;onEnd?:()=>void;reveal?:boolean;cancelWhenOwnerReset?:boolean;linkedTargetIds?:string[];armSeconds?:number;visibility?:'owner'|'bush'|'internal';
 }
 export interface Zone extends ZoneOptions{
   id:string;ownerId:string;team:Team;color:string;remaining:number;ownerState:PlayerEntity['heroState'];followEpoch:number|null;
@@ -193,8 +193,8 @@ function wallDistance(s:Shot,max:number):number{
   if(s.dy< -1e-9)distance=Math.min(distance,(BRIDGE_TOP+m-s.y)/s.dy);
   return Math.max(0,distance);
 }
-const lineVisualEnd=(s:Shot):LineVisualEnd=>({launch:s.launch,visual:s.visual,traveled:s.traveled});
-function shotSnapshot(s:Shot):SnapshotProjectile{return{id:s.id,kind:'hero_skillshot',visual:s.visual,ownerId:s.ownerId,team:s.team,ownerColor:s.color,x:s.x,y:s.y,vx:s.dx*s.speed,vy:s.dy*s.speed,radius:s.radius,launch:s.launch,visualHeight:s.visualHeight};}
+const lineVisualEnd=(s:Shot):LineVisualEnd=>({projectileId:s.id,launch:s.launch,visual:s.visual,traveled:s.traveled});
+function shotSnapshot(s:Shot):SnapshotProjectile{return{id:s.id,kind:'hero_skillshot',visual:s.visual,ownerId:s.ownerId,team:s.team,ownerColor:s.color,x:s.x,y:s.y,vx:s.dx*s.speed,vy:s.dy*s.speed,radius:s.radius,launch:s.launch,visualHeight:s.visualHeight,parkedBladeId:s.parkedBladeId,previousProjectileId:s.previousProjectileId};}
 function finishShot(room:GameRoomContext,r:Runtime,s:Shot):void{
   recordProjectileEnd(room,shotSnapshot(s));const index=r.shots.indexOf(s);if(index>=0)r.shots.splice(index,1);
 }
@@ -208,6 +208,7 @@ export function updateAbilityRuntime(room:GameRoomContext,dt:number):void{
   for(const s of [...r.shots]){
     const p=room.players.get(s.ownerId);
     if(!p||shotOwnerInvalid(room,p,s)){finishShot(room,r,s);continue;}
+    if(s.stopTravel?.()){finishShot(room,r,s);s.onEnd?.(s.x,s.y,lineVisualEnd(s));continue;}
     let homeDistance=Infinity;
     if(s.homeToCaster){
       homeDistance=Math.hypot(p.x-s.x,p.y-s.y);
@@ -281,7 +282,7 @@ export function abilitySnapshot(room:GameRoomContext,viewerTeam:Team){
       if(z.visibility==='owner'){const owner=room.players.get(z.ownerId);return !!owner&&room.isEnemyVisibleToTeam(owner,viewerTeam,true);}
       if(z.visibility==='bush'){const point={x:z.x,y:z.y,radius:0};return bushVisibleToTeam(room,point,viewerTeam)||hasScoutVision(room,point,viewerTeam);}
       return true;
-    }).map(z=>({id:z.id,ownerId:z.ownerId,team:z.team,visual:z.visual,color:z.color,x:z.x,y:z.y,radius:z.radius,remaining:z.remaining,duration:z.duration,...(z.armSeconds===undefined?{}:{armed:z.duration-z.remaining+1e-8>=z.armSeconds}),linkedTargetIds:z.linkedTargetIds?.filter(id=>{const t=room.getUnit(id);return t?.alive&&(t.kind!=='player'||room.isEnemyVisibleToTeam(t,viewerTeam,true));})}))
+    }).map(z=>({id:z.id,ownerId:z.ownerId,team:z.team,visual:z.visual,color:z.color,x:z.x,y:z.y,radius:z.radius,remaining:z.remaining,duration:z.duration,...(z.angle===undefined?{}:{angle:z.angle}),...(z.visualHeight===undefined?{}:{visualHeight:z.visualHeight}),...(z.armSeconds===undefined?{}:{armed:z.duration-z.remaining+1e-8>=z.armSeconds}),linkedTargetIds:z.linkedTargetIds?.filter(id=>{const t=room.getUnit(id);return t?.alive&&(t.kind!=='player'||room.isEnemyVisibleToTeam(t,viewerTeam,true));})}))
   };
 }
 export function summonTibbers(room:GameRoomContext,p:PlayerEntity,o:{x:number;y:number;duration:number;hp:number;radius:number;ad:number;armor:number;mr:number;range:number;as:number;ms:number;auraRadius:number;auraDps:number}):void{

@@ -41,5 +41,5 @@ export class ActorNameplates {
 
 /** Body-relative clearance shared by Canvas and WebGL nameplates. */
 export function championNameplateHeight(p:Pick<SnapshotPlayer,'championId'|'skills'>):number{
-  return p.championId==='swain'&&p.skills.R.active?125:p.championId==='malphite'?100:91;
+  return p.championId==='swain'&&p.skills.R.active?125:p.championId==='masteryi'&&p.skills.W.active?112:p.championId==='malphite'?100:91;
 }

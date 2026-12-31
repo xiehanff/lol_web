@@ -7,6 +7,7 @@ import {applyCC,applyDamage} from './combat.js';
 import {addShield,dashToTarget,direction,launchLine} from './heroRuntime.js';
 import {heroKitFor,isUntargetable} from './heroKits.js';
 import {sweepTerrain} from './physics.js';
+import {talonStealthActive,recallTalonForSummoner} from './talonSkills.js';
 import {cancelFollow} from './skillFollow.js';
 
 export type SummonerId=keyof typeof config;
@@ -103,7 +104,7 @@ export function castSummoner(room:GameRoomContext,p:PlayerEntity,slot:SummonerSl
     const target=markTargetValid(room,p,slot);
     if(!target||!mobilizable(p)||Math.hypot(target.x-p.x,target.y-p.y)>config.snowball.recastRange+target.radius||
       targetId!==target.id)return false;
-    clearMark(p,slot);clearOrders(p);
+    clearMark(p,slot);clearOrders(p);recallTalonForSummoner(room,p);
     dashToTarget(room,p,target,config.snowball.dashSpeed,arrived=>{
       if(!p.alive||!arrived.alive)return;
       applyDamage(room,p,arrived,config.snowball.dashBaseDamage+config.snowball.dashDamagePerLevel*(p.level-1),'true','summoner');
@@ -142,7 +143,7 @@ export function castSummoner(room:GameRoomContext,p:PlayerEntity,slot:SummonerSl
       const target=targetId?room.getUnit(targetId):null;
       if(target?.kind!=='player'||!target.alive||target.team===p.team||!room.isEnemyVisibleToTeam(target,p.team)||
         Math.hypot(target.x-p.x,target.y-p.y)>config.exhaust.range+target.radius)return false;
-      spend();
+      spend();recallTalonForSummoner(room,p);
       target.exhaust={remaining:config.exhaust.duration,damageReduction:config.exhaust.damageReduction};
       recordControlContribution(room,target,p.id);
       applyCC(room,target,'slow',config.exhaust.duration,config.exhaust.slowPct,p.id);
@@ -150,10 +151,10 @@ export function castSummoner(room:GameRoomContext,p:PlayerEntity,slot:SummonerSl
       return true;
     }
     case 'snowball':{
-      if(tx===undefined||ty===undefined||state(p,slot,'flight')>0||p.dash||p.knockback||p.viQCharging||heroKitFor(p.championId)?.canAttack?.(p)===false)return false;
+      if(tx===undefined||ty===undefined||state(p,slot,'flight')>0||p.dash||p.knockback||p.viQCharging||(!talonStealthActive(p)&&heroKitFor(p.championId)?.canAttack?.(p)===false))return false;
       if(Math.hypot(tx-p.x,ty-p.y)<=1e-6)return false;
       const snow=config.snowball,ownerState=p.summonerState;
-      spend();set(p,slot,'flight',snow.range/snow.speed);
+      spend();recallTalonForSummoner(room,p);set(p,slot,'flight',snow.range/snow.speed);
       const aim=direction(p,tx,ty);p.facing=aim.angle;
       launchLine(room,p,{tx,ty,range:snow.range,radius:snow.corridorRadius,speed:snow.speed,visual:'summoner_snowball',maxHits:1,cancelWhenOwnerReset:true,
         onHit(target){

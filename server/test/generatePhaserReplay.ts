@@ -17,9 +17,10 @@ const groups:ChampionId[][]=[
   ['lucian','lux','braum','vi','ashe','morgana','jinx','syndra','malphite','maokai'],
   ['vayne','annie','blitzcrank','xinzhao','garen','leesin','swain','ahri','missfortune','tryndamere'],
   ['pantheon','veigar','akali','masteryi','leona','lucian','lux','braum','vi','morgana'],
+  ['talon','lux','vi','ashe','leona','morgana','jinx','syndra','malphite','maokai'],
 ];
 const ids=groups[Number(process.argv[3]??1)-1];
-if(!ids)throw Error('choose replay group 1, 2 or 3');
+if(!ids)throw Error('choose replay group 1, 2, 3 or 4');
 const players=ids.map((championId,i)=>{
   const ws={readyState:1,bufferedAmount:0,send(raw:string){
     if(i!==0)return;
@@ -45,7 +46,7 @@ for(let tick=0;tick<600;tick++){
     const enemy=players[(i+5)%10];
     if((tick+i*7)%60===0){
       const skill=(['Q','W','E','R'] as const)[Math.floor((tick+i*7)/60)%4];
-      if(executeCast(room,p,skill,enemy.x,enemy.y,enemy.id))accepted[p.championId]=(accepted[p.championId]??0)+1;
+      if(executeCast(room,p,skill,enemy.x,enemy.y,enemy.id)){accepted[p.championId]=(accepted[p.championId]??0)+1;if(p.championId==='talon')accepted['talon_'+skill]=(accepted['talon_'+skill]??0)+1;}
     }
     if(tick%90===0)p.moveTarget={x:WORLD_W/2+(p.team==='blue'?-1:1)*(130+i%5*42),y:LANE_Y+Math.sin(tick/90+i)*240};
   }

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {eventPixelCues,projectilePixelCue,pixelDirection,zonePixelCue} from '../src/fx/pixelEffectRules';
+import {eventPixelCues,projectilePixelCue,pixelDirection,zonePixelCue,replacesLegacyBurst} from '../src/fx/pixelEffectRules';
 import type {VfxEvent,SnapshotProjectile,SnapshotZone} from '../src/protocol';
 import atlas from '../src/fx/pixelEffectAtlas.json';
 const event:VfxEvent={id:1,kind:'hero_area',visual:'annie_r',x:123,y:234,radius:80};
@@ -54,4 +54,29 @@ test('all frames and authored pivots are valid in bounded atlas',()=>{
     }
   }
   assert.equal(seen.size,Object.keys(frames).length);
+});
+
+test('Talon flash and blade ring use local body effects, never a drawn path or range outline',()=>{
+  const blink={...event,kind:'hero_line' as const,visual:'talon_e',x2:323,y2:250,radius:20};
+  const cues=eventPixelCues(blink);
+  assert.deepEqual(cues.map(c=>[c.x,c.y]),[[123,199],[323,215],[323,215]]);
+  assert.ok(replacesLegacyBurst(blink));
+  const ring={...event,visual:'talon_r',radius:320};
+  assert.ok(eventPixelCues(ring).every(c=>c.size<100&&c.x===ring.x&&c.y===ring.y-38));
+  assert.ok(replacesLegacyBurst(ring));
+  assert.equal(projectilePixelCue({id:'talon',kind:'hero_skillshot',visual:'talon_w_out',x:0,y:0,vx:1,vy:0,radius:12,team:'blue',ownerColor:'#fff'}),undefined);
+});
+
+test('Talon Q uses a larger authored slash, and blood is only consumed from explicit hit cues',()=>{
+  const q={...event,kind:'hero_area' as const,visual:'talon_q',radius:30,angle:Math.PI/2};
+  const slash=eventPixelCues(q);
+  assert.deepEqual(slash.map(c=>c.effect),['quick_cut','heavy_hit']);
+  assert.ok(slash[0].size>=90&&slash[0].alpha===1);
+  assert.equal(slash[0].x,q.x);assert.equal(slash[0].y,q.y-52);
+  const ready=eventPixelCues({...q,visual:'talon_q_ready'});
+  assert.deepEqual(ready.map(c=>c.effect),['light_hit']);
+  const blood={...q,visual:'talon_blood'};
+  assert.equal(eventPixelCues(blood)[0].effect,'blood_burst');
+  assert.ok(replacesLegacyBurst(blood));
+  assert.deepEqual(eventPixelCues({...blood,telegraph:true}),[]);
 });

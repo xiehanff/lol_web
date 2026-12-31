@@ -1,1 +1,49 @@
-{"hero":"masteryi","status":"ready","testCounts":{"server":402,"client":96},"verifiedSkillStates":["Q untargetable and actual hit","W meditation","E active + actual true-damage visual","R active","P double strike hit","4 x 4 unique walking poses","empowered blade preview"],"warnings":["Sword-wide frames require protective root correction (1-6 px); long sword slightly reduces apparent combat body size within fixed 64px cells."],"notes":"80 painted frames; E glow combat and walking; no numbers or damage logic changed, only effect events on confirmed damage; zero page errors."}
+{
+  "revision": "4-locked-ultimate",
+  "status": "independent-real-scene-passed-awaiting-user",
+  "date": "2026-12-30",
+  "sourceSheets": 8,
+  "frames": 96,
+  "atlas2x": [
+    3072,
+    512
+  ],
+  "detail4x": [
+    6144,
+    1024
+  ],
+  "geometryAndMechanicsChanged": false,
+  "renderers": [
+    "webgl",
+    "canvas"
+  ],
+  "directions": [
+    "down",
+    "right",
+    "up",
+    "left"
+  ],
+  "actualMovementCombatW": 8,
+  "actualPassiveQQRStunDeath": 8,
+  "finalGlowRecheck": 2,
+  "checks": [
+    "ordinary and R actual 4 gait cells",
+    "ordinary/R basic attack",
+    "P actual double strike",
+    "Q/RQ actual cast/impact",
+    "E matching blade glow",
+    "W while R: castW and both shield layers",
+    "W lift 12.25–15.75 world",
+    "W duration, manual recast, movement, real hard CC, real death clear shell",
+    "post-death no residual effect",
+    "no page errors/disconnects",
+    "same-model source atlas reproducibility and glow cell gutter"
+  ],
+  "lifeFixture": "Only disposable QA training restore invokes server applyCC/applyDamage; real snapshots/rendering, no production fixture.",
+  "clientTests": 263,
+  "serverTests": 583,
+  "productionBuild": "pass",
+  "lineLimit": "pass",
+  "versionCheck": "pass",
+  "evidence": "logs/yi-meditation-review; continuous browser recordings in private QA run; awaiting Hax visual acceptance"
+}

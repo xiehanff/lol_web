@@ -1,3 +1,4 @@
+import {prepareYiBladeGlow,drawYiBladeGlow} from './yiBladeGlow';
 /// <reference types="vite/client" />
 import {swainDemonSpriteScale} from './swainUltimateForm';
 import {decodeAtlas,releaseAtlas,type DecodedAtlas} from './decodedAtlas';
@@ -43,6 +44,7 @@ function retryMissing(id:ChampionId,m:HeroV2Manifest|undefined):void{
   if(m&&!atlases.has(id)&&!loads.has(id)&&performance.now()>=(retryAt.get(id)??0))void load(id,m);
 }
 export function battleHeroFrame(id:ChampionId,pose:HeroPose,direction:ArtDirection,scale:number,empowered:boolean,bladeGlow:number):BattleSprite|null{
+  if(id==='masteryi')prepareYiBladeGlow();
   const high=heroDetailAtlas(id),atlas=high??atlases.get(id),m=manifests.get(id);
   if(!atlas||!m){retryMissing(id,m);return null;}
   const cell=high?(m.cellSize??64)*DETAIL_DENSITY:heroV2NativeCell(m);
@@ -54,6 +56,7 @@ export function battleHeroFrame(id:ChampionId,pose:HeroPose,direction:ArtDirecti
   return frame;
 }
 export function drawHeroV2Sprite(id:ChampionId,color:ThemeColorDef,pose:HeroPose,direction:ArtDirection,scale:number,empowered:boolean,bladeGlow:number,detail=false):HTMLCanvasElement|null{
+  if(id==='masteryi')prepareYiBladeGlow();
   const high=detail?heroDetailAtlas(id):undefined;
   const atlas=high??atlases.get(id),m=manifests.get(id);if(!atlas||!m){retryMissing(id,m);return null;}
   // Missing special transitions fall back to the corresponding V2 idle, never legacy art.
@@ -69,6 +72,7 @@ export function drawHeroV2Sprite(id:ChampionId,color:ThemeColorDef,pose:HeroPose
   }
   const y=pose==='breathe'&&m.poses.breathe===undefined?-Math.round(size/(m.cellSize??64)):0;
   g.drawImage(atlas,sx,sy,cell,cell,0,y,size,size);
+  if(id==='masteryi'&&(bladeGlow||empowered))drawYiBladeGlow(g,{x:sx,y:sy,size:cell},0,y,size,size,0);
   if(id==='tryndamere'&&empowered){g.globalCompositeOperation='source-atop';g.fillStyle='rgba(220,66,35,.20)';g.fillRect(0,0,size,size);}
   return c;
 }

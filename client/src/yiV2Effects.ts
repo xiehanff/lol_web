@@ -42,14 +42,6 @@ export function drawYiV2Aura(ctx:CanvasRenderingContext2D,p:SnapshotPlayer,v:Int
   if(p.championId!=='masteryi')return;
   const r=Math.max(1,p.radius);
   ctx.save();ctx.translate(v.x,v.y);
-  if(p.skills.W.active){
-    const rr=r+5;arc(ctx,rr);ctx.fillStyle='rgba(157,240,159,.13)';ctx.fill();ctx.strokeStyle=light;ctx.lineWidth=1.6;ctx.stroke();
-    for(let i=0;i<3;i++){
-      const a=clock*1.2+i*tau/3;
-      ctx.strokeStyle=green;ctx.lineWidth=2;arc(ctx,rr*.82,a,a+1.4);ctx.stroke();
-      particle(ctx,fxTheme('masteryi_w'),Math.cos(a)*rr*.72,Math.sin(a)*rr*.72,4,a);
-    }
-  }
   if(p.skills.R.active){
     ctx.strokeStyle=gold;ctx.lineWidth=2;
     for(let i=0;i<3;i++){const a=clock*5+i*tau/3;arc(ctx,r+9,a,a+.8);ctx.stroke();}

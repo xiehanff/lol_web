@@ -38,6 +38,13 @@ export function clipsFor(champion:ChampionId):PoseClip[]{
     {label:'R 开启',description:'强化形态切换',frames:['idle','vayneRCastR','vayneRIdle'],fps:4});
   if(champion==='xinzhao')extra.push({label:'W 双段',description:'横扫 / 戳刺',frames:['castW','castWThrust'],fps:3});
   if(champion==='garen'||champion==='tryndamere')extra.push({label:'E 转圈',description:'八帧剑刃旋转',frames:SPIN_FRAMES,fps:24});
+  if(champion==='masteryi')extra.push(
+    {label:'W 悬浮冥想',description:'双手立剑 · 盘腿',frames:['castW'],fps:1},
+    {label:'R 低趴待机',description:'剑后置 · 抬臂护颈',frames:['yiRIdle'],fps:1},
+    {label:'R 冲刺',description:'四张独立低趴步态',frames:['yiRWalk1','yiRWalk2','yiRWalk3','yiRWalk4'],fps:8},
+    {label:'R 普攻',description:'前摇 / 命中 / 收招',frames:['yiRIdle','yiRWindup','yiRAttack','yiRRecover'],fps:10},
+    {label:'R Q',description:'低姿飞袭',frames:['yiRCastQ'],fps:1},
+    {label:'R E',description:'低姿持剑',frames:['yiRCastE'],fps:1});
   if(champion==='swain')extra.push(
     {label:'R 恶魔悬浮待机',description:'黑红羽翼 · 慢速悬浮',frames:['demonWalk1','demonWalk2','demonWalk3','demonWalk4'],fps:4},
     {label:'R 恶魔移动',description:'四张实绘 · 展翼浮行',frames:['demonWalk1','demonWalk2','demonWalk3','demonWalk4'],fps:8},

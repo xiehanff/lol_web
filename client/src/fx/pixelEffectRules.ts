@@ -65,6 +65,20 @@ export function eventPixelCues(e:VfxEvent):PixelCue[]{
     return Array.from({length:4},(_,i)=>({...cue(['ground_crack',.72,.9],e.x,e.y,e.radius!,i*Math.PI/2),ground:true}));
   }
   const key=e.visual??e.kind;
+  // Cutthroat is an instant blink, not a missile/beam. Two anchored body-level
+  // puffs describe departure and arrival; never reveal a rectangular hitbox.
+  if(key==='talon_e'&&e.kind==='hero_line'&&Number.isFinite(e.x2!+e.y2!))
+    return [cue(['smoke_bomb',1.8,.65],e.x,e.y-35,e.radius),cue(['smoke_bomb',1.8,.68],e.x2!,e.y2!-35,e.radius),cue(['quick_cut',1.4,.8],e.x2!,e.y2!-35,e.radius,Math.atan2(e.y2!-e.y,e.x2!-e.x))];
+  if(key==='talon_q_ready'&&e.kind==='hero_area')return [cue(['light_hit',1.25,.9],e.x,e.y-40,e.radius,e.angle??0)];
+  if(key==='talon_q'&&e.kind==='hero_area'){
+    // The empowered strike uses an authored 8-way slash plus contact flash.
+    // The blade/attacker location is presentation metadata, not a hit area.
+    const angle=e.angle??0;
+    return [cue(['quick_cut',3.25,1],e.x-Math.cos(angle)*12,e.y-40-Math.sin(angle)*12,e.radius,angle),
+      cue(['heavy_hit',2.1,.9],e.x,e.y-40,e.radius,angle)];
+  }
+  if(key==='talon_blood'&&e.kind==='hero_area')return [cue(['blood_burst',2.15,.95],e.x,e.y-38,e.radius,e.angle??0)];
+  if(key==='talon_r'&&e.kind==='hero_area')return [cue(['smoke_bomb',1.8,.7],e.x,e.y-38,Math.min(38,e.radius))];
   if(e.kind==='hero_line'){
     // Never invent a foot-origin line. These helpers are the exact painted axis.
     // Small terminal glint, not a second beam or a new hitbox.
@@ -120,7 +134,7 @@ export function pixelDirection(angle:number,rows:number):{row:number;rotation:nu
 const replaceArea=new Set([
   'malphite_e','malphite_r_impact','malphite_q_hit','malphite_shield_break','vi_q_hit','vi_q_blocked','vi_w_proc','vi_r_slam',
   'annie_q','annie_r','ashe_r','blitzcrank_e','blitzcrank_r','jinx_e','jinx_r','leesin_e',
-  'akali_p_hit','lux_p','lux_e','maokai_e','morgana_q','swain_w','swain_e','syndra_q','syndra_w',
+  'talon_e','talon_q_ready','talon_q','talon_blood','talon_r','akali_p_hit','lux_p','lux_e','maokai_e','morgana_q','swain_w','swain_e','syndra_q','syndra_w',
 ]);
 export function replacesLegacyBurst(e:VfxEvent):boolean{
   return !e.telegraph&&(e.duration??0)<1&&replaceArea.has(e.visual??e.kind);

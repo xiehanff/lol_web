@@ -238,7 +238,11 @@ export class InputController {
       document.removeEventListener('visibilitychange',onVisibility);
     });
 
+    // Phaser can reprocess its native queue before postStep clears it when
+    // keydown and keyup arrive in the same frame. Consume each DOM event once.
+    const keyboardEvents=new WeakSet<KeyboardEvent>();
     input.keyboard!.on('keydown',(e:KeyboardEvent)=>{
+      if(keyboardEvents.has(e))return;keyboardEvents.add(e);
       if (!this.inGame || !this.net.connected || this.isTyping() || e.isComposing) return;
       const key = e.key.toLowerCase();
       const letter = physicalLetter(e);
@@ -312,6 +316,7 @@ export class InputController {
     });
 
     input.keyboard!.on('keyup',(e:KeyboardEvent)=>{
+      if(keyboardEvents.has(e))return;keyboardEvents.add(e);
       const key = e.key.toLowerCase();
       const isSpace = e.code === 'Space' || key === ' ';
       this.keysDown.delete(isSpace ? ' ' : physicalLetter(e));

@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import type {SnapshotProjectile,SnapshotZone,VfxEvent} from '../protocol';
 import {createFxTexture} from './fxAtlas';
+import {TalonBladeLayer} from './talonBladeLayer';
 import {PixelEffectLayer} from './pixelEffectLayer';
 import {safeFxDt} from './fxTiming';
 import {eventPixelCues} from './pixelEffectRules';
@@ -17,6 +18,7 @@ export class FxSystem{
   private readonly pools=new Map<FxPreset,Pool>();
   private readonly cadence=new TrailCadence();
   readonly pixels:PixelEffectLayer;
+  readonly talonBlades:TalonBladeLayer;
   private readonly zoneIds=new Set<string>();
   private pending:VfxEvent[]=[];
   private suspended=false;
@@ -25,7 +27,7 @@ export class FxSystem{
   private clock=0;
   constructor(private readonly scene:Phaser.Scene){
     this.suspended=document.hidden;
-    this.pixels=new PixelEffectLayer(scene);
+    this.pixels=new PixelEffectLayer(scene);this.talonBlades=new TalonBladeLayer(scene);
     scene.events.once('shutdown',()=>this.destroy());
   }
   get aliveCount():number{
@@ -68,7 +70,7 @@ export class FxSystem{
   update(dt:number,bounds:FxBounds,projectiles:SnapshotProjectile[],zones:SnapshotZone[],interp:ReadonlyMap<string,Pose>):void{
     if(this.suspended||this.destroyed)return;
     dt=safeFxDt(dt);this.clock+=dt;
-    this.pixels.update(dt,bounds,projectiles,zones);
+    this.pixels.update(dt,bounds,projectiles,zones);this.talonBlades.update(dt,bounds,projectiles,zones);
     const live=new Set<string>();
     for(const pr of projectiles){
       if(!['morgana_q','braum_q','braum_r','annie_q','jinx_w','jinx_r','jinx_rocket_aa','lux_q','lux_e_flight','lux_w','lux_w_return','syndra_e_sphere','syndra_r','veigar_q','veigar_r','maokai_r','pantheon_q_throw'].includes(pr.visual??'')&&!pr.visual?.startsWith('syndra_w_'))continue;
@@ -95,7 +97,7 @@ export class FxSystem{
     this.pending.length=0;
   }
   reset():void{
-    this.pixels.reset();this.cadence.reset();this.zoneIds.clear();this.pending.length=0;this.clock=0;
+    this.pixels.reset();this.talonBlades.reset();this.cadence.reset();this.zoneIds.clear();this.pending.length=0;this.clock=0;
     for(const p of this.pools.values())p.emitter.killAll();
   }
   setSuspended(hidden:boolean):void{
@@ -103,7 +105,7 @@ export class FxSystem{
   }
   destroy():void{
     if(this.destroyed)return;
-    this.reset();this.destroyed=true;this.pixels.destroy();
+    this.reset();this.destroyed=true;this.pixels.destroy();this.talonBlades.destroy();
     for(const p of this.pools.values()){p.emitter.destroy();if(this.scene.textures.exists(p.texture))this.scene.textures.remove(p.texture);}
     this.pools.clear();
   }

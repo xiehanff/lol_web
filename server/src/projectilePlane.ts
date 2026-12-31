@@ -30,7 +30,7 @@ const skillVisuals:Readonly<Record<string,string>>={
   blitzcrank_Q:'blitz_hook',braum_Q:'braum_q',jinx_W:'jinx_w',jinx_R:'jinx_r',
   leesin_Q:'leesin_q',leona_E:'leona_e',lucian_W:'lucian_w',lucian_R:'lucian_r',
   lux_Q:'lux_q',lux_W:'lux_w',lux_R:'lux_r',morgana_Q:'morgana_q',pantheon_Q:'pantheon_q_throw',
-  swain_E:'swain_e_out',veigar_Q:'veigar_q',
+  swain_E:'swain_e_out',veigar_Q:'veigar_q',talon_W:'talon_w_out',
 };
 export function projectileSkillVisual(hero:string,skill:string,transformed=false):string|undefined{
   if(hero==='swain'&&skill==='E'&&transformed)return 'swain_r_e_out';
@@ -42,7 +42,7 @@ const bodyLineSkills=new Set(['missfortune_R','akali_Q','swain_Q','xinzhao_W','a
 export function usesBodyAim(hero:string,skill:string):boolean{
   return !!projectileSkillVisual(hero,skill)||bodyLineSkills.has(hero+'_'+skill);
 }
-export const projectedReturn=(visual:string)=>visual==='ahri_q_return'||visual==='lux_w_return'||visual==='swain_e_return';
+export const projectedReturn=(visual:string)=>visual==='ahri_q_return'||visual==='lux_w_return'||visual==='swain_e_return'||visual==='talon_w_return'||visual==='talon_r_return';
 const directions=['down','right','up','left'] as const;
 type Direction=typeof directions[number];
 function artDirection(angle:number):Direction{
@@ -102,6 +102,12 @@ export function braumQMuzzle(facing:number):Point{
 
 export function freeMuzzle(visual:string,facing:number,hand?:number):Point|undefined{
   const dir=artDirection(facing);
+  if(visual==='talon_w_out'){
+    // Actual four authored cast-W hand centers on the 256px detail cells.
+    // Art lead only; freeProjectileRay never consumes these coordinates.
+    const [x,y]=({down:[125,172],right:[218,110],up:[126,34],left:[38,110]} as const)[dir];
+    return{x:(x/256-.5)*92,y:(y/256-.91)*92+4};
+  }
   if(visual==='leesin_q'){
     const [x,y]=({down:[116,86],right:[206,70],up:[141,31],left:[52,75]} as const)[dir];
     return{x:(x/256-.5)*92,y:(y/256-.91)*92+4};
@@ -161,7 +167,7 @@ export function freeMuzzle(visual:string,facing:number,hand?:number):Point|undef
 /** Authority is independent of all artwork and hand choice. The input
  * point was projected onto the body plane by the client. Fan offsets are
  * intentional skill branches around that center axis. */
-const projectedVisuals=new Set([...Object.values(skillVisuals),'swain_r_e_out','summoner_snowball']);
+const projectedVisuals=new Set([...Object.values(skillVisuals),'swain_r_e_out','summoner_snowball','talon_r_out']);
 export function freeProjectileRay(caster:Point,visual:string,facing:number,_aimDistance:number,range:number,_hand?:number,fanOffset=0){
   if(!projectedVisuals.has(visual))return;
   const angle=facing+fanOffset,dx=Math.cos(angle),dy=Math.sin(angle);

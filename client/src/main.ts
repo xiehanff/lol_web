@@ -3,6 +3,7 @@ import Phaser from 'phaser';
 import {loadViV2Art} from './viV2Sprite';
 import {loadHeroV2Art,syncHeroDetails} from './heroV2Sprites';
 import {loadWorldUnitArt} from './worldUnitArt';
+import {loadTalonBladeArt} from './talonEffects';
 import {loadPixelEffectArt} from './fx/pixelEffectLayer';
 import {clearBattleSpriteWarmup} from './sprites';
 import {ArtLabSession} from './artLab/session';
@@ -181,7 +182,8 @@ function bootBattle(scene:Phaser.Scene){
   return {renderer,input,net,hud};
 }
 
-void Promise.all([loadViV2Art(),loadHeroV2Art(),loadWorldUnitArt(),loadPixelEffectArt()]).then(([viOk,rosterOk,worldOk,pixelOk])=>{
+void Promise.all([loadViV2Art(),loadHeroV2Art(),loadWorldUnitArt(),loadPixelEffectArt(),loadTalonBladeArt()]).then(([viOk,rosterOk,worldOk,pixelOk,bladeOk])=>{
+  if(!bladeOk)console.warn('Talon blade atlas unavailable; retrying on battle initialization.');
   if(!pixelOk)console.warn('Pixel VFX atlas unavailable; retaining original effects.');
   if(!worldOk)console.warn('World unit V2 artwork unavailable; using missing-asset markers.');
   if(!viOk||!rosterOk)console.warn('Some V2 sprites are unavailable; using temporary missing texture markers.');

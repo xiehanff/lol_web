@@ -1,7 +1,7 @@
 {
   "id": "masteryi",
-  "columns": 20,
-  "revision": "2",
+  "columns": 24,
+  "revision": "4-locked-ultimate",
   "poses": {
     "idle": 0,
     "windup": 1,
@@ -14,28 +14,18 @@
     "castQ": 8,
     "castW": 9,
     "castE": 10,
-    "castR": 11
-  },
-  "empoweredPoses": {
-    "idle": 12,
-    "breathe": 12,
-    "windup": 13,
-    "attack": 14,
-    "recover": 15,
-    "walk1": 16,
-    "walk2": 17,
-    "walk3": 18,
-    "walk4": 19
-  },
-  "bladeGlowPoses": {
-    "idle": 12,
-    "breathe": 12,
-    "windup": 13,
-    "attack": 14,
-    "recover": 15,
-    "walk1": 16,
-    "walk2": 17,
-    "walk3": 18,
-    "walk4": 19
+    "castR": 11,
+    "yiRIdle": 12,
+    "yiRWindup": 13,
+    "yiRAttack": 14,
+    "yiRRecover": 15,
+    "yiRWalk1": 16,
+    "yiRWalk2": 17,
+    "yiRWalk3": 18,
+    "yiRWalk4": 19,
+    "yiRCastQ": 20,
+    "yiRCastW": 21,
+    "yiRCastE": 22,
+    "yiRCastR": 23
   }
 }

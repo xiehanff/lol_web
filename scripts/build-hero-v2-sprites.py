@@ -29,6 +29,9 @@ def specialized(hero,src,density):
     if (src/"registration.json").exists():
         from registered_tank_atlas import build_tank
         return build_tank(base,src,density),3
+    if hero=="masteryi" and (src/"model-r-sprint.png").exists():
+        from yi_full_atlas import build
+        return build(base,src,density),3
     if hero=="vayne":
         from vayne_full_atlas import build_vayne_atlas
         return build_vayne_atlas(density,source=src),3
@@ -147,7 +150,11 @@ def build(hero,cell=None,height=None,density=DENSITY,detail=False):
     if detail:
         # Locked-model recipes preserve authored RGB even beneath zero alpha.
         atlas.save(out/"detail.webp",lossless=True,method=method,exact=hero in ("vayne","annie"))
-    else:atlas.save(out/"atlas.png",optimize=True)
+    else:
+        atlas.save(out/"atlas.png",optimize=True)
+        if hero=="masteryi" and (src/"model-r-sprint.png").exists():
+            from yi_full_atlas import sword_glow
+            sword_glow(atlas).save(out/"blade-glow.webp",lossless=True,method=3)
     if not path.exists():path.write_text(json.dumps(manifest,indent=2)+"\n")
     print(f"{hero}: {manifest['columns']*4} frames, {atlas.size}, {4 if detail else 2}x")
 

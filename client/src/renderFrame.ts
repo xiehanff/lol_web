@@ -1,3 +1,4 @@
+import {isTalonParkedBlade,parkedReplacesEndpoint,returnReplacesParkedBlade,returnReplacesOutboundEndpoint} from './talonBladePlayback';
 import type {Painter} from './battleLayers';
 import {drawOneVfx,drawOneFloatingText,vfxRenderMargin} from './renderEffects';
 import {shouldDrawAim} from './renderAim';
@@ -81,6 +82,7 @@ export function render(owner: GameRenderer, dt: number, keysDown: Set<string>): 
       if(pointInView(view,r.x,r.y,margin))ground(around(r.x,r.y,margin),ctx=>owner.mapRenderer.drawRelics(ctx,[r],owner.animClock,view));
     }
     for(const z of snapshot.zones??[]){
+      if(isTalonParkedBlade(z))continue;
       if(pointInView(view,z.x,z.y,z.radius+120))ground(around(z.x,z.y,z.radius+120),ctx=>drawHeroZone(owner,ctx,z));
     }
     for(const p of snapshot.players){
@@ -147,9 +149,11 @@ export function render(owner: GameRenderer, dt: number, keysDown: Set<string>): 
 
     const heroes=new Map(snapshot.players.map(p=>[p.id,p]));
     const projectedProjectiles=owner.projectilePlayback.sample(owner.positionInterpolator.playbackTick).map(p=>{const hero=heroes.get(p.ownerId??'');return projectileVisualPoint(p,hero?.championId,p.visual==='lux_w_return'?hero:undefined);});
-    const displayedProjectiles=projectedProjectiles.filter(p=>!p.visualHidden);
+    const visibleProjectiles=projectedProjectiles.filter(p=>!p.visualHidden);
+    const parkedBlades=owner.talonBladePlayback.sample(owner.positionInterpolator.playbackTick).filter(z=>!returnReplacesParkedBlade(z,visibleProjectiles));
+    const displayedProjectiles=visibleProjectiles.filter(p=>!parkedReplacesEndpoint(p,parkedBlades)&&!returnReplacesOutboundEndpoint(p,visibleProjectiles));
     owner.fx.update(dt,view,
-      displayedProjectiles,snapshot.zones??[],owner.interp);
+      displayedProjectiles,[...(snapshot.zones??[]).filter(z=>!isTalonParkedBlade(z)),...parkedBlades],owner.interp);
     const nativeBadges=new Set<string>();
     const mePos=me?owner.interp.get(me.id)??me:{x:-999,y:-999};
     owner.layers.nativeSnow(owner.mapRenderer.visibleSnow(view));
@@ -171,8 +175,11 @@ export function render(owner: GameRenderer, dt: number, keysDown: Set<string>): 
       const ip=owner.interp.get(p.id)??p,range=p.skills.W.geometry?.range??0;
       if(pointInView(view,ip.x,ip.y,range+80))foreground(around(ip.x,ip.y,range+80),ctx=>drawJinxWGuide(ctx,p,ip,owner.animClock));
     }
+    for(const z of parkedBlades){
+      if(!owner.fx.talonBlades.hasZone(z.id)&&pointInView(view,z.x,z.y,100))foreground(around(z.x,z.y,100),ctx=>drawHeroZone(owner,ctx,z));
+    }
     for(const pr of displayedProjectiles){
-      if(owner.fx.pixels.hasProjectile(pr.id))continue;
+      if(owner.fx.pixels.hasProjectile(pr.id)||owner.fx.talonBlades.hasProjectile(pr.id))continue;
       const margin=Math.max(180,pr.radius*8);
       if(pr.visual!=='blitz_hook'&&!pointInView(view,pr.x,pr.y,margin))continue;
       const caster=pr.visual==='blitz_hook'&&pr.ownerId?owner.interp.get(pr.ownerId):undefined;

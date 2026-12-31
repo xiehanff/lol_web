@@ -1,6 +1,13 @@
 /** Hand-authored 24px silhouettes. Each depicts its own ability,
  * with no fallback glyphs or dependence on the selected theme color. */
 export const rosterSkillShapes:Record<string,Record<'P'|'Q'|'W'|'E'|'R',string>>={
+  talon:{
+    P:'M2 12 9 5 12 8 15 5 22 12 15 19 12 16 9 19ZM12 10 9 12 12 14 15 12Z',
+    Q:'M3 20 5 13 17 2 22 2 21 7 9 19ZM2 17 7 22 3 23Z',
+    W:'M1 12 18 3 23 2 21 7 15 9ZM1 13 22 10 24 12 22 15ZM1 14 15 17 21 19 23 23 18 22Z',
+    E:'M1 9 10 3 9 9 16 9 13 5 23 12 13 19 16 15 9 15 10 21 1 15Z',
+    R:'M12 1 14 5 12 9 10 5ZM1 12 5 10 9 12 5 14ZM23 12 19 10 15 12 19 14ZM12 23 14 19 12 15 10 19ZM4 4 10 6 6 10ZM20 4 18 10 14 6ZM4 20 6 14 10 18ZM20 20 14 18 18 14Z',
+  },
   missfortune:{
     P:'M1 6H9V3H13V6H18V10H9L5 15H2L4 10H1ZM14 13 17 10 21 13 23 17 18 22 13 17ZM17 15 16 17 18 19 20 17 19 15Z',
     Q:'M2 12H10L8 8 17 12 10 17 10 14H2ZM14 2H22V10L19 7 16 10 14 8 17 5Z',

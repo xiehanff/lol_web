@@ -40,6 +40,7 @@ export function applyDamage(
     return 0;
   }
 
+  if(attacker?.kind==='player')rawAmount=heroKitFor(attacker.championId)?.modifyOutgoingDamage?.(room,attacker,target,rawAmount,sourceTag,dmgType)??rawAmount;
   rawAmount=amplifiedSkillDamage(attacker,target,rawAmount,dmgType,sourceTag);
   if(dmgType!=='true'&&attacker?.kind==='player'&&attacker.exhaust&&attacker.exhaust.remaining>0)rawAmount*=1-attacker.exhaust.damageReduction;
   let finalDmg = rawAmount;

@@ -1,0 +1,238 @@
+{
+  "name": "泰隆",
+  "title": "刀锋之影",
+  "role": "刺客 / 突进与爆发",
+  "baseStats": {
+    "radius": 22,
+    "ms": 350,
+    "hp": 510,
+    "hpPerLv": 90,
+    "mp": 320,
+    "mpPerLv": 37,
+    "hpRegen": 6,
+    "hpRegenPerLv": 0.45,
+    "mpRegen": 8,
+    "mpRegenPerLv": 0.7,
+    "armor": 24,
+    "armorPerLv": 3.9,
+    "mr": 32,
+    "mrPerLv": 1.3
+  },
+  "basicAttack": {
+    "range": 65,
+    "ad": 62,
+    "adPerLv": 3.3,
+    "as": 0.64,
+    "asPerLvPct": 0.03,
+    "windupMax": 0.13,
+    "windupFactor": 0.21,
+    "animationSeconds": 0.27,
+    "windupTolerance": 16
+  },
+  "skills": {
+    "P": {
+      "params": {
+        "bonusAttackPct": 0.1
+      },
+      "display": {
+        "name": "怜悯之心",
+        "shortDesc": "对受控目标普攻造成额外伤害",
+        "details": "对受到移动减速、禁锢、硬控、魅惑或沉默的目标，普攻额外造成{pct:bonusAttackPct}总 AD 物理伤害。仅攻速降低不算。",
+        "stats": "额外普攻伤害 {pct:bonusAttackPct}",
+        "castType": "passive"
+      }
+    },
+    "Q": {
+      "params": {
+        "mana": [
+          40,
+          40,
+          40,
+          40,
+          40
+        ],
+        "cd": [
+          8,
+          7.5,
+          7,
+          6.5,
+          6
+        ],
+        "duration": 5,
+        "empoweredWindupMax": 0.06,
+        "damage": [
+          30,
+          50,
+          70,
+          90,
+          110
+        ],
+        "bonusAdRatio": 0.5,
+        "bleedDamage": [
+          24,
+          36,
+          48,
+          60,
+          72
+        ],
+        "bleedBonusAdRatio": 0.3,
+        "bleedDuration": 3,
+        "bleedInterval": 1
+      },
+      "display": {
+        "name": "刺客诡道",
+        "shortDesc": "瞬发重置普攻，强化下一击",
+        "details": "重置普攻，{duration}s内下一次普攻造成额外物理伤害；命中英雄使其流血{bleedDuration}s，每{bleedInterval}s造成一次物理伤害。",
+        "stats": "额外伤害 {damage} + {pct:bonusAdRatio} 额外 AD | 流血总伤害 {bleedDamage} + {pct:bleedBonusAdRatio} 额外 AD",
+        "castType": "self"
+      },
+      "geometryKind": "empower"
+    },
+    "W": {
+      "params": {
+        "mana": [
+          50,
+          55,
+          60,
+          65,
+          70
+        ],
+        "cd": [
+          10,
+          9.5,
+          9,
+          8.5,
+          8
+        ],
+        "range": 300,
+        "coneHalfAngleDeg": 32,
+        "bladeCount": 5,
+        "corridorRadius": 16,
+        "speed": 720,
+        "returnSpeed": 980,
+        "returnMaxTravel": 1300,
+        "outDamage": [
+          28,
+          43,
+          58,
+          73,
+          88
+        ],
+        "outBonusAdRatio": 0.35,
+        "returnDamage": [
+          45,
+          65,
+          85,
+          105,
+          125
+        ],
+        "returnBonusAdRatio": 0.55,
+        "slowDuration": 1.8,
+        "slowPct": 0.35,
+        "castSeconds": 0.16
+      },
+      "display": {
+        "name": "斩草除根",
+        "shortDesc": "扇形飞刀，延迟回收再次命中",
+        "details": "瞬发{bladeCount}把扇形刀，到达端点立即回到泰隆当前位置。每阶段每个敌人最多受到一次物理伤害；去回均减速{pct:slowPct}，持续{slowDuration}s。",
+        "stats": "射程 {range} | 去程 {outDamage} + {pct:outBonusAdRatio} 额外 AD | 回程 {returnDamage} + {pct:returnBonusAdRatio} 额外 AD",
+        "castType": "direction"
+      },
+      "geometryKind": "cone"
+    },
+    "E": {
+      "params": {
+        "mana": [
+          45,
+          45,
+          45,
+          45,
+          45
+        ],
+        "cd": [
+          15,
+          14,
+          13,
+          12,
+          11
+        ],
+        "range": 275,
+        "backGap": 20,
+        "silenceDuration": 1,
+        "ampDuration": 3,
+        "damageAmpPct": [
+          0.06,
+          0.08,
+          0.1,
+          0.12,
+          0.14
+        ],
+        "castSeconds": 0.16
+      },
+      "display": {
+        "name": "割喉之战",
+        "shortDesc": "锁定敌人闪身其背后、沉默并增伤",
+        "details": "瞬移到敌人身后，保持{backGap}间距，沉默{silenceDuration}s，重置普攻；泰隆在{ampDuration}s内对该敌人的普攻和技能物理/魔法伤害增加{pct:damageAmpPct}。地形不能穿越。",
+        "stats": "射程 {range} | 沉默 {silenceDuration}s | 增伤 {pct:damageAmpPct}",
+        "castType": "target"
+      },
+      "geometryKind": "target"
+    },
+    "R": {
+      "params": {
+        "mana": [
+          100,
+          100,
+          100
+        ],
+        "cd": [
+          90,
+          75,
+          60
+        ],
+        "range": 320,
+        "radius": 320,
+        "bladeCount": 12,
+        "corridorRadius": 18,
+        "speed": 950,
+        "returnSpeed": 1150,
+        "returnMaxTravel": 1600,
+        "duration": 2.5,
+        "recastDelay": 0.4,
+        "moveSpeedPct": 0.4,
+        "damage": [
+          75,
+          115,
+          155
+        ],
+        "bonusAdRatio": 0.65,
+        "castSeconds": 0.18
+      },
+      "display": {
+        "name": "暗影突袭",
+        "shortDesc": "环形飞刀、隐身加速，二段回收",
+        "details": "向四周发射{bladeCount}把刀，隐身并加速{pct:moveSpeedPct}，持续{duration}s。{recastDelay}s后可再次施放回收，普攻、其他进攻技能或超时也会回收；出回每阶段每个敌人最多受到一次物理伤害。",
+        "stats": "半径 {range} | 每阶段伤害 {damage} + {pct:bonusAdRatio} 额外 AD | CD {cd}s",
+        "castType": "self"
+      },
+      "geometryKind": "area"
+    }
+  },
+  "growth": {
+    "perLevel": {
+      "critChancePct": 0.002,
+      "abilityHaste": 0.9,
+      "skillAmpPct": 0.012
+    },
+    "perKill": {
+      "maxHp": 12,
+      "bonusAd": 1.85,
+      "armor": 0.4,
+      "mr": 0.5,
+      "attackSpeedPct": 0.008,
+      "critChancePct": 0.005,
+      "abilityHaste": 1.8,
+      "skillAmpPct": 0.017
+    }
+  }
+}

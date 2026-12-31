@@ -289,9 +289,10 @@ export function updatePlayer(ctx: GameRoom, p: PlayerEntity, dt: number): void {
           if (p.aaCooldown <= 0) {
             // Start quick responsive AA windup
             const aa=basicAttackOf(p.championId);
-            p.aaWindup = Math.min(aa.windupMax, aa.windupFactor / p.stats.as);
+            const windup=Math.min(aa.windupMax,aa.windupFactor/p.stats.as);
+            p.aaWindup=heroKitFor(p.championId)?.attackWindup?.(p,windup)??windup;
             p.aaWindupTargetId = tgt.id;
-            p.aaEmpoweredSnapshot = p.vayneQEmpowered || p.viEEmpowered || p.malphiteWActiveTimer > 0;
+            p.aaEmpoweredSnapshot = p.vayneQEmpowered || p.viEEmpowered || p.malphiteWActiveTimer > 0 || (p.championId==='talon'&&(p.heroState.talonQ??0)>0);
             p.aaCooldown = 1 / p.stats.as;
             p.anim = 'attack';
             p.animTimer = aa.animationSeconds;

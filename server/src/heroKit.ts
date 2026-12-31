@@ -9,6 +9,7 @@ export interface HeroKit {
   tick?(room:GameRoomContext,p:PlayerEntity,dt:number):void;
   modifyStats?(p:PlayerEntity,stats:ComputedStats):void;
   onAttack?(room:GameRoomContext,p:PlayerEntity,target:CombatUnit):{damage?:number;resolveDamage?:(target:CombatUnit)=>number;onHit?:(target:CombatUnit,dealt:number)=>void;visual?:string;projectileRadius?:number;projectileSpeed?:number}|void;
+  attackWindup?(p:PlayerEntity,defaultSeconds:number):number;
   canAttack?(p:PlayerEntity):boolean;
   canMove?(p:PlayerEntity):boolean;
   canReceiveOrders?(p:PlayerEntity):boolean;
@@ -24,6 +25,7 @@ export interface HeroKit {
   modifyCCDuration?(p:PlayerEntity,type:Exclude<CCType,null>,duration:number):number;
   onTakedown?(room:GameRoomContext,p:PlayerEntity,victim:PlayerEntity,event:'kill'|'assist'):void;
   onMinionKill?(room:GameRoomContext,p:PlayerEntity,victim:MinionEntity):void;
+  modifyOutgoingDamage?(room:GameRoomContext,p:PlayerEntity,target:CombatUnit,amount:number,sourceTag:string,dmgType:'physical'|'magic'|'true'):number;
   beforeDamage?(room:GameRoomContext,p:PlayerEntity,amount:number,attacker:CombatUnit|null,sourceTag:string,dmgType:'physical'|'magic'|'true'):number;
   afterDamage?(room:GameRoomContext,p:PlayerEntity,attacker:CombatUnit|null,amount:number,sourceTag:string):void;
   passive?(p:PlayerEntity):{cd:number;maxCd:number;active:boolean;stacks?:number;maxStacks?:number;timer?:number;bonusDamage?:number;bonusRange?:number};

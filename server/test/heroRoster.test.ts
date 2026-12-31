@@ -7,13 +7,16 @@ import {executeCast} from '../src/skills.js';
 import {DT,LANE_Y} from '../src/constants.js';
 import {CHAMPIONS, getChampionCatalog, getSkillGeometry} from '../src/champions.js';
 
-test('all twenty-five heroes are registered, new ranged AA shorter than tower range',()=>{
+test('all twenty-six heroes are registered, new ranged AA shorter than tower range',()=>{
  const catalog=getChampionCatalog();
- assert.equal(Object.keys(catalog).length,25);
+ assert.equal(Object.keys(catalog).length,26);
  for(const id of Object.keys(catalog))assert.equal(Object.keys(catalog[id].skills).length,5);
  assert.equal(CHAMPIONS.vayne.range,340);assert.equal(CHAMPIONS.ashe.range,355);
  assert.equal(getSkillGeometry('lux','Q')?.kind,'line');
  assert.equal(getSkillGeometry('annie','W')?.kind,'cone');
+ assert.equal(catalog.talon.name,'泰隆');assert.deepEqual(Object.keys(catalog.talon.skills),['P','Q','W','E','R']);
+ assert.equal(getSkillGeometry('talon','Q')?.kind,'empower');assert.equal(getSkillGeometry('talon','W')?.kind,'cone');
+ assert.equal(getSkillGeometry('talon','E')?.kind,'target');assert.equal(getSkillGeometry('talon','R')?.kind,'area');
 });
 test('root allows normal spells and attacks but blocks movement; silence allows movement',()=>{
  const room=new GameRoom(),ws={readyState:1,send(){}} as unknown as WebSocket;

@@ -15,7 +15,7 @@ lol_web/
 ├── package.json     # 根目录构建与 PRD 正式启动脚本
 ├── scripts/         # 正式入口、性能日志分析与 500 行检查脚本
 ├── server/          # 权威服务端（Node.js + TS + ws + Rapier 2D 0.21）
-│   ├── src/config/  # 唯一数值源：25 英雄 / 召唤师技能 / 成长 JSON
+│   ├── src/config/  # 唯一数值源：26 英雄 / 召唤师技能 / 成长 JSON
 │   ├── scripts/     # 平衡审计与局域网压测脚本
 │   └── test/        # 服务端单元测试（*.test.ts）
 ├── client/          # 网页前端（Phaser 3.90 + TS + Vite 6）
@@ -28,7 +28,7 @@ lol_web/
 - 客户端日志记录实际绘制 P95/P99、最大耗时及 ≥16ms 的帧数；60Hz 的正常帧间隔约为 16.67ms，须与绘制成本区分。
 - 地形复用三个 412px 宽半分辨率的桥面/深渊条带及一个深渊独立条带；地标单独缓存。按视口选择条带，地图长度不再决定静态背景像素分配量，不创建整图 CanvasTexture 或同步 `getImageData`。高清图集异步解码，标准战斗角色直接从原始图集裁绘，不经过按屏幕大小缩小的中间 Canvas；图集及背景条带异步转为可复用 ImageBitmap（不支持时保留原始图像）。高清图集使用全局两路加载队列，仅保留最新名册的待加载任务；160 MiB 原始 RGBA 预算同时计入已缓存与仍在解码的图集（不含浏览器内部临时副本）。过时的下载立即取消，已开始的解码完成后释放结果；超时的解码仍占用槽位直至实际结束。角色姓名牌按身份、阵营与镜头实际像素倍率预制，血量、蓝量和状态继续实时更新。
 - 各英雄独立 HeroKit 与 JSON 公共配置；模块索引、500 行约束和协作规则以 [AGENTS.md](../AGENTS.md) 为准。
-- 客户端统一捕获 1/2/3/4 与 Ctrl+1/2/3/4 升级 Q/W/E/R；浏览器或系统保留组合可能不会传到网页，因此保留无修饰键及按钮作为可靠入口。Ctrl/Alt/Cmd+Q/W/E/R 不再升级，避免关闭或刷新标签页。蔚 Q 键盘/鼠标蓄力分辨来源，输入消费序号决定待确认状态；失焦或隐藏统一清理键盘和预瞄。技能蓄力中断不会恢复旧追击，更新指令仍有优先权。
+- 客户端统一捕获 1/2/3/4 与 Ctrl+1/2/3/4 升级 Q/W/E/R；浏览器或系统保留组合可能不会传到网页，因此保留无修饰键及按钮作为可靠入口。Ctrl/Alt/Cmd+Q/W/E/R 不再升级，避免关闭或刷新标签页。蔚 Q 键盘/鼠标蓄力分辨来源，输入消费序号决定待确认状态；失焦或隐藏统一清理键盘和预瞄。同一 DOM 原生键盘事件仅消费一次，避免 Phaser 同帧重复处理队列时重复发送施法/释放指令。技能蓄力中断不会恢复旧追击，更新指令仍有优先权。
 
 
 ## 指示器模块
@@ -216,7 +216,7 @@ pnpm logs:analyze --since 2026-12-29T09:00:00+08:00
 - `PhaserBattleLayers` 是唯一场景层，接管地图、前景、角色深度、草丛、姓名板、雪、粒子和小地图，不再维护另一套完整 Canvas 战斗渲染器。所有画笔统一世界坐标，去掉先转换屏幕坐标再还原为世界坐标的重复矩阵。
 - `PhaserMinimap` 使用持久 Graphics，静态底图、快照标记与视口框按各自变化更新；删除旧 Canvas 小地图。地图和草丛使用 Phaser Image 与共享图集，删除重复底图/草丛/雪绘制。
 - WebGL 复用原生 Image/Graphics/粒子对象及受限纹理缓存，普通角色没有第二套备用精灵和装饰绘制。暂保留复杂美术的局部栅格回退（如剑圣 Q 的渐变描边）；兼容 Canvas 时 `CanvasWorldPaint` 以 Phaser Extern 直接绘制同一世界画笔，避免在 CPU 路径录制后再重放。没有删除 Canvas 兼容性，也不降低画质。
-- 可复现回放：`pnpm --dir server exec tsx test/generatePhaserReplay.ts`，另外两组用 `pnpm --dir server exec tsx test/generatePhaserReplay.ts ../client/test/.fx-replay2.json 2` 和同命令的文件名/组号 3；开启 Vite，在 `/test/fxReplay.html?renderer=webgl&w=3840&h=2160&group=1`（group 可为 1/2/3）等待 `window.fxReplay.ready`，调用 `window.fxReplay.start()` 后读取 `window.fxReplay.result`。每组 600 个权威快照，排除前 90 帧，采样后 1110 帧。为持续渲染负载，该测试补充资源，不用于战斗平衡验证。
+- 可复现回放：`pnpm --dir server exec tsx test/generatePhaserReplay.ts`，另外几组用 `pnpm --dir server exec tsx test/generatePhaserReplay.ts ../client/test/.fx-replay2.json 2` 和同命令的文件名/组号 3、4（含泰隆）；开启 Vite，在 `/test/fxReplay.html?renderer=webgl&w=3840&h=2160&group=1`（group 可为 1/2/3/4）等待 `window.fxReplay.ready`，调用 `window.fxReplay.start()` 后读取 `window.fxReplay.result`。每组 600 个权威快照，排除前 90 帧，采样后 1110 帧。为持续渲染负载，该测试补充资源，不用于战斗平衡验证。
 
 2026-12-30，Apple M4 / Chrome ANGLE Metal，4K 同场景 ABBA：
 
@@ -313,4 +313,4 @@ pnpm --dir client exec vite --host 127.0.0.1 --port 3311 --strictPort
 
 批量英雄 V2：每位从公共基础分支建立独立工作树。默认三张 4×4 RGBA 图：combat（待机、前摇、命中、收招），walk（四张不同交替触地与过步），skills（Q/W/E/R）；特殊形态用 extra 图及 manifest 独立列。执行 `uv run --with pillow python scripts/build-hero-v2-sprites.py <hero>`。每英雄 manifest 独立自动发现，不改全局登记表；支持 64/80/96px 单元格（长枪巨剑保留完整轮廓）和附加特殊状态。保持服务端权威数值、主题标识、其他英雄既有机制；美术验收必须有四方向实绘、实际命中和特殊状态。验收通过前不推送或合入主分支。
 
-**批量候选聚合**：25 位英雄（含已验收的蔚）汇总在独立 `hero-v2` 分支；每个英雄保留原图、独立 manifest（蔚保留已验收的专用图集）、可复现的源素材说明及各自的 QA 记录，未验收的美术问题集中在后续调整，不代表其已通过用户验收。
+**英雄素材维护**：原 25 位 V2 英雄已合入主分支，4.0.3 纳入经典泰隆及剑圣同源重绘。每个英雄保留原图、独立 manifest、可复现的源素材说明及 QA 记录；未验收的美术问题继续在隔离工作树处理，合入不代表所有英雄均完成全部用户验收。

@@ -22,6 +22,7 @@ import {drawTryndV2Burst} from './tryndV2Effects';
 import {drawVeigarV2Burst} from './veigarV2Art';
 import {drawXinV2Burst} from './xinV2Effects';
 import {drawViV2Burst} from './viV2Effects';
+import {drawTalonCastFallback} from './talonCastEffects';
 import {drawAkaliBurst} from './akaliEffects';
 import {drawSignatureBurst} from './signatureSkillArt';
 import type {ActiveVfx} from './renderer';
@@ -127,7 +128,7 @@ function drawLine(ctx:CanvasRenderingContext2D,v:ActiveVfx,t:number,theme:FxThem
 /** All geometry is driven by the original authoritative event, never changed
  * for aesthetics. Legacy untagged generic events retain a neutral fallback. */
 export function drawSkillBurst(ctx:CanvasRenderingContext2D,v:ActiveVfx,progress:number):boolean{
-  if(drawAhriV2Burst(ctx,v,progress)||drawAkaliV2Cast(ctx,v,progress)||drawAnnieV2Burst(ctx,v,progress)||drawAsheV2Burst(ctx,v,progress)||drawBlitzV2Burst(ctx,v,progress)||drawBraumV2Burst(ctx,v,progress)||drawGarenV2Burst(ctx,v,progress)||drawLeeV2Burst(ctx,v,progress)||drawLeonaV2Burst(ctx,v,progress)||drawLucianV2Burst(ctx,v,progress)||drawLuxV2Burst(ctx,v,progress)||drawMalphiteV2Burst(ctx,v,progress)||drawMaokaiV2Burst(ctx,v,progress)||drawYiV2Strike(ctx,v,progress)||drawMissFortuneV2Burst(ctx,v,progress)||drawMorganaV2Burst(ctx,v,progress)||drawPantheonV2Burst(ctx,v,progress)||drawSyndraV2Burst(ctx,v,progress)||drawTryndV2Burst(ctx,v,progress)||drawVeigarV2Burst(ctx,v,progress)||drawXinV2Burst(ctx,v,progress)||drawSwainV2Burst(ctx,v,progress)||drawViV2Burst(ctx,v,progress)||drawAkaliBurst(ctx,v,progress)||drawSignatureBurst(ctx,v,progress))return true;
+  if(drawTalonCastFallback(ctx,v,progress)||drawAhriV2Burst(ctx,v,progress)||drawAkaliV2Cast(ctx,v,progress)||drawAnnieV2Burst(ctx,v,progress)||drawAsheV2Burst(ctx,v,progress)||drawBlitzV2Burst(ctx,v,progress)||drawBraumV2Burst(ctx,v,progress)||drawGarenV2Burst(ctx,v,progress)||drawLeeV2Burst(ctx,v,progress)||drawLeonaV2Burst(ctx,v,progress)||drawLucianV2Burst(ctx,v,progress)||drawLuxV2Burst(ctx,v,progress)||drawMalphiteV2Burst(ctx,v,progress)||drawMaokaiV2Burst(ctx,v,progress)||drawYiV2Strike(ctx,v,progress)||drawMissFortuneV2Burst(ctx,v,progress)||drawMorganaV2Burst(ctx,v,progress)||drawPantheonV2Burst(ctx,v,progress)||drawSyndraV2Burst(ctx,v,progress)||drawTryndV2Burst(ctx,v,progress)||drawVeigarV2Burst(ctx,v,progress)||drawXinV2Burst(ctx,v,progress)||drawSwainV2Burst(ctx,v,progress)||drawViV2Burst(ctx,v,progress)||drawAkaliBurst(ctx,v,progress)||drawSignatureBurst(ctx,v,progress))return true;
   const kind=v.kind,theme=effectTheme(v),t=clamp(progress);
   const isCone=kind==='hero_cone'||kind==='malphite_w_cone'||kind==='vi_e_cone';
   const isLine=kind==='hero_line';

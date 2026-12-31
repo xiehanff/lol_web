@@ -1,0 +1,118 @@
+{
+  "source": "blades-round.png",
+  "sourceType": "original imagegen RGBA",
+  "atlas": "atlas.png",
+  "cell": 256,
+  "dimensions": [
+    512,
+    256
+  ],
+  "physicalFrames": 2,
+  "rotation": "W/R centered spin 2.5 turns/s",
+  "frames": [
+    {
+      "name": "w-out",
+      "source": "blades-round.png",
+      "sourceBounds": [
+        126,
+        115,
+        759,
+        773
+      ],
+      "frame": [
+        0,
+        0,
+        256,
+        256
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "opaqueBoundsInCell": [
+        20,
+        16,
+        235,
+        240
+      ]
+    },
+    {
+      "name": "w-return",
+      "source": "blades-round.png",
+      "sourceBounds": [
+        127,
+        115,
+        759,
+        773
+      ],
+      "frame": [
+        256,
+        0,
+        256,
+        256
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "opaqueBoundsInCell": [
+        20,
+        16,
+        235,
+        240
+      ]
+    },
+    {
+      "name": "r-out",
+      "source": "blades-round.png",
+      "sourceBounds": [
+        126,
+        115,
+        759,
+        773
+      ],
+      "frame": [
+        0,
+        0,
+        256,
+        256
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "opaqueBoundsInCell": [
+        20,
+        16,
+        235,
+        240
+      ]
+    },
+    {
+      "name": "r-return",
+      "source": "blades-round.png",
+      "sourceBounds": [
+        127,
+        115,
+        759,
+        773
+      ],
+      "frame": [
+        256,
+        0,
+        256,
+        256
+      ],
+      "anchor": [
+        0.5,
+        0.5
+      ],
+      "opaqueBoundsInCell": [
+        20,
+        16,
+        235,
+        240
+      ]
+    }
+  ]
+}

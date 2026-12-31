@@ -10,6 +10,7 @@ import {FxSystem} from './fx/fxSystem';
 import { MapRenderer } from './mapRenderer';
 import {LocalMovementPrediction} from './localMovementPrediction';
 import {ProjectilePlayback} from './projectilePlayback';
+import {TalonBladePlayback} from './talonBladePlayback';
 import { PositionInterpolator } from './positionInterpolator';
 import type {
   MapConfig,
@@ -101,6 +102,7 @@ export class GameRenderer {
   interp = new Map<string, InterpPos>();
   positionInterpolator = new PositionInterpolator();
   readonly projectilePlayback=new ProjectilePlayback();
+  readonly talonBladePlayback=new TalonBladePlayback();
   readonly localPrediction=new LocalMovementPrediction();
   hoveredEnemyId: string|null=null;
   floatingTexts: FloatingText[] = [];
@@ -205,7 +207,7 @@ export class GameRenderer {
     this.nameplates.clear();
     this.snapshot=null;this.map=null;this.localPlayerId=null;this.fx.reset();
     this.camX=0;this.camY=0;this.cameraInitialized=false;this.minimapRect={x:0,y:0,w:0,h:0};
-    this.interp.clear();this.positionInterpolator=new PositionInterpolator();this.projectilePlayback.reset();
+    this.interp.clear();this.positionInterpolator=new PositionInterpolator();this.projectilePlayback.reset();this.talonBladePlayback.reset();
     this.lastEffectId=0;this.localPrediction.reset();this.activeVfx=[];this.floatingTexts=[];this.ripples=[];
     this.aimedSkill=null;this.hoveredSkill=null;this.hoveredEnemyId=null;this.attackMoveMode=false;
     this.cameraShake.reset();this.cameraFollow.reset();this.audio.reset();
@@ -226,7 +228,7 @@ export class GameRenderer {
   }
 
   resumePlayback():void{
-    this.positionInterpolator.resume();this.projectilePlayback.resume();
+    this.positionInterpolator.resume();this.projectilePlayback.resume();this.talonBladePlayback.resume();
     this.localPrediction.reset();
     const me=this.getLocalPlayer();
     if(me&&this.snapshot)this.localPrediction.observe(this.snapshot.prediction,this.snapshot.inputAck??0,me,this.snapshot.tick);
@@ -237,6 +239,7 @@ export class GameRenderer {
     if(this.snapshot&&snap.tick<this.snapshot.tick){this.localPrediction.reset();this.fx.reset();}
     this.snapshot = snap;
     this.projectilePlayback.observe(snap.tick,snap.projectiles,snap.projectileEnds??[]);
+    this.talonBladePlayback.observe(snap.tick,snap.zones??[],snap.projectileEnds??[]);
     const me=this.getLocalPlayer();
     if(me)this.localPrediction.observe(snap.prediction,snap.inputAck??0,me,snap.tick);
     this.positionInterpolator.push(snap.tick,new Map([...snap.players,...snap.minions].map(p=>[p.id,{x:p.x,y:p.y,z:p.z}])),performance.now(),this.map?{players:snap.players,localId:this.localPlayerId,map:this.map,structures:snap.structures}:undefined);

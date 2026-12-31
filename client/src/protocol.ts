@@ -1,4 +1,4 @@
-export type ChampionId = 'vayne' | 'malphite' | 'vi' | 'blitzcrank' | 'lux' | 'ashe' | 'annie' | 'xinzhao' | 'garen' | 'leesin' | 'swain' | 'ahri' | 'lucian' | 'missfortune' | 'jinx' | 'tryndamere' | 'pantheon' | 'syndra' | 'veigar' | 'akali' | 'masteryi' | 'maokai' | 'leona' | 'morgana' | 'braum';
+export type ChampionId = 'vayne' | 'malphite' | 'vi' | 'blitzcrank' | 'lux' | 'ashe' | 'annie' | 'xinzhao' | 'garen' | 'leesin' | 'swain' | 'ahri' | 'lucian' | 'missfortune' | 'jinx' | 'tryndamere' | 'pantheon' | 'syndra' | 'veigar' | 'akali' | 'masteryi' | 'maokai' | 'leona' | 'morgana' | 'braum' | 'talon';
 export type Team = 'blue' | 'red';
 export type MinionKind='melee'|'caster'|'cannon'|'super';
 export type SkillKey = 'Q' | 'W' | 'E' | 'R';
@@ -264,6 +264,8 @@ export interface SnapshotStructure {
 
 export interface ProjectileLaunch {tick:number;x:number;y:number;fromCaster:boolean;facing?:number;distance?:number;championId?:ChampionId;targetKind?:'player'|'minion'|'structure';aimDistance?:number;returnOrigin?:{visual:string;facing:number;distance:number;aimDistance:number;traveled:number}}
 export interface SnapshotProjectile {
+  previousProjectileId?:string; // Public predecessor of an immediate return flight.
+  parkedBladeId?:string; // Public stationary blade replaced by this return flight.
   visualHeight?:number;
   launch?:ProjectileLaunch;
   endedAtTick?:number;
@@ -281,6 +283,8 @@ export interface SnapshotProjectile {
 }
 
 export interface SnapshotZone {
+  angle?:number;
+  visualHeight?:number;
   armed?:boolean;
   ownerId?:string;
   linkedTargetIds?:string[];id:string;team:Team;visual:string;color:string;x:number;y:number;radius:number;remaining:number;duration:number;}

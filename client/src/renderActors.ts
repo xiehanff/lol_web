@@ -1,4 +1,7 @@
 import {championNameplateHeight} from './actorNameplates';
+import {drawYiMeditationShell,yiMeditationLift} from './yiMeditationArt';
+import {yiUltimatePose} from './yiUltimateForm';
+import {drawYiBladeGlow} from './yiBladeGlow';
 import {swainUltimatePose} from './swainUltimateForm';
 import {paintBattleSprite} from './battleSprite';
 import {drawAnnieReadyAura,drawTibbersAura} from './annieV2Effects';
@@ -98,7 +101,8 @@ export function drawChampion(owner: GameRenderer, ctx: CanvasRenderingContext2D,
     const lucianQFacing=p.championId==='lucian'&&!p.dashKind&&!p.skills.R.active&&!p.ccType&&(p.anim!=='cast'||p.castSkill==='Q')?p.lucianQArtFacing:undefined;
     const jinxWArtFacing=p.championId==='jinx'&&!p.dashKind&&!p.ccType&&(p.anim==='idle'||p.anim==='cast'&&p.castSkill==='W')?p.skills.W.aimAngle:undefined;
     const luxRFacing=p.championId==='lux'&&!p.dashKind&&!p.ccType&&(p.anim==='idle'||p.anim==='cast'&&p.castSkill==='R')?p.luxRArtFacing:undefined;
-    const instantCast=!p.dashKind&&!p.ccType&&(p.anim==='idle'||p.anim==='walk')?p.instantArtCast:undefined;
+    const talonInstantWindup=p.championId==='talon'&&['E','W'].includes(p.instantArtCast?.skill??'')&&p.anim==='attack'&&p.attackPhase==='windup';
+    const instantCast=!p.dashKind&&!p.ccType&&(p.anim==='idle'||p.anim==='walk'||talonInstantWindup)?p.instantArtCast:undefined;
     const veigarCast=p.championId==='veigar'&&p.ccType!=='stun'?p.veigarArtCast:undefined;
     const viFacing=p.viQCharge?.active?Math.atan2(p.viQCharge.aimY-p.y,p.viQCharge.aimX-p.x):p.dashAngle??guardFacing;
     const flipX = Math.cos(guardFacing) < 0;
@@ -128,15 +132,18 @@ export function drawChampion(owner: GameRenderer, ctx: CanvasRenderingContext2D,
     const rapidFire=(p.championId==='lucian'||p.championId==='missfortune')&&p.skills.R.active;
     if(rapidFire)frame='castR';
     if(!p.dashKind&&p.championId==='pantheon'&&p.skills.E.active)frame='castE';
-    if(!p.dashKind&&p.championId==='masteryi'&&p.skills.W.active)frame='castW';
+    const meditationLift=yiMeditationLift(p,owner.animClock);
+    if(meditationLift)frame='castW';
+    if(p.championId==='masteryi')frame=yiUltimatePose(frame,!!p.skills.R.active);
     const spin=swordSpin(p,owner.animClock);if(spin)frame=spin.pose;
     if(p.championId==='swain')frame=swainUltimatePose(frame,!!p.skills.R.active,Math.floor(owner.animClock*4));
 
+    if(p.championId==='talon'&&p.anim==='attack'&&p.attackEmpowered&&frame==='attack')frame='castQ';
     if(p.championId==='vayne')frame=vayneUltimatePose(frame,!!p.skills.R.active);
 
     const scale = p.championId === 'malphite' ? 2.8 : 2.55;
     const bladeGlow=p.championId==='masteryi'&&p.skills.E.active?1+Math.floor(owner.animClock*8)%2:0;
-    const empowered=(p.championId==='lucian'&&p.skills.passiveActive)||(p.championId==='jinx'&&!!p.skills.Q.active)||(p.championId==='tryndamere'&&!!p.skills.R.active)||(p.championId==='pantheon'&&!!(p.skills.passiveActive||p.skills.W.active||p.skills.E.active))||(p.championId==='masteryi'&&!!p.skills.E.active)||(p.championId==='leona'&&!!p.skills.Q.active)||(p.championId==='akali'&&p.skills.passiveActive)||(p.championId==='maokai'&&p.skills.passiveActive)||(p.championId==='syndra'&&p.skills.passiveActive)||(p.championId==='veigar'&&p.skills.passiveActive)||(p.championId==='braum'&&!!p.skills.E.active)||(p.championId==='vi'&&!!(p.viEEmpowered||p.viEAttack))||(p.championId==='garen'&&!!p.skills.Q.active)||(p.championId==='morgana'&&!!p.skills.R.active)||(p.championId==='vayne'&&(p.anim==='attack'?!!p.attackEmpowered:!!p.vayneQEmpowered))||(p.championId==='xinzhao'&&!!p.skills.Q.active);
+    const empowered=(p.championId==='lucian'&&p.skills.passiveActive)||(p.championId==='jinx'&&!!p.skills.Q.active)||(p.championId==='tryndamere'&&!!p.skills.R.active)||(p.championId==='pantheon'&&!!(p.skills.passiveActive||p.skills.W.active||p.skills.E.active))||(p.championId==='masteryi'&&!!p.skills.E.active)||(p.championId==='leona'&&!!p.skills.Q.active)||(p.championId==='akali'&&p.skills.passiveActive)||(p.championId==='maokai'&&p.skills.passiveActive)||(p.championId==='syndra'&&p.skills.passiveActive)||(p.championId==='veigar'&&p.skills.passiveActive)||(p.championId==='braum'&&!!p.skills.E.active)||(p.championId==='vi'&&!!(p.viEEmpowered||p.viEAttack))||(p.championId==='garen'&&!!p.skills.Q.active)||(p.championId==='morgana'&&!!p.skills.R.active)||(p.championId==='vayne'&&(p.anim==='attack'?!!p.attackEmpowered:!!p.vayneQEmpowered))||(p.championId==='xinzhao'&&!!p.skills.Q.active)||(p.championId==='talon'&&!!p.skills.Q.active);
     const spriteDirection=spin?.direction??directionOf(rapidFire?guardFacing:p.championId==='vi'?viFacing:p.championId==='lucian'||p.championId==='vayne'?p.dashAngle??lucianQFacing??guardFacing:jinxWArtFacing??luxRFacing??syndraCast?.facing??veigarCast?.facing??instantCast?.facing??guardFacing);
     const dummy=p.trainingDummy?getTrainingDummySprite():null;
     const sprite=dummy?{image:dummy,width:dummy.width,height:dummy.height}:getBattleChampionSprite(p.championId,p.themeColor,frame,flipX,scale*density,empowered,bladeGlow,spriteDirection);
@@ -178,11 +185,17 @@ export function drawChampion(owner: GameRenderer, ctx: CanvasRenderingContext2D,
     ctx.imageSmoothingEnabled = !p.trainingDummy;ctx.imageSmoothingQuality='high';
     const rolling=p.dashKind==='vayne_q';
     const meleeAttack=!(p.ranged??p.championId==='vayne')&&p.anim==='attack';
-    const lunge=meleeAttack?(frame==='attack'||frame==='castE'?13:frame==='windup'?-5:0):0;
+    const talonQStrike=p.championId==='talon'&&p.attackEmpowered&&frame==='castQ';
+    const strikeFrame=frame==='attack'||frame==='castE'||frame==='yiRAttack'||frame==='yiRCastE'||talonQStrike;
+    const windupFrame=frame==='windup'||frame==='yiRWindup';
+    const lunge=meleeAttack?(strikeFrame?(talonQStrike?17:13):windupFrame?-5:0):0;
     const spriteW=sprite.width/density,spriteH=sprite.height/density;
-    const spriteX=ip.x-spriteW/2+Math.cos(p.facing)*lunge,spriteY=ip.y-spriteH*(rolling?.80:.91)-ip.z+4+Math.sin(p.facing)*lunge;
+    const spriteX=ip.x-spriteW/2+Math.cos(p.facing)*lunge,spriteY=ip.y-spriteH*(rolling?.80:.91)-ip.z+4+Math.sin(p.facing)*lunge-meditationLift;
+    if(meditationLift)drawYiMeditationShell(ctx,'back',spriteX,spriteY,spriteW,spriteH,owner.animClock);
     if(p.dashKind&&!spin&&!rapidFire)drawDashSprite(ctx,p,sprite,spriteX,spriteY,spriteW,spriteH);
     else paintBattleSprite(ctx,sprite,spriteX,spriteY,spriteW,spriteH);
+    if(p.championId==='masteryi'&&bladeGlow)drawYiBladeGlow(ctx,'source' in sprite?sprite.source:undefined,spriteX,spriteY,spriteW,spriteH,owner.animClock);
+    if(meditationLift)drawYiMeditationShell(ctx,'front',spriteX,spriteY,spriteW,spriteH,owner.animClock);
     if(pantheonCharging)drawPantheonChargeAura(ctx,ip.x,ip.y,p.skills.Q.aimAngle??p.facing,p.skills.Q.chargeRatio??0,owner.animClock);
     drawSyndraCarry(ctx,p,ip,owner.animClock,flipX);
     // Small ground accents and weapon flashes communicate action without obscuring hitboxes.
@@ -192,7 +205,7 @@ export function drawChampion(owner: GameRenderer, ctx: CanvasRenderingContext2D,
       ctx.fillRect(ip.x-foot-2,ip.y+5,4,3);ctx.fillRect(ip.x-foot-8,ip.y+8,2,2);
       ctx.globalAlpha=1;
     }
-    if(p.anim==='attack'&&(frame==='attack'||frame==='castE')){
+    if(p.anim==='attack'&&strikeFrame&&!talonQStrike){
       ctx.save();ctx.translate(ip.x+Math.cos(p.facing)*20,ip.y-40+Math.sin(p.facing)*20-ip.z);ctx.rotate(p.facing);
       ctx.fillStyle=p.championId==='vayne'?'#fff2ba':p.themeColor.light;
       ctx.globalAlpha=.9;ctx.fillRect(4,-2,12,4);ctx.fillRect(8,-6,4,12);ctx.restore();
@@ -341,7 +354,7 @@ function drawMark(ctx:CanvasRenderingContext2D,x:number,y:number,r:number,kind:s
   if(kind==='leona'){drawLeonaPMark(ctx,x,y,r);return;}
   if(kind==='snowball'){drawSnowballMark(ctx,x,y,r);return;}
   if(kind==='lux'){drawLuxMark(ctx,x,y,r);return;}
-  const color:Record<string,string>={lux:'#ffe68a',ashe:'#91e3ff',blitzcrank:'#fff4bd',xinzhao:'#ffc68b',leesin:'#b6f5de',leesin_e:'#b6f5de',swain:'#e880a6',ahri:'#ff93c7',lucian:'#36cbd0',akali:'#83f2aa',leona:'#ffd07d',missfortune:'#fcaec3',jinx:'#7fe2ef'};
+  const color:Record<string,string>={lux:'#ffe68a',ashe:'#91e3ff',blitzcrank:'#fff4bd',xinzhao:'#ffc68b',leesin:'#b6f5de',leesin_e:'#b6f5de',swain:'#e880a6',ahri:'#ff93c7',lucian:'#36cbd0',akali:'#83f2aa',talon:'#9fc8ee',leona:'#ffd07d',missfortune:'#fcaec3',jinx:'#7fe2ef'};
   if(!color[kind])return;ctx.save();ctx.strokeStyle=color[kind];ctx.fillStyle=color[kind];ctx.lineWidth=2;
   ctx.setLineDash([5,5]);ctx.beginPath();ctx.ellipse(x,y+3,r+9,Math.max(8,r*.45),0,0,Math.PI*2);ctx.stroke();ctx.setLineDash([]);
   ctx.beginPath();ctx.moveTo(x,y-6);ctx.lineTo(x+5,y-1);ctx.lineTo(x,y+4);ctx.lineTo(x-5,y-1);ctx.closePath();ctx.fill();ctx.restore();

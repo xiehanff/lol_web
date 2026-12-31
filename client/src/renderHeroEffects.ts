@@ -1,3 +1,4 @@
+import {drawTalonBlade,drawTalonParkedBlade} from './talonEffects';
 import {softDisc} from './skillVisualField';
 import {projectileLaunchFacing} from './projectileMuzzle';
 import {muzzleArtLead,PROJECTILE_HEIGHT} from '../../server/src/projectilePlane';
@@ -21,6 +22,7 @@ import {pointInView,type WorldViewport} from './worldViewport';
 
 /** Long-lived AoE and protection rings must come from live authoritative snapshots. */
 export function drawHeroZone(owner:GameRenderer,ctx:CanvasRenderingContext2D,z:SnapshotZone):void{
+  if(drawTalonParkedBlade(ctx,z,owner.fx.talonBlades.spinClock))return;
   if(drawAsheVision(ctx,z,owner.animClock)||drawLuxV2Zone(ctx,z,owner.animClock)||drawMissFortuneRain(ctx,z,owner.animClock)||drawSyndraV2Zone(ctx,z,owner.animClock)||drawVeigarV2Meteor(ctx,z,owner.animClock)||drawVeigarZone(owner,ctx,z)||drawRosterZone(owner,ctx,z)||drawExpandedZone(owner,ctx,z))return;
     const color=z.visual==='lux_e'?'#ffdf8d':z.visual==='ashe_vision'?'#91dfff':z.color;
     softDisc(ctx,z.x,z.y,z.radius,color,.18);
@@ -40,6 +42,7 @@ export function drawHeroAura(owner:GameRenderer,ctx:CanvasRenderingContext2D,p:S
   }
 }
 export function drawHeroProjectile(owner:GameRenderer,ctx:CanvasRenderingContext2D,p:SnapshotProjectile,clock=owner.animClock):void{
+  if(drawTalonBlade(ctx,p,owner.fx.talonBlades.spinClock))return;
   const r=Math.max(3,p.radius),visual=p.visual??'';
   if(visual==='blitz_hook'&&p.ownerId){
     const caster=owner.snapshot?.players.find(u=>u.id===p.ownerId);
