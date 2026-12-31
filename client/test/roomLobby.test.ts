@@ -145,3 +145,10 @@ test('homepage shows online guest names and count without exposing stale names o
   assert.match(lobbyMarkup({...guest,onlinePlayers:undefined}),/等待服务器同步/);
   assert.doesNotMatch(lobbyMarkup({...guest,room:room('waiting',[member('host')])}),/online-roster/);
 });
+
+test('lobby repository link opens safely in a new tab even while disconnected',()=>{
+  for(const connStatus of ['connected','disconnected'] as const){
+    const html=lobbyMarkup({...model(),connStatus});
+    assert.match(html,/<a class="pixel-btn secondary repository-link" href="https:\/\/github\.com\/xiehanff\/lol_web" target="_blank" rel="noopener noreferrer"/);
+  }
+});

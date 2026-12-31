@@ -93,3 +93,7 @@
 .online-roster li{display:flex;align-items:center;gap:6px;background:#182b42;border:1px solid #324861;padding:4px 9px;color:#dbeafe;font-size:12px;overflow-wrap:anywhere;}
 .online-dot{width:7px;height:7px;border-radius:50%;background:#55d69e;flex-shrink:0;}
 .online-roster p{font-size:12px;color:#91a7be;}
+
+.repository-link{display:inline-flex;align-items:center;gap:6px;text-decoration:none;white-space:nowrap;}
+.repository-link svg{width:16px;height:16px;flex-shrink:0;}
+.repository-link:focus-visible{outline:2px solid var(--accent);outline-offset:3px;}
