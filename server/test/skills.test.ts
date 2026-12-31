@@ -347,13 +347,12 @@ test('Q/W/E attack-reset skills cancel only unfinished windup after a successful
     assert.equal(p.aaCooldown,0);assert.equal(p.aaWindup,0);assert.equal(p.aaWindupTargetId,null);
     assert.equal(p.aaEmpoweredSnapshot,false);
     const hpAfterCast=enemy.hp; // Malphite E deals its own immediate damage.
-    let starts=0,wasWinding=false;
-    for(let i=0;i<25;i++){
-      room.step(DT);
-      if(p.aaWindup>0&&!wasWinding)starts++;
-      wasWinding=p.aaWindup>0;
-    }
-    assert.equal(starts,1,`${id} ${skill}: expected exactly one fresh attack`);
+    assert.equal(p.aaResetReady,true);
+    for(let i=0;i<25&&p.aaResetReady;i++)room.step(DT);
+    assert.equal(p.aaResetReady,false,id+' did not spend reset');
+    assert.equal(p.aaWindup,0,id+' reset must have zero windup');
+    assert.ok(p.aaCooldown>0,id+' did not start normal cooldown after reset');
+    for(let i=0;i<15&&enemy.hp>=hpAfterCast;i++)room.step(DT);
     assert.ok(enemy.hp < hpAfterCast,`${id} ${skill}: fresh attack failed`);
     assert.ok(enemy.hp<hp);
   }

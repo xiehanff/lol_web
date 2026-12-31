@@ -43,7 +43,6 @@ test('Vi actual AA → Q charge/release → AA resets only on release and follow
   assert.equal(p.viQCharging,false);near(p.cooldowns.Q,VI_Q.cd[0]);
   until(room,()=>!p.dash,'Q never completed');assert.ok(target.hp<firstHp,'Q did not hit target');
   const afterQ=target.hp;
-  until(room,()=>p.aaWindup>0,'Vi did not automatically wind up next attack after Q');
   until(room,()=>target.hp<afterQ,'Vi follow-up AA never landed');
   assert.ok(room.time-releasedAt<oldCd,`next AA lagged behind old cooldown: ${room.time-releasedAt} >= ${oldCd}`);
   assert.equal(p.attackTargetId,target.id);
@@ -54,9 +53,9 @@ test('Vi actual AA → E → AA starts an empowered attack on the next step inst
   const oldCd=firstAttack(room,p,target),hp=target.hp;
   send(room,p,{type:'cast',skill:'E'});
   near(p.aaCooldown,0);assert.ok(p.viEEmpowered);assert.equal(p.viECharges,VI_E.maxCharges-1);
-  room.step(DT);assert.ok(p.aaWindup>0,'E inserted a needless pre-AA cast pause');
+  const releasedAt=room.time;room.step(DT);assert.equal(p.aaWindup,0,'E reset has no pre-AA windup');
+  assert.ok(target.hp<hp&&!p.viEEmpowered,'E must hit on the next simulation tick');
   assert.ok(p.aaEmpoweredSnapshot);
-  const releasedAt=room.time;
   until(room,()=>!p.viEEmpowered,'empowered attack did not land');
   assert.ok(target.hp<hp);assert.ok(room.time-releasedAt<oldCd);
   assert.equal(p.attackTargetId,target.id);
@@ -214,7 +213,7 @@ test('Vi V2 E impact retains an authoritative visual cue after empowerment is co
   }) as typeof p.ws.send;
   send(room,p,{type:'cast',skill:'E'});send(room,p,{type:'attack',targetId:target.id});
   until(room,()=>!p.viEEmpowered,'E never consumed');
-  for(let i=0;i<35;i++)room.step(DT);
+  for(let i=0;i<60;i++)room.step(DT);
   assert.ok(seen.some(s=>s.phase==='attack'&&s.cue&&!s.armed),'E attack pose disappears on actual hit');
   assert.ok(seen.some(s=>s.phase==='attack'&&!s.cue&&!s.armed),'next normal AA retained E visual cue');
 });
@@ -240,15 +239,11 @@ test('Vi E pressed just before authoritative AA impact preserves the committed s
   room.step(DT,false);
   assert.equal(room.inputs.ack(p.id),1);
   assert.ok(target.hp<hp,'old ordinary attack was lost when E arrived before impact');
-  assert.ok(p.viEEmpowered,'old attack consumed E rather than the next attack');
-  assert.equal(p.aaEmpoweredSnapshot,false);
-  near(p.aaCooldown,0);
-  const firstHp=target.hp,firstAt=room.time;
-  room.step(DT,false);assert.ok(p.aaWindup>0);
+  assert.equal(p.viEEmpowered,false,'reset attack consumes E on the very same simulation tick');
   assert.equal(p.aaEmpoweredSnapshot,true);
-  until(room,()=>!p.viEEmpowered,'next attack failed to consume E');
-  assert.ok(target.hp<firstHp);
-  assert.ok(room.time-firstAt<oldCd);
+  assert.equal(p.aaWindup,0);assert.equal(p.aaResetReady,false);
+  assert.ok(p.aaCooldown>oldCd,'one fresh cooldown after the instant second strike');
+  assert.ok(room.effects.some(e=>e.kind==='vi_e_cone'),'empowered attack must actually release E');
   assert.ok(windup>0);
 });
 
@@ -258,7 +253,7 @@ test('Vi E preserves the latest explicit attack target instead of returning to t
   send(room,p,{type:'attack',targetId:next.id});
   send(room,p,{type:'cast',skill:'E'});
   room.step(DT);
-  assert.equal(p.aaWindupTargetId,next.id);
+  assert.equal(p.attackTargetId,next.id);assert.equal(p.aaWindup,0);
   until(room,()=>!p.viEEmpowered,'next explicit attack did not consume E');
   assert.ok(next.hp<nextHp);assert.ok(previous.hp>=oldHp);
 });

@@ -29,15 +29,16 @@ function attack(room:GameRoom,p:PlayerEntity,target:PlayerEntity,send:(m:object)
   const hp=target.hp;send({type:'attack',targetId:target.id});until(room,()=>target.hp<hp);
   assert.equal(p.attackTargetId,target.id);assert.ok(p.aaCooldown>.4);
 }
-test('AA→move/stop→hovered Q alone resumes actual empowered hit within three ticks',()=>{
+test('AA→move/stop→hovered Q alone causes immediate Q and next-tick AA',()=>{
   for(const order of ['move','stop'] as const){
     const {room,p,a,send}=training();attack(room,p,a,send);
     send(order==='move'?{type:'move',x:2800,y:LANE_Y}:{type:'stop'});
     assert.equal(p.attackTargetId,null);
     const hp=a.hp,tick=room.tick;hoverQ(send,a);
     assert.equal(p.attackTargetId,a.id);assert.equal(p.moveTarget,null);
-    until(room,()=>a.hp<hp&&p.heroState.talonQ===0);
-    assert.ok(room.tick-tick<=3);assert.ok(p.aaCooldown>.4);
+    assert.ok(a.hp<hp&&p.heroState.talonQ===0,'independent Q hits immediately');
+    const afterQ=a.hp;room.step(DT);
+    assert.ok(a.hp<afterQ&&p.aaWindup===0);assert.ok(room.tick-tick<=1);assert.ok(p.aaCooldown>.4);
   }
 });
 test('hovered Q on a fresh nearby target supersedes attack-move and old target A',()=>{
@@ -50,15 +51,15 @@ test('hovered Q on a fresh nearby target supersedes attack-move and old target A
     assert.equal(p.attackTargetId,b.id);
   }
 });
-test('training noCooldown permits refresh even if previous Q remains armed; hovered Q lands exactly one hit',()=>{
+test('training noCooldown permits refresh even if previous Q remains armed; hovered Q lands once plus one reset AA',()=>{
   const {room,p,a,send}=training(true);
   send({type:'cast',skill:'Q',targetX:p.x,targetY:p.y});
   assert.ok(p.heroState.talonQ>0);assert.equal(p.attackTargetId,null);
   room.step(DT);assert.ok(p.heroState.talonQ>0);
   const hp=a.hp;
   hoverQ(send,a);assert.equal(p.attackTargetId,a.id);
-  until(room,()=>a.hp<hp&&p.heroState.talonQ===0);
-  const after=a.hp;assert.ok(p.aaCooldown>.4);
+  assert.ok(a.hp<hp&&p.heroState.talonQ===0);
+  room.step(DT);const after=a.hp;assert.ok(p.aaCooldown>.4);
   for(let i=0;i<5;i++)room.step(DT);
   assert.ok(a.hp>=after,'no duplicate attack before cooldown');
 });
@@ -88,24 +89,46 @@ test('unavailable hovered targets cannot steal movement or cause a distant Q att
     assert.ok(a.hp>=hp,reason);
   }
 });
-test('subsequent manual move/stop and target leaving range cancels new hover-acquired Q attack',()=>{
+test('subsequent manual move/stop and target leaving range cancels follow-up AA without undoing instant Q',()=>{
   for(const action of ['move','stop','far'] as const){
     const {room,p,a,send}=training();const hp=a.hp;
-    hoverQ(send,a);assert.equal(p.attackTargetId,a.id);
+    hoverQ(send,a);assert.equal(p.attackTargetId,a.id);assert.ok(a.hp<hp);
+    const afterQ=a.hp;
     if(action==='move')send({type:'move',x:2750,y:LANE_Y});
     if(action==='stop')send({type:'stop'});
     if(action==='far')a.x=3400;
     for(let i=0;i<8;i++)room.step(DT);
-    assert.equal(p.attackTargetId,null,action);assert.ok(a.hp>=hp,action);assert.ok(p.heroState.talonQ>0,action);
+    assert.equal(p.attackTargetId,null,action);assert.ok(a.hp>=afterQ,action);assert.equal(p.heroState.talonQ,0,action);
   }
 });
-test('committed A windup before hovered Q on B lands ordinary A then enhanced B, with no extra click',()=>{
+test('committed A windup before hovered Q on B lands ordinary A then Q and AA B, with no extra click',()=>{
   const {room,p,a,b,send}=training();
   send({type:'attack',targetId:a.id});
   until(room,()=>p.aaWindup>0&&p.aaWindup<=2*DT);
   const aHp=a.hp,bHp=b.hp;
   hoverQ(send,b);assert.equal(p.attackTargetId,b.id);assert.ok(p.aaWindup>0);
-  until(room,()=>a.hp<aHp);assert.ok(p.heroState.talonQ>0);assert.equal(b.hp,bHp);
-  const tick=room.tick;until(room,()=>b.hp<bHp&&p.heroState.talonQ===0);
-  assert.ok(room.tick-tick<=3);assert.equal(p.attackTargetId,b.id);
+  until(room,()=>a.hp<aHp);assert.equal(p.heroState.talonQ,0);assert.ok(b.hp<bHp);
+  assert.equal(p.heroState.talonQHitTick,room.tick);assert.equal(p.heroState.talonNormalHitTick,room.tick);
+  assert.equal(p.attackTargetId,b.id);assert.equal(p.aaWindup,0);
+});
+
+function assertThreeHits(room:GameRoom,p:PlayerEntity,a:PlayerEntity,send:(m:object)=>void,delay:number){
+  send({type:'attack',targetId:a.id});
+  if(delay>=0){until(room,()=>p.aaWindup>0);for(let i=0;i<delay;i++)room.step(DT);}
+  const hp=a.hp;
+  hoverQ(send,a);
+  for(let i=0;i<8&&a.hp===hp;i++)room.step(DT,false);
+  assert.ok(a.hp<hp);
+  const damage=room.effects.filter(e=>e.kind==='dmg'&&Math.abs(e.x-a.x)<20);
+  assert.equal(damage.length,3,'actual A, Q, A must be distinct damage events');
+  assert.equal(p.heroState.talonQ,0);assert.equal(p.aaResetReady,false);assert.equal(p.aaWindup,0);
+  assert.equal(p.heroState.talonPreQNormalTick,room.tick);
+  assert.equal(p.heroState.talonQHitTick,room.tick);
+  assert.equal(p.heroState.talonNormalHitTick,room.tick);
+}
+test('same input tick A-Q produces three independent hits at first ordinary contact',()=>{
+  const {room,p,a,send}=training();assertThreeHits(room,p,a,send,-1);
+});
+test('Q at every ordinary windup stage lands all three damage events on same tick',()=>{
+  for(const delay of [0,1,2]){const {room,p,a,send}=training();assertThreeHits(room,p,a,send,delay);}
 });

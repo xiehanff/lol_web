@@ -45,7 +45,7 @@ test('Mercy adds precisely 10% AD to real controlled targets, not attack-speed s
     near(hp-t.hp,physical(t,p.stats.ad*(type==='none'||type==='as_slow'?1:1+P.bonusAttackPct)));
   }
 });
-test('Q instant reset, one empowered attack and exactly three champion bleed ticks; minion gets no bleed',()=>{
+test('Q instant reset, separate damage and one ordinary attack and exactly three champion bleed ticks; minion gets no bleed',()=>{
   const room=new GameRoom(),p=player(room,'talon','blue',3000),t=player(room,'vi','red',3060);
   p.aaCooldown=.8;p.aaWindup=.1;p.aaWindupTargetId=t.id;
   cmd(room,p,{type:'cast',skill:'Q'});
@@ -53,7 +53,7 @@ test('Q instant reset, one empowered attack and exactly three champion bleed tic
   const hp=t.hp;
   room.firePlayerAutoAttack(p,t,false);
   near(hp-t.hp,physical(t,p.stats.ad+Q.damage[0]+p.stats.bonusAd*Q.bonusAdRatio));
-  assert.equal(p.aaEmpoweredSnapshot,true);assert.equal(buildSkillState(room,p,'Q').active,undefined);
+  assert.equal(p.aaEmpoweredSnapshot,false);assert.equal(buildSkillState(room,p,'Q').active,undefined);
   const before=p.damageDealt;
   advance(room,Q.bleedDuration+.1);
   const tick=Math.round(skillDamage(p,t,(Q.bleedDamage[0]+p.stats.bonusAd*Q.bleedBonusAdRatio)/3));
@@ -65,16 +65,15 @@ test('Q instant reset, one empowered attack and exactly three champion bleed tic
   assert.ok(executeCast(other,a,'Q'));other.firePlayerAutoAttack(a,m,false);
   const minionHp=m.hp;updateAbilityRuntime(other,Q.bleedDuration+.1);near(m.hp,minionHp);
 });
-test('Q actual input follows AA windup and exposes empowered animation while consuming once',()=>{
+test('Q during AA windup preserves the ordinary AA and produces all three hits in one authority tick',()=>{
   const room=new GameRoom(),p=player(room,'talon','blue',3000),t=player(room,'vi','red',3060);
-  cmd(room,p,{type:'attack',targetId:t.id});
-  until(room,()=>p.aaWindup>0);
-  cmd(room,p,{type:'cast',skill:'Q'});
-  until(room,()=>p.aaWindup>0);
-  assert.equal(p.aaEmpoweredSnapshot,true);
-  until(room,()=>p.heroState.talonQ===0);
-  assert.equal(p.aaEmpoweredSnapshot,true);
-  assert.ok(p.animTimer>0);
+  cmd(room,p,{type:'attack',targetId:t.id});until(room,()=>p.aaWindup>0);
+  cmd(room,p,{type:'cast',skill:'Q'});assert.equal(p.aaEmpoweredSnapshot,false);
+  const expected=2*Math.round(physical(t,p.stats.ad))+Math.round(physical(t,Q.damage[0]+p.stats.bonusAd*Q.bonusAdRatio));
+  until(room,()=>p.damageDealt>0);
+  assert.equal(p.damageDealt,expected);assert.equal(p.heroState.talonQ,0);
+  assert.equal(p.aaWindup,0);assert.equal(p.aaResetReady,false);
+  assert.equal(p.heroState.talonQHitTick,room.tick);assert.equal(p.heroState.talonNormalHitTick,room.tick);
 });
 test('E locks target, blinks behind exactly 20 body gap, silences and resets AA; mark amps only that victim',()=>{
   const room=new GameRoom(),p=player(room,'talon','blue',3000),a=player(room,'vi','red',3070),b=player(room,'vi','red',3230);
@@ -260,7 +259,7 @@ test('Talon E art cue survives immediate AA windup, with no extra attack or move
   p.aaCooldown=1;assert.ok(executeCast(room,p,'E',enemy.x,enemy.y,enemy.id));
   assert.equal(p.aaCooldown,0);assert.equal(instantArtCast(p,room.time)?.skill,'E');
   room.step(DT);
-  assert.equal(p.anim,'attack');assert.ok(p.aaWindup>0);
+  assert.equal(p.anim,'attack');assert.equal(p.aaWindup,0);assert.ok(p.aaCooldown>0);
   assert.equal(instantArtCast(p,room.time)?.skill,'E');
   room.time+=.27;assert.equal(instantArtCast(p,room.time),undefined);
 });
@@ -306,9 +305,9 @@ test('real AA→Q→AA lands automatically within 3 ticks of Q, with original or
   const first=room.tick;
   cmd(room,p,{type:'cast',skill:'Q'});
   assert.equal(p.aaCooldown,0);assert.equal(p.attackTargetId,t.id);
-  room.step(DT);near(p.aaWindup,Q.empoweredWindupMax);
-  until(room,()=>p.heroState.talonQ===0);
-  assert.ok(room.tick-first<=3,`reset strike delay: ${(room.tick-first)*DT}s`);
+  assert.ok(p.damageDealt>normal,'Q damage is independent and immediate');
+  room.step(DT);assert.equal(p.aaWindup,0);assert.equal(p.heroState.talonQ,0);
+  assert.ok(room.tick-first<=1,`reset strike delay: ${(room.tick-first)*DT}s`);
   assert.equal(p.damageDealt,2*normal+Math.round(physical(t,Q.damage[0]+p.stats.bonusAd*Q.bonusAdRatio)));
   assert.ok(p.aaCooldown>.8);
   const damage=p.damageDealt;advance(room,.25);assert.equal(p.damageDealt,damage,'Q grants only one reset');
@@ -322,9 +321,8 @@ test('Q pressed in the last two windup ticks preserves ordinary AA and empowers 
     assert.equal(p.damageDealt,0);cmd(room,p,{type:'cast',skill:'Q'});
     assert.ok(p.aaWindup>0);assert.equal(p.aaCooldown,0);assert.equal(p.aaEmpoweredSnapshot,false);
     until(room,()=>p.damageDealt>0);
-    assert.equal(p.damageDealt,normal);assert.ok(p.heroState.talonQ>0);
-    const first=room.tick;until(room,()=>p.heroState.talonQ===0);
-    assert.ok(room.tick-first<=3);assert.equal(p.damageDealt,2*normal+Math.round(physical(t,Q.damage[0]+p.stats.bonusAd*Q.bonusAdRatio)));
+    assert.equal(p.heroState.talonQ,0);assert.equal(p.aaWindup,0);
+    assert.equal(p.heroState.talonQHitTick,room.tick);assert.equal(p.damageDealt,2*normal+Math.round(physical(t,Q.damage[0]+p.stats.bonusAd*Q.bonusAdRatio)));
   }
 });
 test('Q without target, stop, move, or an escaping target never attacks phantom target or consumes an uncompleted swing',()=>{
@@ -387,4 +385,13 @@ test('W and R blood count matches health-damaging stages, not knife count or blo
     for(let i=0;i<15;i++)safe.step(DT,false);
     assert.equal(safe.effects.some(e=>e.visual==='talon_blood'),false,skill);
   }
+});
+
+test('instant Q still applies the original bleed when its initial hit is shielded',()=>{
+  const room=new GameRoom(),p=player(room,'talon','blue',3000),t=player(room,'vi','red',3060);
+  t.shields.push({source:'other',amount:10000,remaining:8});const hp=t.hp;
+  assert.ok(executeCast(room,p,'Q',t.x,t.y,t.id));assert.equal(t.hp,hp);
+  assert.equal(room.effects.filter(e=>e.visual==='talon_blood').length,0);
+  t.shields=[];updateAbilityRuntime(room,Q.bleedInterval+.01);
+  assert.ok(t.hp<hp);assert.equal(room.effects.filter(e=>e.visual==='talon_blood').length,1);
 });

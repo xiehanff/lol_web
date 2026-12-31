@@ -18,7 +18,7 @@ await add('renderFrame.ts',
  '    const pointer=owner.screenToWorld(owner.mouseScreenX,owner.mouseScreenY);',
  `    const pointer=owner.screenToWorld(owner.mouseScreenX,owner.mouseScreenY);
     const talonQA=(window as any).__talonQA;
-    if(talonQA&&me?.championId==='talon'){
+    if(talonQA&&me){
       const ip=owner.interp.get(me.id)??me;
       talonQA.camera={tick:snapshot.tick,x:ip.x,y:ip.y,originX,originY,zoom:owner.zoom};
     }`);

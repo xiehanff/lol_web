@@ -1,7 +1,6 @@
-import {DT} from './constants.js';
 import config from './config/talon.json' with {type:'json'};
 import {setInstantArtCast} from './instantArtCast.js';
-import {applyCC,applyDamage,applyAttackBonusDamage,resetBasicAttack,computeStats,getStructureInvulnerable} from './combat.js';
+import {applyCC,applyDamage,applyAttackBonusDamage,resetBasicAttack,startBasicAttackWindup,computeStats,getStructureInvulnerable} from './combat.js';
 import {beginCast,direction,enemyTarget,launchLine,addZone,removeZoneById,type LineVisualEnd} from './heroRuntime.js';
 import {cancelFollow,captureFollowEpoch,withFollowEpoch,noteSkillHit} from './skillFollow.js';
 import {markPositionDiscontinuity} from './positionDiscontinuity.js';
@@ -162,6 +161,28 @@ function shadowAssault(room:GameRoomContext,p:PlayerEntity,rank:number):boolean{
   return true;
 }
 
+function canStrikeQ(room:GameRoomContext,p:PlayerEntity,t:CombatUnit|null):t is CombatUnit{
+  return !!t?.alive&&t.team!==p.team&&
+    (t.kind!=='player'||(!isUntargetable(t)&&room.isEnemyVisibleToTeam(t,p.team)))&&
+    (t.kind!=='structure'||!getStructureInvulnerable(room,t))&&
+    Math.hypot(t.x-p.x,t.y-p.y)<=p.stats.range+t.radius;
+}
+/** Q is its own damage event, independent of the ordinary AA it resets. */
+function strikeQ(room:GameRoomContext,p:PlayerEntity,t:CombatUnit):void{
+  if(value(p,'talonQ')<=0||!canStrikeQ(room,p,t)||!p.alive)return;
+  const rank=value(p,'talonQRank'),bonusAd=p.stats.bonusAd;
+  p.heroState.talonQ=0;p.heroState.talonQBufferedAA=0;
+  p.heroState.talonPreQNormalTick=p.heroState.talonNormalHitTick??-1;
+  p.heroState.talonQHitTick=room.tick;p.anim='attack';p.animTimer=Math.max(p.animTimer,config.basicAttack.animationSeconds);
+  if(t.kind==='structure')return; // Q bonus damage never applies to towers.
+  const hp=t.hp,angle=direction(p,t.x,t.y).angle;p.facing=angle;
+  const dealt=applyAttackBonusDamage(room,p,t,Q.damage[rank]+bonusAd*Q.bonusAdRatio,'physical');
+  if(t.hp<hp)blood(room,t);
+  room.emitEffect({kind:'hero_area',visual:'talon_q',x:t.x,y:t.y,x2:p.x,y2:p.y,angle,radius:t.radius,color:STEEL},
+    t.kind==='player'?{subjectId:t.id}:undefined);
+  if(t.kind==='player'&&t.alive&&dealt>0)bleed(room,p,t,rank,bonusAd);
+}
+
 export const talonKit:HeroKit={
   reset(p){rings.delete(p);marks.delete(p);p.heroState={};p.heroMarks.clear();p.heroTarget=undefined;},
   tick(room,p,dt){
@@ -176,7 +197,6 @@ export const talonKit:HeroKit={
         mark.target.kind==='player'&&mark.target.heroState!==mark.targetLife))marks.delete(p);
   },
   passive(){return {cd:0,maxCd:0,active:true};},
-  attackWindup(p,normal){return value(p,'talonQ')>0?Math.min(normal,Q.empoweredWindupMax):normal;},
   canAttack(p){return value(p,'talonR')<=0||value(p,'talonRAttackOrdered')>0;},
   onOrder(p,order){if(value(p,'talonR')>0)p.heroState.talonRAttackOrdered=order==='attack'||order==='attack_move'?1:0;},
   requiresMobility(_p,skill){return skill==='E';},
@@ -191,20 +211,17 @@ export const talonKit:HeroKit={
     // Valid offensive AA ends stealth and recalls the ring. The order itself
     // already has priority over delayed blades through the follow epoch.
     recall(room,p);
-    const armed=value(p,'talonQ')>0&&!(value(p,'talonQBufferedAA')>0&&!p.aaEmpoweredSnapshot);
-    p.heroState.talonQBufferedAA=0;
+    const buffered=value(p,'talonQBufferedAA')>0;
+    // An empty Q waits for an actual legal attack; an already committed AA
+    // completes before the buffered Q, which is followed immediately by AA.
+    if(!buffered&&value(p,'talonQ')>0)strikeQ(room,p,t);
+    p.aaEmpoweredSnapshot=false;if(t.alive)p.heroState.talonNormalHitTick=room.tick;
     const damage=p.stats.ad*(controlled(t)?1+P.bonusAttackPct:1);
-    if(!armed){p.aaEmpoweredSnapshot=false;return {damage};}
-    p.heroState.talonQ=0;p.aaEmpoweredSnapshot=true;
-    const rank=value(p,'talonQRank'),bonusAd=p.stats.bonusAd,life=p.heroState;
-    const hpBefore=t.hp,origin={x:p.x,y:p.y},angle=direction(origin,t.x,t.y).angle;
-    return {damage,onHit(target,dealt){
-      if(dealt<=0||!living(room,p,life)||target.kind==='structure')return;
-      if(target.alive)applyAttackBonusDamage(room,p,target,Q.damage[rank]+bonusAd*Q.bonusAdRatio,'physical');
-      if(target.hp<hpBefore)blood(room,target);
-      room.emitEffect({kind:'hero_area',visual:'talon_q',x:target.x,y:target.y,x2:origin.x,y2:origin.y,angle,radius:target.radius,color:STEEL},
-        target.kind==='player'?{subjectId:target.id}:undefined);
-      if(target.kind==='player'&&target.alive)bleed(room,p,target,rank,bonusAd);
+    return {damage,onHit(){
+      if(!buffered)return;
+      p.heroState.talonQBufferedAA=0;
+      const target=p.attackTargetId?room.getUnit(p.attackTargetId):null;
+      if(target&&canStrikeQ(room,p,target))strikeQ(room,p,target);
     }};
   },
   cast(room,p,skill,tx,ty,rank,targetId){
@@ -214,7 +231,19 @@ export const talonKit:HeroKit={
       // A real ready cooldown can refresh an unspent empowerment (including
       // training no-cooldown). It never grants more than one enhanced strike.
       if(!beginCast(p,'Q',Q.mana[rank],Q.cd[rank]))return false;
-      const committed=p.aaWindup>0&&p.aaWindup<=2*DT+1e-6&&!!p.aaWindupTargetId&&p.attackTargetId===p.aaWindupTargetId&&!p.aaEmpoweredSnapshot;
+      // An explicit attack can arrive in the same input batch as Q, before
+      // the room's movement/attack tick starts its windup. Preserve that due
+      // ordinary attack as well as all stages of an already started swing.
+      const prior=p.attackTargetId?room.getUnit(p.attackTargetId):null;
+      if(value(p,'talonQ')<=0&&!p.aaResetReady&&p.aaCooldown<=0&&p.aaWindup<=0&&
+        prior?.alive&&prior.team!==p.team&&(!targetId||targetId===prior.id)&&
+        (prior.kind!=='player'||(!isUntargetable(prior)&&room.isEnemyVisibleToTeam(prior,p.team)))&&
+        (prior.kind!=='structure'||!getStructureInvulnerable(room,prior))&&
+        Math.hypot(prior.x-p.x,prior.y-p.y)<=p.stats.range+prior.radius){
+        p.facing=direction(p,prior.x,prior.y).angle;
+        startBasicAttackWindup(p,prior.id);
+      }
+      const committed=p.aaWindup>0&&!!p.aaWindupTargetId&&p.attackTargetId===p.aaWindupTargetId&&!p.aaEmpoweredSnapshot;
       p.heroState.talonQ=Q.duration;p.heroState.talonQRank=rank;p.heroState.talonQBufferedAA=committed?1:0;
       resetBasicAttack(p,committed);
       // Q remains an instant melee empowerment, not a dash or an auto-chase.
@@ -233,7 +262,12 @@ export const talonKit:HeroKit={
         // distant enemy when no new legal target was selected.
         cancelFollow(p);
       }
-      room.emitEffect({kind:'hero_area',visual:'talon_q_ready',x:p.x,y:p.y,radius:p.radius,color:STEEL},{subjectId:p.id});ok=true;
+      room.emitEffect({kind:'hero_area',visual:'talon_q_ready',x:p.x,y:p.y,radius:p.radius,color:STEEL},{subjectId:p.id});
+      if(!committed){
+        const chosen=p.attackTargetId?room.getUnit(p.attackTargetId):null;
+        if(canStrikeQ(room,p,chosen))strikeQ(room,p,chosen);
+      }
+      ok=true;
     }else if(skill==='W')ok=rake(room,p,tx,ty,rank);
     else if(skill==='E')ok=cutthroat(room,p,rank,targetId);
     if(ok)recall(room,p);

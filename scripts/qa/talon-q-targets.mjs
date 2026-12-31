@@ -9,7 +9,7 @@ const url=process.env.QA_URL??'http://127.0.0.1:5302';
 assert.match(url,/^http:\/\/127\.0\.0\.1:\d+$/);
 const output=process.env.QA_OUTPUT??'logs/hero-acceptance/talon-q-targets';
 const config=JSON.parse(await readFile(process.env.QA_CONFIG??new URL('../../server/src/config/talon.json',import.meta.url),'utf8')),skills=config.skills;
-assert.equal(skills.Q.params.empoweredWindupMax,.06);
+assert.equal(skills.Q.params.empoweredWindupMax,undefined);
 const modes=process.env.QA_RENDERER?[process.env.QA_RENDERER]:['webgl','canvas'];
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-gpu']});
@@ -94,10 +94,11 @@ try{
     const qImpact=async(d,mark,label)=>{
       const hp=s.dummy(d.id).hp,cast=await s.cast('Q',s.dummy(d.id),40);
       assert.equal(cast.targetId,d.id,'Q pointer must resolve actual target');
-      await s.until(()=>[...s.events.values()].some(e=>!mark.events.has(e.id)&&e.visual==='talon_q'&&distance(e,d)<4),'Q actual damage event in '+label);
+      await s.until(()=>s.damageAfter(mark,d).length>=2&&[...s.events.values()].some(e=>!mark.events.has(e.id)&&e.visual==='talon_q'&&distance(e,d)<4),'Q and reset AA damage in '+label);
       const impact=[...s.events.values()].find(e=>!mark.events.has(e.id)&&e.visual==='talon_q'&&distance(e,d)<4);
       assert.ok(s.dummy(d.id).hp<hp,'scope real HP decreased');
-      const ack=s.ackTick(mark,cast);assert.ok(impact.tick>=ack&&impact.tick-ack<=4,'actual reset delay');
+      const ack=s.ackTick(mark,cast);assert.ok(impact.tick>=ack&&impact.tick-ack<=1,'instant Q damage');
+      const hits=s.damageAfter(mark,d);assert.ok(hits[0].id<impact.id&&impact.id<hits[1].id);assert.ok(hits[1].tick-hits[0].tick<=1,'instant reset AA');
       const sent=s.sent.slice(mark.sent);assert.equal(sent.filter(m=>m.type==='attack').length,0,'no separate mouse attack');
       assert.ok(!s.errors.length&&!s.closed);
       await page.screenshot({path:output+'/'+mode+'-'+label+'.png'});

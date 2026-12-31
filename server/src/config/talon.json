@@ -59,7 +59,6 @@
           6
         ],
         "duration": 5,
-        "empoweredWindupMax": 0.06,
         "damage": [
           30,
           50,
@@ -81,9 +80,9 @@
       },
       "display": {
         "name": "刺客诡道",
-        "shortDesc": "瞬发重置普攻，强化下一击",
-        "details": "重置普攻，{duration}s内下一次普攻造成额外物理伤害；命中英雄使其流血{bleedDuration}s，每{bleedInterval}s造成一次物理伤害。",
-        "stats": "额外伤害 {damage} + {pct:bonusAdRatio} 额外 AD | 流血总伤害 {bleedDamage} + {pct:bleedBonusAdRatio} 额外 AD",
+        "shortDesc": "近身瞬发斩击，重置普攻",
+        "details": "对当前普攻范围内目标瞬发独立物理伤害，重置普攻并令下一击无前摇；无目标时保留{duration}s；命中英雄使其流血{bleedDuration}s，每{bleedInterval}s造成一次物理伤害。",
+        "stats": "斩击伤害 {damage} + {pct:bonusAdRatio} 额外 AD | 流血总伤害 {bleedDamage} + {pct:bleedBonusAdRatio} 额外 AD",
         "castType": "self"
       },
       "geometryKind": "empower"

@@ -75,3 +75,15 @@ test('native authored blade pool culls, reuses and clears moving and parked kniv
   layer.update(.016,bounds,[{...moving,x:5000}],[]);assert.equal(layer.count,0);
   layer.destroy();assert.equal(destroyed,192);assert.equal(exists,false);
 });
+
+import {talonComboPose} from '../src/talonCastEffects';
+test('same-tick AQA damage renders three distinguishable poses without combat delay',()=>{
+  const art={preQTick:35,normalTick:35,qTick:35};
+  assert.equal(talonComboPose(art,false,34.9),undefined);
+  assert.equal(talonComboPose(art,false,35.1),'attack');
+  assert.equal(talonComboPose(art,false,36.6),'castQ');
+  assert.equal(talonComboPose(art,false,38.1),'attack');
+  assert.equal(talonComboPose(art,false,45),undefined);
+  assert.equal(talonComboPose({normalTick:38,qTick:38},false,38),'castQ');
+  assert.equal(talonComboPose({normalTick:38,qTick:38},false,40),'attack');
+});

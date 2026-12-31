@@ -1,3 +1,4 @@
+import {talonComboPose} from './talonCastEffects';
 import {championNameplateHeight} from './actorNameplates';
 import {drawYiMeditationShell,yiMeditationLift} from './yiMeditationArt';
 import {yiUltimatePose} from './yiUltimateForm';
@@ -101,7 +102,7 @@ export function drawChampion(owner: GameRenderer, ctx: CanvasRenderingContext2D,
     const lucianQFacing=p.championId==='lucian'&&!p.dashKind&&!p.skills.R.active&&!p.ccType&&(p.anim!=='cast'||p.castSkill==='Q')?p.lucianQArtFacing:undefined;
     const jinxWArtFacing=p.championId==='jinx'&&!p.dashKind&&!p.ccType&&(p.anim==='idle'||p.anim==='cast'&&p.castSkill==='W')?p.skills.W.aimAngle:undefined;
     const luxRFacing=p.championId==='lux'&&!p.dashKind&&!p.ccType&&(p.anim==='idle'||p.anim==='cast'&&p.castSkill==='R')?p.luxRArtFacing:undefined;
-    const talonInstantWindup=p.championId==='talon'&&['E','W'].includes(p.instantArtCast?.skill??'')&&p.anim==='attack'&&p.attackPhase==='windup';
+    const talonInstantWindup=p.championId==='talon'&&p.anim==='attack'&&(p.instantArtCast?.skill==='E'&&p.animTimer>.18||p.instantArtCast?.skill==='W'&&p.attackPhase==='windup');
     const instantCast=!p.dashKind&&!p.ccType&&(p.anim==='idle'||p.anim==='walk'||talonInstantWindup)?p.instantArtCast:undefined;
     const veigarCast=p.championId==='veigar'&&p.ccType!=='stun'?p.veigarArtCast:undefined;
     const viFacing=p.viQCharge?.active?Math.atan2(p.viQCharge.aimY-p.y,p.viQCharge.aimX-p.x):p.dashAngle??guardFacing;
@@ -138,7 +139,10 @@ export function drawChampion(owner: GameRenderer, ctx: CanvasRenderingContext2D,
     const spin=swordSpin(p,owner.animClock);if(spin)frame=spin.pose;
     if(p.championId==='swain')frame=swainUltimatePose(frame,!!p.skills.R.active,Math.floor(owner.animClock*4));
 
-    if(p.championId==='talon'&&p.anim==='attack'&&p.attackEmpowered&&frame==='attack')frame='castQ';
+    if(p.championId==='talon'&&p.anim==='attack'){
+      if(p.attackEmpowered&&frame==='attack')frame='castQ';
+      frame=talonComboPose(p.talonAttackArt,!!p.skills.Q.active,owner.positionInterpolator.playbackTick)??frame;
+    }
     if(p.championId==='vayne')frame=vayneUltimatePose(frame,!!p.skills.R.active);
 
     const scale = p.championId === 'malphite' ? 2.8 : 2.55;
@@ -185,7 +189,7 @@ export function drawChampion(owner: GameRenderer, ctx: CanvasRenderingContext2D,
     ctx.imageSmoothingEnabled = !p.trainingDummy;ctx.imageSmoothingQuality='high';
     const rolling=p.dashKind==='vayne_q';
     const meleeAttack=!(p.ranged??p.championId==='vayne')&&p.anim==='attack';
-    const talonQStrike=p.championId==='talon'&&p.attackEmpowered&&frame==='castQ';
+    const talonQStrike=p.championId==='talon'&&p.anim==='attack'&&frame==='castQ';
     const strikeFrame=frame==='attack'||frame==='castE'||frame==='yiRAttack'||frame==='yiRCastE'||talonQStrike;
     const windupFrame=frame==='windup'||frame==='yiRWindup';
     const lunge=meleeAttack?(strikeFrame?(talonQStrike?17:13):windupFrame?-5:0):0;

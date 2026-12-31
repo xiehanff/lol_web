@@ -1,7 +1,7 @@
 import {summonerMoveMultiplier} from './summonerSpells.js';
 import {TRAINING_DUMMY_HP} from './training.js';
 import {
-  CHAMPIONS,
+  CHAMPIONS, basicAttackOf,
   COMBAT_TUNING, levelAttackSpeedBonus,
   FARM_GROWTH, CANNON_FARM_MULTIPLIER,
   MALPHITE_W,
@@ -33,12 +33,24 @@ export function applyResistanceBuff(p:PlayerEntity,amount:number,duration:number
   applyResistance(p,amount,duration,sourceId);
   computeStats(p,room);
 }
+/** Start an authoritative basic attack, shared by the normal tick and an
+ * instant reset that follows an already accepted, ready attack order. */
+export function startBasicAttackWindup(p:PlayerEntity,targetId:string):boolean {
+  const aa=basicAttackOf(p.championId),instant=!!p.aaResetReady;
+  p.aaResetReady=false;
+  p.aaWindup=instant?0:Math.min(aa.windupMax,aa.windupFactor/p.stats.as);
+  p.aaWindupTargetId=targetId;
+  p.aaEmpoweredSnapshot=p.vayneQEmpowered||p.viEEmpowered||p.malphiteWActiveTimer>0;
+  p.aaCooldown=1/p.stats.as;p.anim='attack';p.animTimer=aa.animationSeconds;
+  return instant;
+}
+
 /** Cancel only the unfinished attack and restart the attack timer.
  * Already launched projectiles/damage, attack orders and movement are untouched.
  * Call after a resetting skill has successfully been paid for.
  */
 export function resetBasicAttack(p: PlayerEntity, preserveWindup=false): void {
-  p.aaCooldown = 0;
+  p.aaCooldown = 0;p.aaResetReady=true;
   // An instant empowerment can arm the next strike without discarding an
   // ordinary swing already committed by the server. The hit uses its original
   // empowerment snapshot; explicit move/stop/control still cancel it normally.

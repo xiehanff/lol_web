@@ -16,3 +16,18 @@ export function drawTalonCastFallback(ctx:CanvasRenderingContext2D,v:ActiveVfx,p
   if(v.visual==='talon_e'&&Number.isFinite(v.x2!+v.y2!))glow(v.x2!,v.y2!,r);
   return true;
 }
+
+
+// Damage can resolve in the same server tick. Keep three authored poses
+// legible on the delayed render clock without imposing any combat delay.
+export function talonComboPose(art:{normalTick?:number;preQTick?:number;qTick?:number}|undefined,
+  qActive:boolean,tick:number):'attack'|'windup'|'castQ'|undefined{
+  const q=art?.qTick,normal=art?.normalTick,pre=art?.preQTick;
+  if(q===undefined||qActive||tick<q-6||tick>q+6)return undefined;
+  const before=pre!==undefined&&pre>=0&&q-pre<=6;
+  const qArt=before?Math.max(q,pre+1.5):q;
+  if(before&&tick>=pre&&tick<qArt)return 'attack';
+  if(tick>=qArt&&tick<qArt+1.5)return 'castQ';
+  if(normal!==undefined&&normal>=q&&tick>=Math.max(normal,qArt+1.5)&&tick<qArt+4)return 'attack';
+  return undefined;
+}
