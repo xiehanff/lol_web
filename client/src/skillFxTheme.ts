@@ -22,6 +22,7 @@ const themes:Record<string,FxTheme>={
   pantheon:{core:'#d9a55c',edge:'#fff2c0',motif:'shield'},
   syndra:{core:'#9354d6',edge:'#e4bcff',motif:'dark'},
   veigar:{core:'#9163d9',edge:'#f6d0ff',motif:'rune'},
+  ezreal:{core:'#e9bc60',edge:'#d5fbff',motif:'bolt'},
   janna:{core:'#70ded6',edge:'#ebfffb',motif:'feather'},
   talon:{core:'#91afce',edge:'#e3f7ff',motif:'slash'},
   akali:{core:'#66cdb4',edge:'#d9fff0',motif:'kunai'},

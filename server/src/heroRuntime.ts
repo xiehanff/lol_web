@@ -7,7 +7,7 @@ import { BRIDGE_LEFT, BRIDGE_RIGHT, BRIDGE_TOP, BRIDGE_BOTTOM } from './constant
 import { clampToBridge, rayCircle } from './physics.js';
 import {COMBAT_TUNING} from './champions.js';
 import {isUntargetable} from './heroKits.js';
-import { applyCC } from './combat.js';
+import { applyCC,getStructureInvulnerable } from './combat.js';
 import { startKnockback } from './skillDashes.js';
 import {projectileForTeam,projectileLaunch,inheritLaunchVisibility,protectLaunchVisibility,recordProjectileEnd} from './projectileTimeline.js';
 import {emitBraumBlock,findBraumIntercept,withProjectileDirection} from './braumDefense.js';
@@ -103,7 +103,7 @@ export function dashToTarget(room:GameRoomContext,p:PlayerEntity,target:CombatUn
 export interface LineVisualEnd{projectileId:string;launch:ProjectileLaunch;visual:string;traveled:number}
 export interface LineOptions{
   tx:number;ty:number;range:number;radius:number;speed:number;visual:string;wallMargin?:number;
-  maxHits?:number;blockable?:boolean;onTravel?:(x:number,y:number,traveled:number)=>void;targetTeam?:'enemy'|'ally'|'none';championsOnly?:boolean;
+  maxHits?:number;blockable?:boolean;onTravel?:(x:number,y:number,traveled:number)=>void;targetTeam?:'enemy'|'ally'|'none';championsOnly?:boolean;includeStructures?:boolean;
   homeToCaster?:boolean;cancelWhenOwnerReset?:boolean;stopTravel?:()=>boolean;parkedBladeId?:string;previousProjectileId?:string;
   aimDistance?:number;aimVisual?:string;returnFrom?:LineVisualEnd;startX?:number;startY?:number;revealRadius?:number;onHit?:(target:CombatUnit,traveled:number)=>void;onEnd?:(x:number,y:number,visualEnd:LineVisualEnd)=>void;
 }
@@ -150,7 +150,7 @@ export function launchLine(room:GameRoomContext,p:PlayerEntity,o:LineOptions):vo
   }
   runtime(room).shots.push({...wrapped,id,range,visualHeight,ownerId:p.id,ownerState:p.heroState,team:p.team,color:p.themeColor.light,x,y,dx:d.dx,dy:d.dy,traveled:0,hits:new Set(),launch});
 }
-export function launchHoming(room:GameRoomContext,p:PlayerEntity,target:CombatUnit,o:{speed:number;radius:number;visual:string;damage:number;dmgType:'physical'|'magic'|'true';startX?:number;startY?:number;resolveDamage?:(target:CombatUnit)=>number;onHit?:(target:CombatUnit)=>void}):void{
+export function launchHoming(room:GameRoomContext,p:PlayerEntity,target:CombatUnit,o:{speed:number;radius:number;visual:string;damage:number;dmgType:'physical'|'magic'|'true';startX?:number;startY?:number;resolveDamage?:(target:CombatUnit)=>number;onHit?:(target:CombatUnit,dealt:number)=>void}):void{
   const x=o.startX??p.x,y=o.startY??p.y;
   const visualLaunch=projectileLaunch(room,x,y,o.startX===undefined&&o.startY===undefined,Math.atan2(target.y-y,target.x-x),Math.hypot(target.x-x,target.y-y),p.championId,target.kind,p,inRuntimeUpdate.has(room));
   room.projectiles.push({visualLaunch,id:'proj_'+room.nextEntityId++,kind:'hero_homing',visual:o.visual,team:p.team,ownerId:p.id,ownerColor:p.themeColor.light,targetId:target.id,x:o.startX??p.x,y:o.startY??p.y,vx:0,vy:0,speed:o.speed,radius:o.radius,damage:o.damage,resolveDamage:o.resolveDamage,dmgType:o.dmgType,sourceTag:'skill',followEpoch:captureFollowEpoch(p),onHit:o.onHit});
@@ -219,7 +219,7 @@ export function updateAbilityRuntime(room:GameRoomContext,dt:number):void{
       ?findBraumIntercept(room,s.team,s.x,s.y,s.dx,s.dy,length,s.radius):undefined;
     const travelLimit=intercept?.distance??length;
     const targets=s.targetTeam==='none'?[]:room.getTeamUnits(s.targetTeam==='ally'?p.team:p.team==='blue'?'red':'blue')
-      .filter(t=>t.alive&&t.id!==p.id&&t.kind!=='structure'&&(t.kind!=='player'||!isUntargetable(t))&&(!s.championsOnly||t.kind==='player')&&!s.hits.has(t.id)&&t.id!==intercept?.target.id)
+      .filter(t=>t.alive&&t.id!==p.id&&(t.kind!=='structure'||s.includeStructures&&!getStructureInvulnerable(room,t))&&(t.kind!=='player'||!isUntargetable(t))&&(!s.championsOnly||t.kind==='player'||s.includeStructures&&t.kind==='structure')&&!s.hits.has(t.id)&&t.id!==intercept?.target.id)
       .map(t=>({t,d:rayHit(s.x,s.y,s.dx,s.dy,t,s.radius)}))
       .filter((v):v is {t:CombatUnit;d:number}=>v.d!==null&&v.d<=travelLimit)
       .sort((a,b)=>a.d-b.d);

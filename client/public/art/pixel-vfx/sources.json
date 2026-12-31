@@ -2,7 +2,7 @@
   "source": "https://github.com/zaffre001/8way-pixel-effects",
   "commit": "884cf3132ae1926889dc764182b7ef2885044cfa",
   "license": "CC0-1.0",
-  "atlasSha256": "0feabd0ea08bdc7847058a50dfd9fcb301fbefb2ce1994658cd08cc6b28caaa1",
+  "atlasSha256": "318e087afd553ab293ba77b749f6aa78fa2e4a36fb5df278021948ce8e6f6c27",
   "sheets": {
     "light_hit": {
       "png": "aa265ceb5e7207b8408a4a633ade10594a97fd35861c489ab8e1f2358e133e2f",
@@ -128,6 +128,10 @@
     "rock_throw": {
       "png": "ccea8c8816165db4198efc6c01c9223613439cd8b07873a3c70cc778d842efa1",
       "json": "7946988dbe8ac74e7e8f95a15a7312b67d6e3eb7b819b2b17fd5efd092abe6a7"
+    },
+    "air_bullet": {
+      "png": "c348afb03c9b55a85dd345665700d7a5aba74790b2be604d8167474bf8d46ed5",
+      "json": "f609244e7c2f767ccc7ff136539a04923355d2a4470b6017d18908a97f34a31f"
     }
   }
 }

@@ -1,3 +1,4 @@
+import {drawEzrealMark} from './ezrealEffects';
 import {isTalonParkedBlade,parkedReplacesEndpoint,returnReplacesParkedBlade,returnReplacesOutboundEndpoint} from './talonBladePlayback';
 import type {Painter} from './battleLayers';
 import {drawOneVfx,drawOneFloatingText,vfxRenderMargin} from './renderEffects';
@@ -120,6 +121,7 @@ export function render(owner: GameRenderer, dt: number, keysDown: Set<string>): 
     for(const s of snapshot.structures){
       if(!visible(s.x,s.y))continue;
       owner.layers.actor(s.id,s.y,ctx=>{
+        if(s.ezrealMarked&&s.alive)drawEzrealMark(ctx,s.x,s.y,s.radius);
         if(s.kind==='turret'){
           drawPixelTurret(ctx,s.x,s.y,s.team,s.alive,owner.animClock);
           if(s.alive){

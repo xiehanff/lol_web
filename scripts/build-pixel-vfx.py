@@ -15,7 +15,7 @@ ASSETS = ROOT / "client/public/art/pixel-vfx"
 RADIAL = """light_hit heavy_hit block_spark ice_shatter cold_mist root_snare thorn_burst
 earth_slam combo_burst leaf_gust lightning_strike nightmare_eye dark_spikes blood_burst shadow_hands smoke_bomb gear_burst
 explosion flame_pillar meteor heal shield_break ember_burst""".split()
-DIRECTIONAL = "ground_crack quick_cut claw_swipe fireball orb shadow_bolt plasma_shot rock_throw".split()
+DIRECTIONAL = "ground_crack quick_cut claw_swipe fireball orb shadow_bolt plasma_shot rock_throw air_bullet".split()
 COMMIT = "884cf3132ae1926889dc764182b7ef2885044cfa"
 
 def main():

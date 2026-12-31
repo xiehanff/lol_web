@@ -8,7 +8,6 @@ import {
 } from './champions.js';
 import {noteSkillHit} from './skillFollow.js';
 import {interruptViQCharge} from './viCharge.js';
-import {interruptMaokaiQ} from './maokaiSkills.js';
 import {clearLifeCombatState,resetLifeHeroState,interruptOrdinaryDash} from './playerCombatLifecycle.js';
 import {TRAINING_DUMMY_RESPAWN} from './training.js';
 import { amplifiedSkillDamage } from './growthStats.js';
@@ -313,7 +312,7 @@ export function applyCC(
     if(target.kind==='player'){
       target.silenceRemaining=Math.max(target.silenceRemaining,duration);
       interruptViQCharge(room,target);
-      interruptMaokaiQ(room,target);
+      heroKitFor(target.championId)?.onCastInterrupted?.(room,target);
     }
     room.emitEffect({kind:'text',x:target.x,y:target.y-44,text:'沉默!',color:'#fde047'},targetScope);
     return true;
@@ -359,7 +358,7 @@ export function interruptForHardControl(room:GameRoomContext,target:PlayerEntity
     target.aaEmpoweredSnapshot=false;
     target.pendingCast = null;
     interruptViQCharge(room,target);
-    interruptMaokaiQ(room,target);
+    heroKitFor(target.championId)?.onCastInterrupted?.(room,target);
     interruptOrdinaryDash(target);
 }
 

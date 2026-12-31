@@ -1,5 +1,5 @@
 {
-  "revision": "ade0242eefb3818f",
+  "revision": "d1b678569e79dd13",
   "cell": 72,
   "columns": 8,
   "ids": [
@@ -9,6 +9,7 @@
     "ashe",
     "blitzcrank",
     "braum",
+    "ezreal",
     "garen",
     "janna",
     "jinx",
@@ -38,6 +39,7 @@
     "ashe": "a309a104f06fae5003f2ac7092e5ec12a35fea9cde1d53454d11cc1b3277cfd1",
     "blitzcrank": "e9e9651617c869f20fe985d8c99171e36bf180d4eb244770604b5c0cf30e18e9",
     "braum": "0064f56f0026385ead628b1dd439fc43ee09f4b3cfe07cf2adfd673ce3050ddd",
+    "ezreal": "d4e04949c6a49f6c3f24a2bace3579791c6890bad9c64f562ce2bedaf9d70868",
     "garen": "fdf3ac33e6dad3990365c88d9789616ff1bc808e2fc1a14aa61a32214c77d4db",
     "janna": "d892100f9f00698224efa01fbf280729a91819c3111babf95a2799cc46145657",
     "jinx": "d92f61daabdef275cbdd0d9ac0af7fb0e2ce01f905cb2c300230bca832dcdc57",

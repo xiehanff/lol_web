@@ -1,3 +1,4 @@
+import {drawEzrealProjectile} from './ezrealEffects';
 import {drawJannaProjectile,drawJannaZone} from './jannaEffects';
 import {drawTalonBlade,drawTalonParkedBlade} from './talonEffects';
 import {softDisc} from './skillVisualField';
@@ -57,7 +58,7 @@ export function drawHeroProjectile(owner:GameRenderer,ctx:CanvasRenderingContext
     }
   }
   ctx.translate(p.x,p.y);ctx.rotate(Math.atan2(p.vy,p.vx));
-  if(drawJannaProjectile(ctx,p,clock))return;
+  if(drawEzrealProjectile(ctx,p,clock)||drawJannaProjectile(ctx,p,clock))return;
   if(drawAnnieV2Projectile(ctx,p,clock)||drawAsheV2Projectile(ctx,p,clock)||drawLucianV2Projectile(ctx,p,clock)||drawLuxV2Projectile(ctx,p,clock)||drawMissFortuneV2Projectile(ctx,p,clock)||drawSyndraV2Projectile(ctx,p,clock)||drawVeigarV2Q(ctx,p,clock)||drawVeigarProjectile(ctx,p,clock))return;
   if(visual!=='morgana_q'&&visual!=='braum_r'&&visual!=='leona_e')drawProjectileDetail(ctx,p,clock);
   if(drawSummonerProjectile(ctx,p)||drawRosterProjectile(ctx,p)||drawExpandedProjectile(ctx,p))return;

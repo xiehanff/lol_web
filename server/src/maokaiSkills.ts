@@ -160,6 +160,7 @@ function grasp(room:GameRoomContext,p:PlayerEntity,tx:number,ty:number,rank:numb
 }
 
 export const maokaiKit:HeroKit={
+  onCastInterrupted:interruptMaokaiQ,
   cast(room,p,skill,tx,ty,rank,targetId){
     if(windingUp(p))return false;
     switch(skill){

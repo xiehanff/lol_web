@@ -1,3 +1,4 @@
+import {drawEzrealMark} from './ezrealEffects';
 import {talonComboPose} from './talonCastEffects';
 import {championNameplateHeight} from './actorNameplates';
 import {drawYiMeditationShell,yiMeditationLift} from './yiMeditationArt';
@@ -317,7 +318,7 @@ export function drawChampionNameplate(owner: GameRenderer, ctx: CanvasRenderingC
       ctx.fillRect(barX, barY + 11, Math.round(barW * mpRatio), 4);
     }
     }
-    if(p.championId==='annie'||p.championId==='pantheon'||p.championId==='masteryi')drawAnnieCharge(ctx,p,baseX-86/2+8,baseY+10,86,owner.animClock);
+    if(p.championId==='annie'||p.championId==='pantheon'||p.championId==='masteryi'||p.championId==='ezreal')drawAnnieCharge(ctx,p,baseX-86/2+8,baseY+10,86,owner.animClock);
 
     ctx.restore();
   }
@@ -355,6 +356,7 @@ export function drawUnitBar(owner: GameRenderer, ctx: CanvasRenderingContext2D, 
   }
 
 function drawMark(ctx:CanvasRenderingContext2D,x:number,y:number,r:number,kind:string):void{
+  if(kind==='ezreal'){drawEzrealMark(ctx,x,y,r);return;}
   if(kind==='leona'){drawLeonaPMark(ctx,x,y,r);return;}
   if(kind==='snowball'){drawSnowballMark(ctx,x,y,r);return;}
   if(kind==='lux'){drawLuxMark(ctx,x,y,r);return;}

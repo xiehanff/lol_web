@@ -1,6 +1,13 @@
 /** Hand-authored 24px silhouettes. Each depicts its own ability,
  * with no fallback glyphs or dependence on the selected theme color. */
 export const rosterSkillShapes:Record<string,Record<'P'|'Q'|'W'|'E'|'R',string>>={
+  ezreal:{
+    P:'M2 19 10 6 10 12 16 2 15 12 22 5 18 22H12L14 16 8 22Z',
+    Q:'M1 12 16 5 23 12 16 19ZM5 11H16V13H5Z',
+    W:'M12 2 20 5 24 12 20 19 12 22 4 19 0 12 4 5ZM12 7 7 12 12 17 17 12Z',
+    E:'M1 6 7 2 13 6 7 10ZM10 15 17 10 23 15 17 22ZM10 8 15 11 12 14Z',
+    R:'M2 1Q24 3 24 12Q24 21 2 23Q15 15 15 12Q15 8 2 1Z',
+  },
   janna:{
     P:'M2 9H15L12 5 23 10 12 15 15 11H2ZM2 16H10V19H2Z',
     Q:'M4 3H20V6H4ZM6 8H18V11H6ZM8 13H16V16H8ZM11 18H13V23H11Z',

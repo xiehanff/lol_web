@@ -22,12 +22,13 @@ import {maokaiKit} from './maokaiSkills.js';
 import {leonaKit} from './leonaSkills.js';
 import {morganaKit} from './morganaSkills.js';
 import {braumKit} from './braumSkills.js';
+import {ezrealKit} from './ezrealSkills.js';
 import {jannaKit} from './jannaSkills.js';
 import {talonKit} from './talonSkills.js';
 import type { PlayerEntity } from './types.js';
 
 export function heroKitFor(id:ChampionId):HeroKit|undefined{
-  switch(id){case 'blitzcrank':return blitzcrankKit;case 'lux':return luxKit;case 'ashe':return asheKit;case 'annie':return annieKit;case 'xinzhao':return xinzhaoKit;case 'garen':return garenKit;case 'leesin':return leesinKit;case 'swain':return swainKit;case 'ahri':return ahriKit;case 'lucian':return lucianKit;case 'missfortune':return missfortuneKit;case 'jinx':return jinxKit;case 'tryndamere':return tryndamereKit;case 'pantheon':return pantheonKit;case 'syndra':return syndraKit;case 'veigar':return veigarKit;case 'akali':return akaliKit;case 'masteryi':return masteryiKit;case 'maokai':return maokaiKit;case 'leona':return leonaKit;case 'morgana':return morganaKit;case 'braum':return braumKit;case 'talon':return talonKit;case 'janna':return jannaKit;default:return undefined;}
+  switch(id){case 'blitzcrank':return blitzcrankKit;case 'lux':return luxKit;case 'ashe':return asheKit;case 'annie':return annieKit;case 'xinzhao':return xinzhaoKit;case 'garen':return garenKit;case 'leesin':return leesinKit;case 'swain':return swainKit;case 'ahri':return ahriKit;case 'lucian':return lucianKit;case 'missfortune':return missfortuneKit;case 'jinx':return jinxKit;case 'tryndamere':return tryndamereKit;case 'pantheon':return pantheonKit;case 'syndra':return syndraKit;case 'veigar':return veigarKit;case 'akali':return akaliKit;case 'masteryi':return masteryiKit;case 'maokai':return maokaiKit;case 'leona':return leonaKit;case 'morgana':return morganaKit;case 'braum':return braumKit;case 'talon':return talonKit;case 'janna':return jannaKit;case 'ezreal':return ezrealKit;default:return undefined;}
 }
 export function isUntargetable(p:PlayerEntity):boolean{return p.alive&&heroKitFor(p.championId)?.untargetable?.(p)===true;}
 export function resetHeroState(p:PlayerEntity):void{

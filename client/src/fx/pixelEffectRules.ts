@@ -18,6 +18,7 @@ const areas:Record<string,Rule>={
   garen_q:['heavy_hit',1.8],garen_w:['block_spark',2],garen_r:['lightning_strike',2.3],
   jinx_e:['explosion',1.1],jinx_r:['explosion',1.4],jinx_q:['ember_burst',1.8],
   jinx_p:['light_hit',1.8],
+  ezreal_q_hit:['light_hit',1.15,.85],ezreal_w_mark:['block_spark',1.3,.8],ezreal_w_burst:['light_hit',2.1],ezreal_e_blink:['smoke_bomb',1.4,.55],ezreal_e_hit:['light_hit',1.5],ezreal_r_hit:['light_hit',1.6],
   janna_q_hit:['cold_mist',1.45,.7],janna_e:['block_spark',1.6,.65],janna_r_start:['cold_mist',.8,.45],
   leesin_q:['heavy_hit',1.7],leesin_w:['block_spark',1.6],leesin_e:['combo_burst',.95],
   leona_w:['ember_burst',1.25],leona_r:['flame_pillar',1.15],leona_p:['light_hit',1.5],leona_q:['heavy_hit',2],
@@ -105,7 +106,7 @@ export function zonePixelCue(z:SnapshotZone):PixelCue|undefined{
 // Native moving bodies only on visually compatible effects. Unique hero weapons,
 // returning orbs, dual-gun rain, chains and marked projectiles keep their art.
 const flight:Record<string,PixelEffectId>={
-  annie_q:'fireball',ahri_q_out:'orb',ahri_w:'orb',ahri_r:'orb',
+  ezreal_q:'air_bullet',annie_q:'fireball',ahri_q_out:'orb',ahri_w:'orb',ahri_r:'orb',
   morgana_q:'shadow_bolt',veigar_q:'plasma_shot',malphite_q:'rock_throw',
 };
 export function projectilePixelCue(p:SnapshotProjectile):PixelCue|undefined{
@@ -135,7 +136,7 @@ export function pixelDirection(angle:number,rows:number):{row:number;rotation:nu
 const replaceArea=new Set([
   'malphite_e','malphite_r_impact','malphite_q_hit','malphite_shield_break','vi_q_hit','vi_q_blocked','vi_w_proc','vi_r_slam',
   'annie_q','annie_r','ashe_r','blitzcrank_e','blitzcrank_r','jinx_e','jinx_r','leesin_e',
-  'talon_e','talon_q_ready','talon_q','talon_blood','talon_r','akali_p_hit','lux_p','lux_e','maokai_e','morgana_q','swain_w','swain_e','syndra_q','syndra_w',
+  'talon_e','talon_q_ready','talon_q','talon_blood','talon_r','ezreal_w_burst','ezreal_q_hit','ezreal_e_hit','ezreal_r_hit','akali_p_hit','lux_p','lux_e','maokai_e','morgana_q','swain_w','swain_e','syndra_q','syndra_w',
 ]);
 export function replacesLegacyBurst(e:VfxEvent):boolean{
   return !e.telegraph&&(e.duration??0)<1&&replaceArea.has(e.visual??e.kind);

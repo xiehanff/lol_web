@@ -6,6 +6,8 @@ export interface HeroKit {
   cast(room:GameRoomContext,p:PlayerEntity,skill:SkillKey,tx:number,ty:number,rIdx:number,targetId?:string):boolean;
   reset?(p:PlayerEntity):void;
   onLeaveCombat?(room:GameRoomContext,p:PlayerEntity):void;
+  /** Called when hard control or silence is successfully applied, even below one tick. */
+  onCastInterrupted?(room:GameRoomContext,p:PlayerEntity):void;
   tick?(room:GameRoomContext,p:PlayerEntity,dt:number):void;
   modifyStats?(p:PlayerEntity,stats:ComputedStats):void;
   prepareAttack?(room:GameRoomContext,p:PlayerEntity,target:CombatUnit):boolean;

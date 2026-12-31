@@ -6,7 +6,7 @@ export function annieCharge(p:SnapshotPlayer){
   const current=Math.max(0,Math.min(max,p.skills.passiveStacks??0));
   return {max,current,ready:p.alive&&max>0&&current===max};
 }
-export function stackReadyLabel(p:SnapshotPlayer):string|undefined{return p.championId==='annie'?'眩晕就绪':p.championId==='pantheon'?'强化就绪':p.championId==='masteryi'?'双击就绪':undefined;}
+export function stackReadyLabel(p:SnapshotPlayer):string|undefined{return p.championId==='annie'?'眩晕就绪':p.championId==='pantheon'?'强化就绪':p.championId==='masteryi'?'双击就绪':p.championId==='ezreal'?'攻速满层':undefined;}
 export function drawAnnieCharge(ctx:CanvasRenderingContext2D,p:SnapshotPlayer,x:number,y:number,w:number,time:number):void{
   const {current,max,ready}=annieCharge(p);if(!max)return;
   ctx.save();

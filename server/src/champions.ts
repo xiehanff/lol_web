@@ -1,4 +1,4 @@
-export type ChampionId = 'vayne' | 'malphite' | 'vi' | 'blitzcrank' | 'lux' | 'ashe' | 'annie' | 'xinzhao' | 'garen' | 'leesin' | 'swain' | 'ahri' | 'lucian' | 'missfortune' | 'jinx' | 'tryndamere' | 'pantheon' | 'syndra' | 'veigar' | 'akali' | 'masteryi' | 'maokai' | 'leona' | 'morgana' | 'braum' | 'talon' | 'janna';
+export type ChampionId = 'vayne' | 'malphite' | 'vi' | 'blitzcrank' | 'lux' | 'ashe' | 'annie' | 'xinzhao' | 'garen' | 'leesin' | 'swain' | 'ahri' | 'lucian' | 'missfortune' | 'jinx' | 'tryndamere' | 'pantheon' | 'syndra' | 'veigar' | 'akali' | 'masteryi' | 'maokai' | 'leona' | 'morgana' | 'braum' | 'talon' | 'janna' | 'ezreal';
 
 export interface ChampionStatsDef {
   id: ChampionId;
@@ -55,7 +55,8 @@ import morgana from './config/morgana.json' with {type:'json'};
 import braum from './config/braum.json' with {type:'json'};
 import talon from './config/talon.json' with {type:'json'};
 import janna from './config/janna.json' with {type:'json'};
-const balance={...sharedBalance,champions:{vayne,malphite,vi,blitzcrank,lux,ashe,annie,xinzhao,garen,leesin,swain,ahri,lucian,missfortune,jinx,tryndamere,pantheon,syndra,veigar,akali,masteryi,maokai,leona,morgana,braum,talon,janna}};
+import ezreal from './config/ezreal.json' with {type:'json'};
+const balance={...sharedBalance,champions:{vayne,malphite,vi,blitzcrank,lux,ashe,annie,xinzhao,garen,leesin,swain,ahri,lucian,missfortune,jinx,tryndamere,pantheon,syndra,veigar,akali,masteryi,maokai,leona,morgana,braum,talon,janna,ezreal}};
 export function isChampionId(id:unknown):id is ChampionId{
   return typeof id==='string'&&Object.hasOwn(balance.champions,id);
 }

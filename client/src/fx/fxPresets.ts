@@ -39,6 +39,7 @@ export function projectileTrail(p:ProjectilePose):FxEmission[]{
   const dx=p.vx/velocity,dy=p.vy/velocity,back=deg(Math.atan2(-dy,-dx));
   const traveled=p.launch&&p.visualHeight!==undefined?Math.max(0,(p.x-p.launch.x)*dx+(p.y-p.launch.y+p.visualHeight)*dy):Infinity;
   const tailDistance=Math.min(p.radius*.74,traveled),tail={x:p.x-dx*tailDistance,y:p.y-dy*tailDistance};
+  if(p.visual==='ezreal_r'||p.visual==='ezreal_w'||p.visual==='ezreal_e')return [emit('solar',tail,back,2),emit('solarDust',tail,back,2)];
   if(p.visual==='annie_q')return [emit('hexDebris',tail,back,1),emit('solarDust',tail,back,2)];
   if(p.visual==='braum_q')return [emit('frostDust',tail,back,2)];
   if(p.visual==='jinx_w')return [emit('jinxSpark',tail,back,2)];

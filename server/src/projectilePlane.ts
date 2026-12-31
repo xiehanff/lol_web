@@ -29,7 +29,7 @@ const skillVisuals:Readonly<Record<string,string>>={
   ahri_Q:'ahri_q_out',ahri_E:'ahri_e',akali_E:'akali_e',ashe_W:'ashe_w',ashe_R:'ashe_r',
   blitzcrank_Q:'blitz_hook',braum_Q:'braum_q',jinx_W:'jinx_w',jinx_R:'jinx_r',
   leesin_Q:'leesin_q',leona_E:'leona_e',lucian_W:'lucian_w',lucian_R:'lucian_r',
-  lux_Q:'lux_q',lux_W:'lux_w',lux_R:'lux_r',morgana_Q:'morgana_q',pantheon_Q:'pantheon_q_throw',
+  ezreal_Q:'ezreal_q',ezreal_W:'ezreal_w',ezreal_R:'ezreal_r',lux_Q:'lux_q',lux_W:'lux_w',lux_R:'lux_r',morgana_Q:'morgana_q',pantheon_Q:'pantheon_q_throw',
   swain_E:'swain_e_out',veigar_Q:'veigar_q',talon_W:'talon_w_out',
 };
 export function projectileSkillVisual(hero:string,skill:string,transformed=false):string|undefined{
@@ -102,6 +102,19 @@ export function braumQMuzzle(facing:number):Point{
 
 export function freeMuzzle(visual:string,facing:number,hand?:number):Point|undefined{
   const dir=artDirection(facing);
+  if(visual.startsWith('ezreal_')){
+    // Measured gauntlet centers/tips on the actual 256px detail atlas.
+    // This only supplies visual lead; freeProjectileRay remains body-centered.
+    const tips:Record<string,Record<Direction,Anchor>>={
+      ezreal_aa:{down:[153,125],right:[201,119],up:[90,74],left:[40,123]},
+      ezreal_q:{down:[169,119],right:[200,110],up:[88,63],left:[70,108]},
+      ezreal_w:{down:[183,112],right:[203,110],up:[89,62],left:[63,110]},
+      ezreal_e:{down:[155,216],right:[164,213],up:[78,166],left:[76,212]},
+      ezreal_r:{down:[155,139],right:[167,134],up:[90,62],left:[80,134]},
+    };
+    const tip=tips[visual]?.[dir];
+    if(tip)return{x:(tip[0]/256-.5)*92,y:(tip[1]/256-.91)*92+4};
+  }
   if(visual==='talon_w_out'){
     // Actual four authored cast-W hand centers on the 256px detail cells.
     // Art lead only; freeProjectileRay never consumes these coordinates.

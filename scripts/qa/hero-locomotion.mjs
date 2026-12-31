@@ -24,6 +24,7 @@ try{
   });
   const me=()=>latest?.players.find(p=>p.championId===hero&&!p.trainingDummy);
   const until=async(pred,label)=>{for(let i=0;i<350;i++){if(pred())return;await page.waitForTimeout(20);}throw Error(label);};
+  await page.addInitScript(()=>{window.__pixelTrace=[];});
   await page.goto(root+'/?artLab='+hero+'&renderer='+mode);
   await until(()=>me()?.level===18&&latest?.training?.dummies===3,'training ready');
   const backend=await page.locator('#game-canvas').evaluate(c=>c.getContext('webgl2')||c.getContext('webgl')?'webgl':c.getContext('2d')?'canvas':'unknown');
@@ -39,7 +40,11 @@ try{
    if(process.env.QA_DIRECTION&&dir!==process.env.QA_DIRECTION)continue;
    await page.waitForTimeout(350);
    const p=me(),startTick=latest.tick,disconnectStart=disconnects.length;
-   const point=screen(p.x+Math.cos(angle)*260,p.y+Math.sin(angle)*260,p);
+   // Prefer the actual render viewport when the disposable QA trace is installed.
+   // Keep the legacy camera calculation for uninstrumented art labs.
+   const actualView=await page.evaluate(()=>window.__pixelView);
+   const d=220,x=p.x+Math.cos(angle)*d,y=p.y+Math.sin(angle)*d;
+   const point=actualView?{x:(x-actualView.originX)*actualView.zoom,y:(y-actualView.originY)*actualView.zoom}:screen(x,y,p);
    const dirPath=output+'/'+mode+'-'+hero+'-'+dir;await mkdir(dirPath,{recursive:true});
    const capture=await recordScreencast(page,true);
    await page.mouse.click(point.x,point.y,{button:'right'});

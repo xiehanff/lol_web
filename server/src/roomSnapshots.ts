@@ -380,7 +380,7 @@ export function broadcastSnapshots(ctx: GameRoom): void {
           ...(viewer.devTraining?{training:{...viewer.devTraining,dummies:joinedPlayers.filter(p=>p.trainingDummy?.ownerId===viewer.id).length}}:{}),
           tick:ctx.tick,time:Number(ctx.time.toFixed(1)),matchState:ctx.matchState,winner:ctx.winner,
           blueKills:ctx.blueKills,redKills:ctx.redKills,rematchVotes:ctx.rematchVotes.size,playersNeeded,
-          players:visiblePlayersDto,scoreboard,minions:viewerMinions,structures:structuresSnap,
+          players:visiblePlayersDto,scoreboard,minions:viewerMinions,structures:viewer.championId==='ezreal'&&viewer.alive&&viewer.heroMarks.size?structuresSnap.map(s=>s.alive&&(viewer.heroMarks.get(s.id)??0)>ctx.time?{...s,ezrealMarked:true}:s):structuresSnap,
           projectiles:teamProjectiles[viewerTeam],...(research&&visibleEnds.length?{projectileEnds:visibleEnds}:{}),
           zones:abilitiesByTeam[viewerTeam].zones,relics:relicsSnap,effects:research?effectsByTeam[viewerTeam]:[]};
         if(delivery.send(viewer.ws,dto)&&research)markProjectileEndsSent(ctx,viewer.ws,unsentEnds);

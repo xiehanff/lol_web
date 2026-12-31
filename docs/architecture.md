@@ -277,7 +277,7 @@ v2.0.1 的三个样板使用 Phaser 3.90 原生 [ParticleEmitter](https://docs.p
 
 - `client/src/fx/fxSystem.ts` 管理懒创建的可复用发射器、全局存活粒子预算（低 120 / 中 240 / 高 480，当前默认中档）、时序和屏外剔除。以已渲染弹体 ID / 位置驱动尾迹，以新出现的权威冰面 ID 触发裂隙碎屑；光辉 R 只在去重后的非预警命中事件发射火花。跳帧不补发，重连、重赛、离开房间、后台/前台切换清空已有粒子；Scene shutdown 回收发射器与纹理。
 - `fxPresets.ts` 维护各类型视觉参数、位置与发射数量，`fxAtlas.ts` 预生成独立 12px 透明、预着色像素纹理；Canvas 无需使用 WebGL tint。布隆 R 的冰晶碎屑/霜尘、莫甘娜 Q 的双层暗色尾迹、光辉 R 的金色边缘火花均由同一系统驱动。这些预设继续支持未迁移的技能和图集加载失败/达到预算时的回退。
-- 8way CC0 离线像素图集：`scripts/build-pixel-vfx.py` 从固定的 [8way-pixel-effects 提交](https://github.com/zaffre001/8way-pixel-effects/tree/884cf3132ae1926889dc764182b7ef2885044cfa) 提取 31 类素材，裁去透明边但保留源帧锚点、八向行和原帧率；`pixelEffectAtlas.json` 是可重建的图集元数据，`client/public/art/pixel-vfx/sources.json` 保存源文件 SHA-256、图集哈希、许可证和李青金色调的确定性派生方式。仅 1 张 2048×1536 预加载 PNG（约 616 KiB，解码 12 MiB），没有第三方运行时或网络下载。
+- 8way CC0 离线像素图集：`scripts/build-pixel-vfx.py` 从固定的 [8way-pixel-effects 提交](https://github.com/zaffre001/8way-pixel-effects/tree/884cf3132ae1926889dc764182b7ef2885044cfa) 提取 32 类素材（伊泽瑞尔 Q 新增 air_bullet），裁去透明边但保留源帧锚点、八向行和原帧率；`pixelEffectAtlas.json` 是可重建的图集元数据，`client/public/art/pixel-vfx/sources.json` 保存源文件 SHA-256、图集哈希、许可证和李青金色调的确定性派生方式。仅 1 张 2048×1600 预加载 PNG（约 648 KiB，解码 12.5 MiB），没有第三方运行时或网络下载。
 - `pixelEffectRules.ts` 负责明确的视觉类型映射、位置和投影方向；`pixelEffectLayer.ts` 复用原生 Phaser Image，预算低/中/高 16/32/48。支持替换部分瞬时命中绘制和兼容弹体，未匹配、素材失败或预算耗尽自动用原效果。弹体使用已经过插值和武器平面投影的同一位置，不重新预测或画第二条轨迹；弹雨、牵引、回旋弹、特色技能、技能指示器和权威状态保持原表现。被替换的命中不再叠加旧 Canvas 效果及旧原生发射器。
 - 粒子层位于人物与原前景纹理之间，草丛、真实弹道、伤害区、指示器、文字和血条沿用旧渲染顺序。不会追踪未收到的英雄或推测命中位置；旧技能几何、伤害、视野和服务器状态不变。
 

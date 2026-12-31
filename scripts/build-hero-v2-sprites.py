@@ -26,6 +26,9 @@ HEIGHTS={"garen":62,"pantheon":57,"tryndamere":60}
 
 def specialized(hero,src,density):
     """Dispatch before reading generic sheets; some forms intentionally have none."""
+    if hero=="ezreal":
+        from ezreal_full_atlas import build_ezreal_atlas
+        return build_ezreal_atlas(src,density),3
     if hero=="janna":
         from janna_full_atlas import build_janna_atlas
         return build_janna_atlas(src,density),3

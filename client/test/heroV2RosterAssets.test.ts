@@ -12,9 +12,9 @@ function assertDetail(id:string,cell:number,columns:number){
   assert.equal((bits&0x3fff)+1,cell*DETAIL_DENSITY*columns,id);
   assert.equal(((bits>>>14)&0x3fff)+1,4*cell*DETAIL_DENSITY,id);
 }
-test('all 27 V2 hero atlas dimensions match their registered metadata',()=>{
+test('all 28 V2 hero atlas dimensions match their registered metadata',()=>{
   const files=readdirSync(new URL('src/heroV2Manifests/',root)).filter(f=>f.endsWith('.json'));
-  assert.equal(files.length,26);
+  assert.equal(files.length,27);
   const ids=new Set<string>();
   for(const file of files){
     const m:HeroV2Manifest=JSON.parse(readFileSync(new URL('src/heroV2Manifests/'+file,root),'utf8'));

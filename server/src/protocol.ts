@@ -224,6 +224,7 @@ export interface SnapshotMinion {
 }
 
 export interface SnapshotStructure {
+  ezrealMarked?:boolean;
   id: string;
   team: Team;
   kind: 'turret' | 'nexus' | 'inhibitor';
