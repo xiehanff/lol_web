@@ -1,3 +1,4 @@
+process.env.UV_THREADPOOL_SIZE ||= '8';
 // Cross-platform production entrypoint. NODE_ENV and training cannot be
 // inherited accidentally from a development shell.
 import {existsSync,readFileSync} from 'node:fs';

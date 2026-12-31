@@ -35,8 +35,8 @@ export class PhaserBattleLayers{
   private frameStarted=0;
   private originX=0;private originY=0;private zoom=1;private density=1;
   constructor(private readonly scene:Phaser.Scene){
-    if(scene.game.renderer.type===Phaser.CANVAS)this.canvasPaint=new CanvasWorldPaint(scene);else this.resources=new NativePaintResources();
     this.minimap=new PhaserMinimap(scene);this.terrain=new WebGLTerrain(scene);this.atlas=new NativeSpriteAtlas(scene);this.nameplates=new WebGLNameplates(scene,this.atlas);this.snow=scene.add.graphics().setDepth(9999);
+    if(scene.game.renderer.type===Phaser.CANVAS)this.canvasPaint=new CanvasWorldPaint(scene);else this.resources=new NativePaintResources(canvas=>this.atlas.evictSource(canvas));
     scene.events.once('shutdown',()=>this.dispose());
   }
   begin(x:number,y:number,zoom:number,density:number,terrain?:readonly TerrainSprite[]):void{

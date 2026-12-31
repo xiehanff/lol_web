@@ -24,8 +24,13 @@ export class PositionInterpolator {
     const last=this.frames.at(-1);
     if(last && tick<last.tick){this.frames=[];this.births.clear();this.time=null;this.receivedAt=undefined;this.jitterMs=0;}
     if(last&&tick>last.tick&&receivedAt!==undefined&&this.receivedAt!==undefined){
-      const variation=Math.abs(receivedAt-this.receivedAt-(tick-last.tick)*1000/30);
-      this.jitterMs+=.12*(Math.min(100,variation)-this.jitterMs);
+      const arrivalGap=receivedAt-this.receivedAt;
+      if(arrivalGap>=2||arrivalGap<0){
+        const variation=Math.abs(arrivalGap-(tick-last.tick)*1000/30);
+        const target=Math.min(120,variation);
+        const alpha=target>this.jitterMs?.28:.08;
+        this.jitterMs+=alpha*(target-this.jitterMs);
+      }
     }
     this.receivedAt=receivedAt;
     this.walkBridge.observe(tick,walkContext);

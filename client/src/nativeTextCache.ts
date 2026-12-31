@@ -8,7 +8,11 @@ export class NativeTextCache{
   private readonly cache=new Map<string,TextAsset>();
   private readonly measure=document.createElement('canvas').getContext('2d')!;
   private bytes=0;
-  clear():void{this.cache.clear();this.bytes=0;}
+  constructor(private readonly onEvict?:(canvas:HTMLCanvasElement)=>void){}
+  clear():void{
+    if(this.onEvict)for(const a of this.cache.values())this.onEvict(a.canvas);
+    this.cache.clear();this.bytes=0;
+  }
   get(c:TextPaintCommand,density:number,frame:number):TextAsset{
     const key=JSON.stringify([c.text,c.color,c.stroke,c.font,c.align,c.baseline,c.lineWidth,c.shadowColor,c.shadowBlur,c.shadowOffsetX,c.shadowOffsetY,c.maxWidth,density]);
     const old=this.cache.get(key);if(old){old.stamp=frame;return old;}
@@ -30,7 +34,7 @@ export class NativeTextCache{
     const asset={canvas,left,top,width:canvas.width/density,height:canvas.height/density,bytes,stamp:frame};
     this.cache.set(key,asset);this.bytes+=bytes;
     if(this.bytes>MAX_BYTES)for(const [k,a] of [...this.cache].sort((a,b)=>a[1].stamp-b[1].stamp)){
-      if(a.stamp===frame)continue;this.cache.delete(k);this.bytes-=a.bytes;if(this.bytes<=MAX_BYTES)break;
+      if(a.stamp===frame)continue;this.cache.delete(k);this.bytes-=a.bytes;this.onEvict?.(a.canvas);if(this.bytes<=MAX_BYTES)break;
     }
     return asset;
   }

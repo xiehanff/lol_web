@@ -99,3 +99,79 @@ test('extreme local packet loss rebases rather than dragging far behind a moving
  p=player(1300);g.observe({allowed:true,target},0,p,50);
  assert.ok(Math.abs(g.advance(1/60,p,map,[]).x-p.x)<5);
 });
+
+test('non-predicted authoritative walking under 125ms LAN bursts stays smooth at 120fps',()=>{
+ const pred=new LocalMovementPrediction();let tick=1,x=1000,p=player(x);
+ pred.observe({allowed:true,target:null},0,p,tick);
+ let lastX=pred.advance(1/120,p,map,[]).x;
+ let zeroAfterBurst=0,maxStep=0;
+ for(let f=1;f<=240;f++){
+  if(f%15===0)for(let b=0;b<4;b++){tick++;x+=speed/30;p=player(x);pred.observe({allowed:true,target:null},0,p,tick);}
+  const nx=pred.advance(1/120,p,map,[]).x,dx=nx-lastX;
+  if(f>=15){if(dx<0.05)zeroAfterBurst++;maxStep=Math.max(maxStep,dx);}
+  lastX=nx;
+ }
+ assert.equal(zeroAfterBurst,0);
+ assert.ok(maxStep<(speed/120)*1.3,`maxStep=${maxStep}`);
+});
+
+test('14deg forward click after delayed packet does not pull backward',()=>{
+ const pred=new LocalMovementPrediction();let tick=0,x=1000,p=player(x);
+ for(let t=1;t<=8;t++){tick=t;x+=speed/30;p=player(x);pred.observe({allowed:true,target},0,p,tick);for(let k=0;k<4;k++)pred.advance(1/120,p,map,[]);}
+ let last=p as Position;for(let f=0;f<18;f++)last=pred.advance(1/120,p,map,[]);
+ tick++;x+=speed/30;p=player(x);pred.observe({allowed:true,target},0,p,tick);
+ pred.input({type:'move',x:p.x+1000,y:p.y+1000*Math.tan(14*Math.PI/180)},1,p);
+ for(let f=0;f<10;f++){const cur=pred.advance(1/120,p,map,[]);assert.ok(cur.x-last.x>0,`frame ${f}: ${cur.x-last.x}`);last=cur;}
+ assert.equal(pred.expectedWalk,true);
+});
+
+test('haste to slow transition while ahead holds position instead of walking backward',()=>{
+ const pred=new LocalMovementPrediction();let tick=0,x=1000,p=player(x,{stats:{ms:280} as SnapshotPlayer['stats']});
+ for(let t=1;t<=8;t++){tick=t;x+=280/30;p=player(x,{stats:{ms:280} as SnapshotPlayer['stats']});pred.observe({allowed:true,target},0,p,tick);for(let k=0;k<4;k++)pred.advance(1/120,p,map,[]);}
+ let last=p as Position;for(let f=0;f<30;f++)last=pred.advance(1/120,p,map,[]);
+ tick++;x+=280/30;p=player(x,{stats:{ms:130} as SnapshotPlayer['stats']});pred.observe({allowed:true,target},0,p,tick);
+ for(let f=0;f<10;f++){const cur=pred.advance(1/120,p,map,[]);assert.ok(cur.x>=last.x-1e-8,`frame ${f}: ${cur.x-last.x}`);last=cur;}
+});
+
+test('forward zig-zag clicking at 80ms RTT has zero backward reversals and zero stalls',()=>{
+ const pred=new LocalMovementPrediction();let tick=0,x=1000,y=500,p=player(x,{y});
+ let curTarget={x:3000,y:500},seq=0,ack=0;const q:{deliverAt:number;seq:number;target:{x:number;y:number}}[]=[];
+ let last={x,y};
+ for(let f=0;f<360;f++){
+  const tMs=f*(1000/120);
+  if(f%24===12){seq++;const ang=(seq%2===0?1:-1)*25*Math.PI/180;const nt={x:x+Math.cos(ang)*800,y:y+Math.sin(ang)*800};pred.input({type:'move',x:nt.x,y:nt.y},seq,p);q.push({deliverAt:tMs+80,seq,target:nt});}
+  while(q.length&&q[0].deliverAt<=tMs){const m=q.shift()!;ack=m.seq;curTarget=m.target;}
+  if(f%4===0){tick++;const dx=curTarget.x-x,dy=curTarget.y-y,d=Math.hypot(dx,dy);if(d>6){x+=dx/d*speed/30;y+=dy/d*speed/30;}p=player(x,{y,facing:Math.atan2(dy,dx)});pred.observe({allowed:true,target:curTarget},ack,p,tick);}
+  const cur=pred.advance(1/120,p,map,[]);
+  if(f>20){assert.ok(cur.x-last.x>=0,`backward x at f=${f}: ${cur.x-last.x}`);assert.ok(Math.hypot(cur.x-last.x,cur.y-last.y)>=0.025,`stall at f=${f}`);}
+  last=cur;
+ }
+});
+
+test('forward +/-12deg weaving on 125ms LAN bursts has zero backward X reversals',()=>{
+ const pred=new LocalMovementPrediction();let tick=0,x=1000,y=500,p=player(x,{y});
+ let curTarget={x:7000,y:500},seq=0,ack=0;const q:{deliverAt:number;seq:number;target:{x:number;y:number}}[]=[];
+ let last={x,y};
+ for(let f=0;f<360;f++){
+  const tMs=f*(1000/120);
+  if(f%36===18){seq++;const ang=(seq%2===0?1:-1)*12*Math.PI/180;const nt={x:x+Math.cos(ang)*800,y:y+Math.sin(ang)*800};pred.input({type:'move',x:nt.x,y:nt.y},seq,p);q.push({deliverAt:tMs+100,seq,target:nt});}
+  if(f>0&&f%15===0)for(let b=0;b<4;b++){const sm=tMs-(3-b)*(1000/30);while(q.length&&q[0].deliverAt<=sm){const m=q.shift()!;ack=m.seq;curTarget=m.target;}tick++;const dx=curTarget.x-x,dy=curTarget.y-y,d=Math.hypot(dx,dy);if(d>6){x+=dx/d*speed/30;y+=dy/d*speed/30;}p=player(x,{y,facing:Math.atan2(dy,dx)});pred.observe({allowed:true,target:curTarget},ack,p,tick);}
+  const cur=pred.advance(1/120,p,map,[]);
+  if(f>30)assert.ok(cur.x-last.x>=-0.025,`backward x at f=${f}: ${cur.x-last.x}`);
+  last=cur;
+ }
+});
+
+test('unavailable skill casts (rank 0, cooldown, no mana) do not interrupt local walking prediction',()=>{
+ const pred=new LocalMovementPrediction();
+ const sk=(overrides:Record<string,unknown>)=>({rank:1,cd:0,maxCd:5,manaCost:50,canLevelUp:false,...overrides});
+ const me=player(1000,{mp:10,skills:{Q:sk({rank:0}),W:sk({cd:3}),E:sk({manaCost:50}),R:sk({maxCharges:2,charges:0})}} as unknown as Partial<SnapshotPlayer>);
+ pred.observe({allowed:true,target},0,me,1);
+ let prev=pred.advance(1/60,me,map,[]).x;
+ for(const [i,skill] of (['Q','W','E','R'] as const).entries()){
+  pred.input({type:'cast',skill},i+1,me);
+  const next=pred.advance(1/60,me,map,[]).x;
+  assert.ok(next>prev,`skill ${skill} interrupted walking: ${prev} -> ${next}`);
+  prev=next;
+ }
+});

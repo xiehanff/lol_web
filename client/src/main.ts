@@ -200,6 +200,7 @@ void Promise.all([loadViV2Art(),loadHeroV2Art(),loadWorldUnitArt(),loadPixelEffe
   width:initialSize.width,height:initialSize.height,
   backgroundColor:'#071222',
   pixelArt:true,
+  fps:{smoothStep:false},
   ...battlePresentationOptions,
   scale:{mode:Phaser.Scale.NONE,zoom:1/rasterDensity},
   scene:[BattleScene],

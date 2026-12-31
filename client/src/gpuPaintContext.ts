@@ -1,5 +1,6 @@
 import {cleanPolygon,isConvexPolygon,intersectPolygon} from './paintPolygon';
 export type Point={x:number;y:number};
+export type Mat={a:number;b:number;c:number;d:number;e:number;f:number};
 export class UnsupportedPaint extends Error{}
 export type GradientStop={at:number;color:string};
 export class PaintGradient{
@@ -15,8 +16,10 @@ export type PaintCommand=(
 export type TextPaintCommand={kind:'text';text:string;color:string;stroke:boolean;font:string;align:CanvasTextAlign;baseline:CanvasTextBaseline;lineWidth:number;shadowColor:string;shadowBlur:number;shadowOffsetX:number;shadowOffsetY:number;maxWidth?:number;x:number;y:number;w:number;h:number;angle:number;alpha:number};
 
 type Style=string|PaintGradient;
-type State={clip?:readonly Point[];matrix:DOMMatrix;fillStyle:Style;strokeStyle:Style;globalAlpha:number;lineWidth:number;lineJoin:CanvasLineJoin;lineCap:CanvasLineCap;miterLimit:number;lineDashOffset:number;dash:number[];shadowBlur:number;shadowColor:string;shadowOffsetX:number;shadowOffsetY:number;globalCompositeOperation:string;font:string;textAlign:CanvasTextAlign;textBaseline:CanvasTextBaseline;imageSmoothingEnabled:boolean;imageSmoothingQuality:ImageSmoothingQuality};
+type State={clipState?:readonly Point[];matrix:Mat;fillStyle:Style;strokeStyle:Style;globalAlpha:number;lineWidth:number;lineJoin:CanvasLineJoin;lineCap:CanvasLineCap;miterLimit:number;lineDashOffset:number;dash:number[];shadowBlur:number;shadowColor:string;shadowOffsetX:number;shadowOffsetY:number;globalCompositeOperation:string;font:string;textAlign:CanvasTextAlign;textBaseline:CanvasTextBaseline;imageSmoothingEnabled:boolean;imageSmoothingQuality:ImageSmoothingQuality};
 type Subpath={points:Point[];closed:boolean};
+const EMPTY_DASH:number[]=[];
+const IDENTITY:Mat={a:1,b:0,c:0,d:1,e:0,f:0};
 const colors=new Map<string,{color:number;alpha:number}>();
 let scratch:CanvasRenderingContext2D|undefined;
 function scratchContext(){return scratch??(scratch=document.createElement('canvas').getContext('2d')!);}
@@ -33,48 +36,95 @@ function colorOf(value:Style):{color:number;alpha:number}{
   }
   if(colors.size>2048)colors.clear();colors.set(value,result);return result;
 }
-const sameMatrix=(m:DOMMatrix)=>[m.a,m.b,m.c,m.d,m.e,m.f].join(',');
-const initial=(matrix:DOMMatrix):State=>({matrix,fillStyle:'#000000',strokeStyle:'#000000',globalAlpha:1,lineWidth:1,lineJoin:'miter',lineCap:'butt',miterLimit:10,lineDashOffset:0,dash:[],shadowBlur:0,shadowColor:'transparent',shadowOffsetX:0,shadowOffsetY:0,globalCompositeOperation:'source-over',font:'10px sans-serif',textAlign:'start',textBaseline:'alphabetic',imageSmoothingEnabled:true,imageSmoothingQuality:'low'});
+const sameMatrix=(m:Mat)=>`${m.a},${m.b},${m.c},${m.d},${m.e},${m.f}`;
+const cloneMatrix=(m:Mat):Mat=>({a:m.a,b:m.b,c:m.c,d:m.d,e:m.e,f:m.f});
 
-/** A transactional recorder for the common Canvas vector subset. Unsupported
- * drawing (e.g. clip or complex text) throws before anything is submitted,
- * allowing only that bounded painter to use the exact Canvas fallback. */
+/** Direct recorder for the common Canvas vector subset (no Proxy overhead).
+ * Unsupported drawing throws before anything is submitted, allowing only that
+ * bounded painter to use the exact Canvas fallback. */
 export class GpuPaintContext{
   readonly commands:PaintCommand[]=[];
-  private state:State;
+  readonly canvas:{width:number;height:number};
+  private matrix:Mat;
+  private clipState?:readonly Point[];
+  private dash:number[]=EMPTY_DASH;
   private stack:State[]=[];
   private paths:Subpath[]=[];
-  readonly canvas:{width:number;height:number};
-  constructor(matrix:DOMMatrix,width:number,height:number){this.state=initial(matrix);this.canvas={width,height};}
-  asCanvas():CanvasRenderingContext2D{
-    const self=this;
-    return new Proxy(this,{
-      get(target,p){if(p in target){const v=Reflect.get(target,p);return typeof v==='function'?v.bind(target):v;}
-        if(p in self.state)return self.state[p as keyof State];
-        throw new UnsupportedPaint('canvas property '+String(p));},
-      set(target,p,value){if(p in self.state&&p!=='matrix'&&p!=='dash'){(self.state as unknown as Record<PropertyKey,unknown>)[p]=value;return true;}
-        if(p in target)return Reflect.set(target,p,value);
-        throw new UnsupportedPaint('canvas property '+String(p));}
-    }) as unknown as CanvasRenderingContext2D;
+  fillStyle:Style='#000000';
+  strokeStyle:Style='#000000';
+  globalAlpha=1;
+  lineWidth=1;
+  lineJoin:CanvasLineJoin='miter';
+  lineCap:CanvasLineCap='butt';
+  miterLimit=10;
+  lineDashOffset=0;
+  shadowBlur=0;
+  shadowColor='transparent';
+  shadowOffsetX=0;
+  shadowOffsetY=0;
+  globalCompositeOperation='source-over';
+  font='10px sans-serif';
+  textAlign:CanvasTextAlign='start';
+  textBaseline:CanvasTextBaseline='alphabetic';
+  imageSmoothingEnabled=true;
+  imageSmoothingQuality:ImageSmoothingQuality='low';
+
+  constructor(matrix:Mat|DOMMatrix=IDENTITY,width=0,height=0){
+    this.matrix=cloneMatrix(matrix);
+    this.canvas={width,height};
   }
-  save(){this.stack.push({...this.state,matrix:DOMMatrix.fromMatrix(this.state.matrix),dash:[...this.state.dash]});}
-  restore(){const previous=this.stack.pop();if(previous)this.state=previous;}
-  getTransform(){return DOMMatrix.fromMatrix(this.state.matrix);}
-  setTransform(a:number,b:number,c:number,d:number,e:number,f:number){this.state.matrix=new DOMMatrix([a,b,c,d,e,f]);}
-  translate(x:number,y:number){this.state.matrix.translateSelf(x,y);}
-  rotate(r:number){this.state.matrix.rotateSelf(r*180/Math.PI);}
-  scale(x:number,y:number){this.state.matrix.scaleSelf(x,y);}
-  setLineDash(values:number[]){this.state.dash=values.length%2?[...values,...values]:[...values];}
-  getLineDash(){return [...this.state.dash];}
-  beginPath(){this.paths=[];}
-  private point(x:number,y:number):Point{const p=this.state.matrix.transformPoint({x,y});return{x:p.x,y:p.y};}
-  private last(){return this.paths.at(-1);}
-  moveTo(x:number,y:number){this.paths.push({points:[this.point(x,y)],closed:false});}
-  lineTo(x:number,y:number){if(!this.last())this.moveTo(x,y);else this.last()!.points.push(this.point(x,y));}
-  closePath(){if(this.last())this.last()!.closed=true;}
-  rect(x:number,y:number,w:number,h:number){this.moveTo(x,y);this.lineTo(x+w,y);this.lineTo(x+w,y+h);this.lineTo(x,y+h);this.closePath();}
-  arc(x:number,y:number,r:number,start:number,end:number,ccw=false){this.ellipse(x,y,r,r,0,start,end,ccw);}
-  ellipse(x:number,y:number,rx:number,ry:number,rotation:number,start:number,end:number,ccw=false){
+  asCanvas():CanvasRenderingContext2D{return this as unknown as CanvasRenderingContext2D;}
+  set filter(_value:string){throw new UnsupportedPaint('canvas property filter');}
+  get filter():string{return 'none';}
+  roundRect(){throw new UnsupportedPaint('canvas property roundRect');}
+  transform(){throw new UnsupportedPaint('canvas property transform');}
+  resetTransform(){throw new UnsupportedPaint('canvas property resetTransform');}
+  createPattern(){throw new UnsupportedPaint('canvas property createPattern');}
+  putImageData(){throw new UnsupportedPaint('canvas property putImageData');}
+  getImageData(){throw new UnsupportedPaint('canvas property getImageData');}
+
+  save():void{
+    this.stack.push({
+      clipState:this.clipState,matrix:cloneMatrix(this.matrix),
+      fillStyle:this.fillStyle,strokeStyle:this.strokeStyle,globalAlpha:this.globalAlpha,
+      lineWidth:this.lineWidth,lineJoin:this.lineJoin,lineCap:this.lineCap,miterLimit:this.miterLimit,
+      lineDashOffset:this.lineDashOffset,dash:this.dash.length?this.dash.slice():EMPTY_DASH,
+      shadowBlur:this.shadowBlur,shadowColor:this.shadowColor,shadowOffsetX:this.shadowOffsetX,shadowOffsetY:this.shadowOffsetY,
+      globalCompositeOperation:this.globalCompositeOperation,font:this.font,
+      textAlign:this.textAlign,textBaseline:this.textBaseline,
+      imageSmoothingEnabled:this.imageSmoothingEnabled,imageSmoothingQuality:this.imageSmoothingQuality,
+    });
+  }
+  restore():void{
+    const s=this.stack.pop();if(!s)return;
+    this.clipState=s.clipState;this.matrix=s.matrix;
+    this.fillStyle=s.fillStyle;this.strokeStyle=s.strokeStyle;this.globalAlpha=s.globalAlpha;
+    this.lineWidth=s.lineWidth;this.lineJoin=s.lineJoin;this.lineCap=s.lineCap;this.miterLimit=s.miterLimit;
+    this.lineDashOffset=s.lineDashOffset;this.dash=s.dash;
+    this.shadowBlur=s.shadowBlur;this.shadowColor=s.shadowColor;this.shadowOffsetX=s.shadowOffsetX;this.shadowOffsetY=s.shadowOffsetY;
+    this.globalCompositeOperation=s.globalCompositeOperation;this.font=s.font;
+    this.textAlign=s.textAlign;this.textBaseline=s.textBaseline;
+    this.imageSmoothingEnabled=s.imageSmoothingEnabled;this.imageSmoothingQuality=s.imageSmoothingQuality;
+  }
+  getTransform():DOMMatrix{const m=this.matrix;return new DOMMatrix([m.a,m.b,m.c,m.d,m.e,m.f]);}
+  setTransform(a:number,b:number,c:number,d:number,e:number,f:number):void{this.matrix={a,b,c,d,e,f};}
+  translate(x:number,y:number):void{const m=this.matrix;m.e+=m.a*x+m.c*y;m.f+=m.b*x+m.d*y;}
+  rotate(r:number):void{
+    const m=this.matrix,c=Math.cos(r),s=Math.sin(r),a=m.a,b=m.b,cc=m.c,d=m.d;
+    m.a=a*c+cc*s;m.b=b*c+d*s;m.c=cc*c-a*s;m.d=d*c-b*s;
+  }
+  scale(x:number,y:number):void{const m=this.matrix;m.a*=x;m.b*=x;m.c*=y;m.d*=y;}
+  setLineDash(values:number[]):void{this.dash=values.length===0?EMPTY_DASH:values.length%2?[...values,...values]:[...values];}
+  getLineDash():number[]{return this.dash.length?[...this.dash]:[];}
+  beginPath():void{this.paths=[];}
+  private point(x:number,y:number):Point{const m=this.matrix;return{x:m.a*x+m.c*y+m.e,y:m.b*x+m.d*y+m.f};}
+  private last():Subpath|undefined{return this.paths.at(-1);}
+  moveTo(x:number,y:number):void{this.paths.push({points:[this.point(x,y)],closed:false});}
+  lineTo(x:number,y:number):void{const l=this.last();if(!l)this.moveTo(x,y);else l.points.push(this.point(x,y));}
+  closePath():void{const l=this.last();if(l)l.closed=true;}
+  rect(x:number,y:number,w:number,h:number):void{this.moveTo(x,y);this.lineTo(x+w,y);this.lineTo(x+w,y+h);this.lineTo(x,y+h);this.closePath();}
+  arc(x:number,y:number,r:number,start:number,end:number,ccw=false):void{this.ellipse(x,y,r,r,0,start,end,ccw);}
+  ellipse(x:number,y:number,rx:number,ry:number,rotation:number,start:number,end:number,ccw=false):void{
     if(![x,y,rx,ry,rotation,start,end].every(Number.isFinite))return;
     if(rx<0||ry<0)throw new UnsupportedPaint('ellipse radius');
     let delta=end-start;
@@ -86,62 +136,67 @@ export class GpuPaintContext{
       this.lineTo(x+dx*c-dy*s,y+dx*s+dy*c);
     }
   }
-  quadraticCurveTo(cx:number,cy:number,x:number,y:number){
+  quadraticCurveTo(cx:number,cy:number,x:number,y:number):void{
     const p=this.last()?.points.at(-1);if(!p){this.moveTo(x,y);return;}
-    const c=this.point(cx,cy),e=this.point(x,y);
-    for(let i=1;i<=16;i++){const t=i/16,u=1-t;this.last()!.points.push({x:u*u*p.x+2*u*t*c.x+t*t*e.x,y:u*u*p.y+2*u*t*c.y+t*t*e.y});}
+    const c=this.point(cx,cy),e=this.point(x,y),pts=this.last()!.points;
+    for(let i=1;i<=16;i++){const t=i/16,u=1-t;pts.push({x:u*u*p.x+2*u*t*c.x+t*t*e.x,y:u*u*p.y+2*u*t*c.y+t*t*e.y});}
   }
-  bezierCurveTo(x1:number,y1:number,x2:number,y2:number,x:number,y:number){
+  bezierCurveTo(x1:number,y1:number,x2:number,y2:number,x:number,y:number):void{
     const p=this.last()?.points.at(-1);if(!p){this.moveTo(x,y);return;}
-    const a=this.point(x1,y1),b=this.point(x2,y2),e=this.point(x,y);
-    for(let i=1;i<=24;i++){const t=i/24,u=1-t;this.last()!.points.push({x:u*u*u*p.x+3*u*u*t*a.x+3*u*t*t*b.x+t*t*t*e.x,y:u*u*u*p.y+3*u*u*t*a.y+3*u*t*t*b.y+t*t*t*e.y});}
+    const a=this.point(x1,y1),b=this.point(x2,y2),e=this.point(x,y),pts=this.last()!.points;
+    for(let i=1;i<=24;i++){const t=i/24,u=1-t;pts.push({x:u*u*u*p.x+3*u*u*t*a.x+3*u*t*t*b.x+t*t*t*e.x,y:u*u*u*p.y+3*u*u*t*a.y+3*u*t*t*b.y+t*t*t*e.y});}
   }
-  clip(rule?:string){
+  clip(rule?:string):void{
     if(rule==='evenodd'||typeof rule==='object'||this.paths.length!==1)throw new UnsupportedPaint('complex clip');
     const p=cleanPolygon(this.paths[0].points);
     if(!isConvexPolygon(p))throw new UnsupportedPaint('nonconvex clip');
-    this.state.clip=this.state.clip?intersectPolygon(p,this.state.clip):p;
+    this.clipState=this.clipState?intersectPolygon(p,this.clipState):p;
   }
   private emit(command:PaintCommand):void{
-    if(this.state.clip&&this.state.clip.length<3)return;
-    this.commands.push({...command,clip:command.clip??this.state.clip});
+    if(this.clipState&&this.clipState.length<3)return;
+    this.commands.push({...command,clip:command.clip??this.clipState});
   }
   private gradientPath(path:Subpath,gradient:PaintGradient):void{
-    const m=this.state.matrix;
+    const m=this.matrix;
     if(sameMatrix(m)!==gradient.matrix)throw new UnsupportedPaint('gradient transform');
-    const points=cleanPolygon(path.points),clip=this.state.clip?intersectPolygon(points,this.state.clip):points;
+    const points=cleanPolygon(path.points),clip=this.clipState?intersectPolygon(points,this.clipState):points;
     if(clip.length<3)return;
-    const inverse=m.inverse(),local=points.map(p=>inverse.transformPoint(p));
-    const x=Math.min(...local.map(p=>p.x)),y=Math.min(...local.map(p=>p.y));
-    const w=Math.max(...local.map(p=>p.x))-x,h=Math.max(...local.map(p=>p.y))-y;
+    const det=m.a*m.d-m.b*m.c;
+    if(!det)throw new UnsupportedPaint('gradient transform');
+    let x=Infinity,y=Infinity,maxX=-Infinity,maxY=-Infinity;
+    for(const p of points){
+      const dx=p.x-m.e,dy=p.y-m.f,lx=(m.d*dx-m.c*dy)/det,ly=(m.a*dy-m.b*dx)/det;
+      if(lx<x)x=lx;if(lx>maxX)maxX=lx;if(ly<y)y=ly;if(ly>maxY)maxY=ly;
+    }
+    const w=maxX-x,h=maxY-y;
     if(w<=0||h<=0)return;
     this.emit({kind:'gradient',gradient,rect:{x,y,w,h},...this.imagePlacement(x,y,w,h),clip});
   }
   arcTo(){throw new UnsupportedPaint('arcTo');}
-  fillText(text:string,x:number,y:number,maxWidth?:number){this.text(false,text,x,y,maxWidth);}
-  strokeText(text:string,x:number,y:number,maxWidth?:number){this.text(true,text,x,y,maxWidth);}
+  fillText(text:string,x:number,y:number,maxWidth?:number):void{this.text(false,text,x,y,maxWidth);}
+  strokeText(text:string,x:number,y:number,maxWidth?:number):void{this.text(true,text,x,y,maxWidth);}
   private text(stroke:boolean,text:string,x:number,y:number,maxWidth?:number):void{
-    const s=this.state,style=stroke?s.strokeStyle:s.fillStyle;
-    if(style instanceof PaintGradient||s.globalCompositeOperation!=='source-over')throw new UnsupportedPaint('text style');
+    const style=stroke?this.strokeStyle:this.fillStyle;
+    if(style instanceof PaintGradient||this.globalCompositeOperation!=='source-over')throw new UnsupportedPaint('text style');
     const placement=this.imagePlacement(x,y,1,1);
-    this.emit({kind:'text',text:String(text),color:style,stroke,font:s.font,align:s.textAlign,baseline:s.textBaseline,lineWidth:s.lineWidth,shadowColor:s.shadowColor,shadowBlur:s.shadowBlur,shadowOffsetX:s.shadowOffsetX,shadowOffsetY:s.shadowOffsetY,maxWidth,...placement});
+    this.emit({kind:'text',text:String(text),color:style,stroke,font:this.font,align:this.textAlign,baseline:this.textBaseline,lineWidth:this.lineWidth,shadowColor:this.shadowColor,shadowBlur:this.shadowBlur,shadowOffsetX:this.shadowOffsetX,shadowOffsetY:this.shadowOffsetY,maxWidth,...placement});
   }
   clearRect(){throw new UnsupportedPaint('clear');}
-  measureText(text:string){const c=scratchContext();c.font=this.state.font;return c.measureText(text);}
-  createLinearGradient(...args:number[]){return new PaintGradient('linear',args,sameMatrix(this.state.matrix));}
-  createRadialGradient(...args:number[]){return new PaintGradient('radial',args,sameMatrix(this.state.matrix));}
-  private check(){
-    if(this.state.globalCompositeOperation!=='source-over'||this.state.shadowBlur||this.state.shadowOffsetX||this.state.shadowOffsetY)throw new UnsupportedPaint('blend or shadow');
+  measureText(text:string){const c=scratchContext();c.font=this.font;return c.measureText(text);}
+  createLinearGradient(...args:number[]){return new PaintGradient('linear',args,sameMatrix(this.matrix));}
+  createRadialGradient(...args:number[]){return new PaintGradient('radial',args,sameMatrix(this.matrix));}
+  private check():void{
+    if(this.globalCompositeOperation!=='source-over'||this.shadowBlur||this.shadowOffsetX||this.shadowOffsetY)throw new UnsupportedPaint('blend or shadow');
   }
-  private vector(kind:'fill'|'stroke',path:Subpath,style:Style){
+  private vector(kind:'fill'|'stroke',path:Subpath,style:Style):void{
     this.check();if(path.points.length<2)return;
     if(style instanceof PaintGradient&&kind==='fill'){this.gradientPath(path,style);return;}
-    const c=colorOf(style),alpha=c.alpha*this.state.globalAlpha;if(alpha<=0)return;
-    const m=this.state.matrix,width=this.state.lineWidth*Math.max(Math.hypot(m.a,m.b),Math.hypot(m.c,m.d));
-    if(kind==='stroke'&&this.state.dash.some(d=>d>0)){
+    const c=colorOf(style),alpha=c.alpha*this.globalAlpha;if(alpha<=0)return;
+    const m=this.matrix,width=this.lineWidth*Math.max(Math.hypot(m.a,m.b),Math.hypot(m.c,m.d));
+    if(kind==='stroke'&&this.dash.some(d=>d>0)){
       // Preserve dash cadence using transformed segment lengths.
-      const scale=Math.hypot(m.a,m.b),dash=this.state.dash.map(d=> Math.max(.001,d*scale));let i=0,remaining=dash[0],on=true;
-      const cycle=dash.reduce((a,b)=>a+b,0),offset=((this.state.lineDashOffset*scale%cycle)+cycle)%cycle;
+      const scale=Math.hypot(m.a,m.b),dash=this.dash.map(d=>Math.max(.001,d*scale));let i=0,remaining=dash[0],on=true;
+      const cycle=dash.reduce((a,b)=>a+b,0),offset=((this.lineDashOffset*scale%cycle)+cycle)%cycle;
       let skip=offset;
       while(skip>remaining){skip-=remaining;i=(i+1)%dash.length;remaining=dash[i];on=i%2===0;}remaining-=skip;
       const pts=path.closed?[...path.points,path.points[0]]:path.points;
@@ -154,26 +209,26 @@ export class GpuPaintContext{
       }
     }else this.emit({kind,points:path.points.slice(),closed:kind==='fill'||path.closed,color:c.color,alpha,width});
   }
-  fill(rule?:string){
+  fill(rule?:string):void{
     if(typeof rule==='object'||rule==='evenodd'||this.paths.length>1)throw new UnsupportedPaint('complex fill');
-    for(const p of this.paths)this.vector('fill',p,this.state.fillStyle);
+    for(const p of this.paths)this.vector('fill',p,this.fillStyle);
   }
-  stroke(path?:Path2D){if(path)throw new UnsupportedPaint('path2d');for(const p of this.paths)this.vector('stroke',p,this.state.strokeStyle);}
+  stroke(path?:Path2D):void{if(path)throw new UnsupportedPaint('path2d');for(const p of this.paths)this.vector('stroke',p,this.strokeStyle);}
   private rectangle(x:number,y:number,w:number,h:number):Subpath{return{points:[this.point(x,y),this.point(x+w,y),this.point(x+w,y+h),this.point(x,y+h)],closed:true};}
   private imagePlacement(x:number,y:number,w:number,h:number){
-    const m=this.state.matrix,sx=Math.hypot(m.a,m.b),sy=Math.hypot(m.c,m.d);
+    const m=this.matrix,sx=Math.hypot(m.a,m.b),sy=Math.hypot(m.c,m.d);
     if(m.a*m.d-m.b*m.c<=0||Math.abs(m.a*m.c+m.b*m.d)>1e-6||w<0||h<0)throw new UnsupportedPaint('image affine');
-    const pos=this.point(x,y);return{x:pos.x,y:pos.y,w:w*sx,h:h*sy,angle:Math.atan2(m.b,m.a),alpha:this.state.globalAlpha};
+    const pos=this.point(x,y);return{x:pos.x,y:pos.y,w:w*sx,h:h*sy,angle:Math.atan2(m.b,m.a),alpha:this.globalAlpha};
   }
-  fillRect(x:number,y:number,w:number,h:number){
-    if(this.state.fillStyle instanceof PaintGradient){
+  fillRect(x:number,y:number,w:number,h:number):void{
+    if(this.fillStyle instanceof PaintGradient){
       this.check();
-      if(sameMatrix(this.state.matrix)!==this.state.fillStyle.matrix||w<=0||h<=0)throw new UnsupportedPaint('gradient transform');
-      this.emit({kind:'gradient',gradient:this.state.fillStyle,rect:{x,y,w,h},...this.imagePlacement(x,y,w,h)});
-    }else this.vector('fill',this.rectangle(x,y,w,h),this.state.fillStyle);
+      if(sameMatrix(this.matrix)!==this.fillStyle.matrix||w<=0||h<=0)throw new UnsupportedPaint('gradient transform');
+      this.emit({kind:'gradient',gradient:this.fillStyle,rect:{x,y,w,h},...this.imagePlacement(x,y,w,h)});
+    }else this.vector('fill',this.rectangle(x,y,w,h),this.fillStyle);
   }
-  strokeRect(x:number,y:number,w:number,h:number){this.vector('stroke',this.rectangle(x,y,w,h),this.state.strokeStyle);}
-  drawImage(source:CanvasImageSource,...a:number[]){
+  strokeRect(x:number,y:number,w:number,h:number):void{this.vector('stroke',this.rectangle(x,y,w,h),this.strokeStyle);}
+  drawImage(source:CanvasImageSource,...a:number[]):void{
     this.check();
     const image=source as HTMLImageElement,w=image.naturalWidth||image.width,h=image.naturalHeight||image.height;
     let crop:{x:number;y:number;w:number;h:number}|undefined,x:number,y:number,dw:number,dh:number;

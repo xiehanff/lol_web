@@ -73,3 +73,46 @@ test('catch-up ticks retain events; slow viewer loses only disposable state, not
  a.bufferedAmount=SOCKET_BUFFER_LIMIT;room.step(DT);assert.equal(a.terminated,true);
  assert.equal(b.sent.at(-1).type,'snapshot');
 });
+
+test('fixed clock nextDelayMs targets exact next tick deadline',()=>{
+ const clock=new FixedTickClock(1000/30,100);
+ assert.equal(clock.nextDelayMs(100),34);
+ assert.equal(clock.nextDelayMs(115),19);
+ assert.equal(clock.nextDelayMs(140),1);
+ clock.advance(140);
+ assert.ok(clock.nextDelayMs(140)>=26&&clock.nextDelayMs(140)<=28);
+});
+
+test('remote player snapshot trims inactive geometry and summoner details while preserving self and active auras',()=>{
+ const room=new GameRoom(),a=socket(),b=socket();
+ const ai=room.handleConnect(a as unknown as WebSocket),bi=room.handleConnect(b as unknown as WebSocket);
+ room.handleMessage(ai,JSON.stringify({type:'join',username:'a',championId:'lux',team:'blue',summoners:['flash','ghost']}));
+ room.handleMessage(bi,JSON.stringify({type:'join',username:'b',championId:'vayne',team:'red',summoners:['flash','barrier']}));
+ const ap=room.players.get(ai)!,bp=room.players.get(bi)!;
+ ap.x=3000;ap.y=500;bp.x=3100;bp.y=500;
+ room.step(DT);
+ const snapA=a.sent.at(-1),snapB=b.sent.at(-1);
+ const selfB=snapB.players.find((p:any)=>p.id===bi);
+ const remoteA=snapB.players.find((p:any)=>p.id===ai);
+ assert.ok(selfB.summonerSpells?.D.description.length>0);
+ assert.ok(selfB.skills.Q.geometry!==undefined);
+ assert.equal(remoteA.summonerSpells,undefined);
+ assert.equal(remoteA.skills.Q.geometry,undefined);
+ assert.equal(remoteA.skills.W.geometry,undefined);
+ // Activate ghost on A: remote viewer B must still receive active aura flag
+ ap.summonerState['F:ghost']=5;
+ room.step(DT);
+ const remoteAGhost=b.sent.at(-1).players.find((p:any)=>p.id===ai);
+ assert.equal(remoteAGhost.summonerSpells?.F.id,'ghost');
+ assert.equal(remoteAGhost.summonerSpells?.F.active,true);
+ assert.equal(remoteAGhost.summonerSpells?.F.description,'');
+ // A-key attack_move with no acquired target exposes prediction.target
+ bp.x=4500;
+ room.handleMessage(ai,JSON.stringify({type:'attack_move',x:3800,y:500}));
+ room.step(DT);
+ assert.ok(a.sent.at(-1).prediction.target!==null);
+ // Once an enemy is within acquisition range, attack_move drops prediction.target
+ bp.x=3100;
+ room.step(DT);
+ assert.equal(a.sent.at(-1).prediction.target,null);
+});

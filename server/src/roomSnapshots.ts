@@ -5,9 +5,10 @@ import {castBlocksWalking,preservesWalkOnCast} from './castMobility.js';
 import {respawnSeconds} from './respawnSchedule.js';
 import {visibleEffectsForTeam} from './effectVisibility.js';
 import {BRAUM_PASSIVE_MAX_STACKS,braumStacksFor} from './braumPassive.js';
-import {canSendSnapshot,sendPacket} from './socketDelivery.js';
+import {canSendSnapshot,sendPacket,sendRawPacket} from './socketDelivery.js';
 import {hasLeeQMark} from './leesinSkills.js';
-import {summonerSnapshot,hasSummonerMark} from './summonerSpells.js';
+import {remoteSummonerSnapshot,summonerSnapshot,hasSummonerMark} from './summonerSpells.js';
+import {cachedScoreboardJson,remotePlayerSnapshot} from './snapshotSerialize.js';
 import { WebSocket } from 'ws';
 import {buildStatuses} from './statusState.js';
 import {
@@ -33,7 +34,7 @@ import {
   RELIC_PICKUP_RADIUS
 } from './constants.js';
 import type {
-  SnapshotMessage, SnapshotMinion,
+  SnapshotMinion,
   SnapshotPlayer,
   SnapshotSkillState
 } from './protocol.js';
@@ -145,6 +146,7 @@ export function broadcastSnapshots(ctx: GameRoom): void {
         Array.from(m.viWStacksBy.entries()).map(([k, v]) => [k, v.count])
       ),
     }));
+    const minionBaseJson=minionsSnap.map(m=>JSON.stringify(m));
 
     const relicsSnap = ctx.relics.map((r) => ({
       id: r.id,
@@ -169,13 +171,24 @@ export function broadcastSnapshots(ctx: GameRoom): void {
       level:p.level,kills:p.kills,deaths:p.deaths,assists:p.assists,turretKills:p.turretKills,turretAssists:p.turretAssists,
       growthPoints:growthPoints(p),cs:p.cs,cannonCs:p.cannonCs,damageDealt:Math.round(p.damageDealt),
     }));
+    const scoreboardKey=scoreboard.map(r=>`${r.id}:${r.username}:${r.championId}:${r.team}:${r.level}:${r.kills}:${r.deaths}:${r.assists}:${r.turretKills}:${r.turretAssists}:${r.growthPoints}:${r.cs}:${r.cannonCs}:${r.damageDealt}`).join('|');
+    const scoreboardJson=cachedScoreboardJson(ctx,scoreboard,scoreboardKey);
+    const structuresJson=JSON.stringify(structuresSnap);
+    const relicsJson=JSON.stringify(relicsSnap);
     const playersNeeded = Math.max(1, Math.ceil(joinedPlayers.filter(p=>!p.trainingDummy&&p.ws.readyState===WebSocket.OPEN).length / 2));
     const effectsByTeam = {blue:visibleEffectsForTeam(ctx,'blue'),red:visibleEffectsForTeam(ctx,'red')};
     const abilitiesByTeam={blue:abilitySnapshot(ctx,'blue'),red:abilitySnapshot(ctx,'red')};
+    const projectilesJsonByTeam={
+      blue:JSON.stringify([...projectilesByTeam.blue,...abilitiesByTeam.blue.projectiles]),
+      red:JSON.stringify([...projectilesByTeam.red,...abilitiesByTeam.red.projectiles]),
+    };
+    const zonesJsonByTeam={blue:JSON.stringify(abilitiesByTeam.blue.zones),red:JSON.stringify(abilitiesByTeam.red.zones)};
+    const effectsJsonByTeam={blue:JSON.stringify(effectsByTeam.blue),red:JSON.stringify(effectsByTeam.red)};
     const teamRoster={blue:joinedPlayers.filter(p=>p.alive&&p.team==='blue'),red:joinedPlayers.filter(p=>p.alive&&p.team==='red')};
-    // The base DTO contains no viewer-only state. Visibility/marks/stack counts
-    // are composed for each recipient after the visibility check.
-    const basePlayers=new Map<string,SnapshotPlayer>();
+    // Build each player's full DTO once for self-view, and a trimmed JSON
+    // representation once for remote viewers without private marks/stacks.
+    const fullPlayers=new Map<string,SnapshotPlayer>();
+    const remotePlayers=new Map<string,{dto:SnapshotPlayer;json:string}>();
 
     for (const viewer of ctx.players.values()) {
       if (!viewer.joined||viewer.ws.readyState !== WebSocket.OPEN) continue;
@@ -188,7 +201,6 @@ export function broadcastSnapshots(ctx: GameRoom): void {
         continue;
       }
       const viewerTeam = viewer.team;
-      const abilities=abilitiesByTeam[viewerTeam];
       const teamPlayers=teamRoster[viewerTeam];
       const unsentEnds=pendingProjectileEnds(ctx,viewer.ws,ends);
       const visibleEnds=unsentEnds.map(pr=>projectileForTeam(pr,viewerTeam,ended));
@@ -200,14 +212,15 @@ export function broadcastSnapshots(ctx: GameRoom): void {
         const list=[...kinds],braumStacks=braumStacksFor(target,viewerTeam,ctx.time);
         return {...(list.length?{heroMark:list[0],heroMarks:list}:{}),...(braumStacks?{braumStacks,braumMaxStacks:BRAUM_PASSIVE_MAX_STACKS}:{})};};
 
-      const visiblePlayers: SnapshotPlayer[] = [];
+      const visiblePlayersJson: string[] = [];
       for (const p of joinedPlayers) {
         // Respect Vayne R+Q invisibility & bush stealth strictly on the server!
         const visible = ctx.matchState==='ended' || p.id === viewer.id || ctx.isEnemyVisibleToTeam(p, viewerTeam,true);
         if (!visible && p.alive) continue;
-        const decorate=(base:SnapshotPlayer):SnapshotPlayer=>({...base,...marked(p.id),vayneWStacks:p.vayneWStacksBy.get(viewer.id)??0,viWStacks:p.viWStacksBy.get(viewer.id)?.count??0});
-        const cached=basePlayers.get(p.id);if(cached){visiblePlayers.push(decorate(cached));continue;}
-
+        const isSelf=p.id===viewer.id;
+        let full=fullPlayers.get(p.id);
+        let remote=remotePlayers.get(p.id);
+        if(!full){
         const extraPassive=heroKitFor(p.championId)?.passive?.(p);
         const passiveMaxCd =
           p.championId === 'malphite'
@@ -222,7 +235,7 @@ export function broadcastSnapshots(ctx: GameRoom): void {
               ? p.viPassiveCd
               : 0;
 
-        const base:SnapshotPlayer={
+        full={
           id: p.id, trainingDummy:!!p.trainingDummy,
           username: p.username,
           championId: p.championId,
@@ -335,37 +348,40 @@ export function broadcastSnapshots(ctx: GameRoom): void {
             Array.from(p.viWStacksBy.entries()).map(([k, v]) => [k, v.count])
           ),
         };
-        basePlayers.set(p.id,base);visiblePlayers.push(decorate(base));
+        fullPlayers.set(p.id,full);
+        const dto=remotePlayerSnapshot(full,p.trainingDummy?undefined:remoteSummonerSnapshot(p));
+        remote={dto,json:JSON.stringify(dto)};
+        remotePlayers.set(p.id,remote);
+        }
+        const marks=marked(p.id);
+        const vw=p.vayneWStacksBy.get(viewer.id)??0;
+        const viw=p.viWStacksBy.get(viewer.id)?.count??0;
+        if(isSelf){
+          visiblePlayersJson.push(JSON.stringify({...full,...marks,vayneWStacks:vw,viWStacks:viw}));
+        }else if(!marks.heroMark&&!marks.braumStacks&&vw===0&&viw===0){
+          visiblePlayersJson.push(remote!.json);
+        }else{
+          visiblePlayersJson.push(JSON.stringify({...remote!.dto,...marks,vayneWStacks:vw,viWStacks:viw}));
+        }
       }
 
-      const snap: SnapshotMessage = {
-        type: 'snapshot',
-        inputAck:ctx.inputs.ack(viewer.id),
-        prediction:{
-          allowed:ctx.matchState==='playing'&&viewer.alive&&!viewer.dash&&!viewer.knockback&&!viewer.charm&&viewer.ccHardRemaining<=0&&viewer.rootRemaining<=0&&
-            !castBlocksWalking(viewer)&&heroKitFor(viewer.championId)?.canMove?.(viewer)!==false&&
-            heroKitFor(viewer.championId)?.canReceiveOrders?.(viewer)!==false,
-          target:!viewer.attackTargetId&&!viewer.attackMoveTarget&&!viewer.pendingCast&&viewer.moveTarget?{...viewer.moveTarget}:null,
-        },
-        training:viewer.devTraining?{...viewer.devTraining,dummies:joinedPlayers.filter(p=>p.trainingDummy?.ownerId===viewer.id).length}:undefined,
-        tick: ctx.tick,
-        time: Number(ctx.time.toFixed(1)),
-        matchState: ctx.matchState,
-        winner: ctx.winner,
-        blueKills: ctx.blueKills,
-        redKills: ctx.redKills,
-        rematchVotes: ctx.rematchVotes.size,
-        playersNeeded,
-        players: visiblePlayers,
-        scoreboard,
-        minions: minionsSnap.map(m=>{const live=ctx.minions.get(m.id);return {...m,...marked(m.id),...(live&&isMinionExecutable(viewer,live)?{lastHit:true}:{})};}),
-        structures: structuresSnap,
-        projectiles: [...projectilesByTeam[viewerTeam],...abilities.projectiles],
-        ...(visibleEnds.length?{projectileEnds:visibleEnds}:{}),
-        zones:abilities.zones,
-        relics: relicsSnap,
-        effects: effectsByTeam[viewerTeam],
+      const minionsJson=minionsSnap.map((m,i)=>{
+        const live=ctx.minions.get(m.id);
+        const marks=marked(m.id);
+        const exec=!!live&&isMinionExecutable(viewer,live);
+        if(!marks.heroMark&&!marks.braumStacks&&!exec)return minionBaseJson[i];
+        return JSON.stringify({...m,...marks,...(exec?{lastHit:true}:{})});
+      });
+
+      const prediction={
+        allowed:ctx.matchState==='playing'&&viewer.alive&&!viewer.dash&&!viewer.knockback&&!viewer.charm&&viewer.ccHardRemaining<=0&&viewer.rootRemaining<=0&&
+          !castBlocksWalking(viewer)&&heroKitFor(viewer.championId)?.canMove?.(viewer)!==false&&
+          heroKitFor(viewer.championId)?.canReceiveOrders?.(viewer)!==false,
+        target:!viewer.attackTargetId&&!viewer.pendingCast&&viewer.moveTarget?{...viewer.moveTarget}:null,
       };
-      if(ctx.sendJson(viewer.ws,snap))markProjectileEndsSent(ctx,viewer.ws,unsentEnds);
+      const trainingPart=viewer.devTraining?`,"training":${JSON.stringify({...viewer.devTraining,dummies:joinedPlayers.filter(p=>p.trainingDummy?.ownerId===viewer.id).length})}`:'';
+      const endsPart=visibleEnds.length?`,"projectileEnds":${JSON.stringify(visibleEnds)}`:'';
+      const json=`{"type":"snapshot","inputAck":${ctx.inputs.ack(viewer.id)},"prediction":${JSON.stringify(prediction)}${trainingPart},"tick":${ctx.tick},"time":${Number(ctx.time.toFixed(1))},"matchState":${JSON.stringify(ctx.matchState)},"winner":${JSON.stringify(ctx.winner)},"blueKills":${ctx.blueKills},"redKills":${ctx.redKills},"rematchVotes":${ctx.rematchVotes.size},"playersNeeded":${playersNeeded},"players":[${visiblePlayersJson.join(',')}],"scoreboard":${scoreboardJson},"minions":[${minionsJson.join(',')}],"structures":${structuresJson},"projectiles":${projectilesJsonByTeam[viewerTeam]}${endsPart},"zones":${zonesJsonByTeam[viewerTeam]},"relics":${relicsJson},"effects":${effectsJsonByTeam[viewerTeam]}}`;
+      if(sendRawPacket(viewer.ws,json,'snapshot'))markProjectileEndsSent(ctx,viewer.ws,unsentEnds);
     }
   }

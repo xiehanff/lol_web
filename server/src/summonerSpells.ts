@@ -170,6 +170,17 @@ export function castSummoner(room:GameRoomContext,p:PlayerEntity,slot:SummonerSl
   }
 }
 
+export function remoteSummonerSnapshot(p:PlayerEntity):Record<SummonerSlot,SummonerState>|undefined{
+  if(!p.alive)return undefined;
+  const make=(slot:SummonerSlot):SummonerState=>{
+    const id=p.summoners[slotIndex(slot)];
+    const active=(id==='ghost'||id==='barrier')&&state(p,slot,id)>0;
+    return {id,name:'',description:'',cd:0,maxCd:0,...(active?{active:true}:{})};
+  };
+  const D=make('D'),F=make('F');
+  return D.active||F.active?{D,F}:undefined;
+}
+
 export function summonerSnapshot(p:PlayerEntity):Record<SummonerSlot,SummonerState>{
   const snapshot=(slot:SummonerSlot):SummonerState=>{
     const id=p.summoners[slotIndex(slot)],spec=config[id];

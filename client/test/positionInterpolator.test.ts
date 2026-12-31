@@ -130,3 +130,12 @@ test('fast projectiles stay monotonic under 4-tick jitter without triggering fal
  assert.ok(shown.every((x,i)=>i===0||x>=shown[i-1]-1e-8),JSON.stringify(shown));
  assert.equal(shown.at(-1),400);
 });
+
+test('125ms periodic bursts keep interpolation delay near maximum instead of collapsing',()=>{
+ const buffer=new PositionInterpolator();let tick=0;
+ for(let burst=0;burst<30;burst++){
+  const at=burst*125;
+  for(let b=0;b<4;b++){tick++;buffer.push(tick,frame(1000+tick*6),at);}
+ }
+ assert.ok(buffer.targetDelayTicks>=3.5,`expected delay near 4 ticks, got ${buffer.targetDelayTicks}`);
+});

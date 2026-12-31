@@ -71,6 +71,7 @@ export class GameRoom implements GameRoomContext {
   networkMetrics(){return {simulation:this.tickMetrics.summary(),snapshot:this.frameMetrics.summary(),callback:this.callbackMetrics.summary(),droppedMs:Math.round(this.clock?.droppedMs??0)};}
   takeNetworkWindow(){return {simulation:this.tickMetrics.takeWindow(),snapshot:this.frameMetrics.takeWindow(),callback:this.callbackMetrics.takeWindow(),droppedMs:Math.round(this.clock?.droppedMs??0),scheduler:this.clock?.takeWindow()??{maxWakeGapMs:0,catchupBatches:0,maxWakeAtMs:0}};}
   private loopTimer: NodeJS.Timeout | null = null;
+  private running = false;
 
   constructor(readonly devToolsEnabled=false,private readonly log?:DiagnosticSink,private readonly roomId?:string) {
     this.resetWorld();
@@ -78,21 +79,31 @@ export class GameRoom implements GameRoomContext {
 
   start(): void {
     if (this.loopTimer) return;
+    this.running=true;
     this.clock=new FixedTickClock(1000/TICK_RATE,performance.now());
-    this.loopTimer=setInterval(()=>{
-      const steps=this.clock!.advance(performance.now());
-      if(!steps)return;
-      const callbackBegin=performance.now();
-      for(let i=0;i<steps;i++){
-        const begin=performance.now();this.step(DT,false);this.tickMetrics.record(performance.now()-begin);
-      }
-      const begin=performance.now();this.broadcastSnapshots();this.effects=[];this.frameMetrics.record(performance.now()-begin);this.callbackMetrics.record(performance.now()-callbackBegin);
-    },Math.floor(1000/TICK_RATE/2));
+    const schedule=()=>{
+      if(!this.running||!this.clock)return;
+      this.loopTimer=setTimeout(()=>{
+        this.loopTimer=null;
+        if(!this.running||!this.clock)return;
+        const steps=this.clock.advance(performance.now());
+        if(steps){
+          const callbackBegin=performance.now();
+          for(let i=0;i<steps;i++){
+            const begin=performance.now();this.step(DT,false);this.tickMetrics.record(performance.now()-begin);
+          }
+          const begin=performance.now();this.broadcastSnapshots();this.effects=[];this.frameMetrics.record(performance.now()-begin);this.callbackMetrics.record(performance.now()-callbackBegin);
+        }
+        schedule();
+      },this.clock.nextDelayMs(performance.now()));
+    };
+    schedule();
   }
 
   stop(): void {
+    this.running=false;
     if (this.loopTimer) {
-      clearInterval(this.loopTimer);
+      clearTimeout(this.loopTimer);
       this.loopTimer = null;
     }
   }

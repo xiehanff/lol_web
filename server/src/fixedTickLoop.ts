@@ -19,6 +19,10 @@ export class FixedTickClock {
     if(steps>1)this.catchupBatches++;
     return steps;
   }
+  nextDelayMs(now:number):number{
+    const pending=this.debt+Math.max(0,now-this.previous);
+    return Math.max(1,Math.ceil(this.stepMs-pending));
+  }
   takeWindow(){const result={maxWakeGapMs:Number(this.maxWakeGapMs.toFixed(2)),catchupBatches:this.catchupBatches,maxWakeAtMs:this.maxWakeAtMs};this.maxWakeGapMs=this.maxWakeAtMs=0;this.catchupBatches=0;return result;}
 }
 export class TickMetrics {

@@ -66,12 +66,21 @@ export class NativeSpriteAtlas{
   private allEntries():[CanvasImageSource,string,Entry][]{
     return [...this.entries].flatMap(([source,group])=>[...group].map<[CanvasImageSource,string,Entry]>(([key,entry])=>[source,key,entry]));
   }
+  evictSource(source:CanvasImageSource):void{
+    const group=this.entries.get(source);
+    if(!group)return;
+    for(const [key,item] of [...group])this.evict(source,key,item);
+  }
   sweep(frame:number):void{
     const now=performance.now();
     if(now<this.nextSweep&&this.bytes<=MAX_GPU_BYTES)return;
     this.nextSweep=now+500;
-    // Wall clock, not render frame count: high-FPS users must not churn the cache.
-    for(const [source,key,entry] of this.allEntries())if(now-entry.usedAt>IDLE_MS)this.evict(source,key,entry);
+    // Idle eviction applies only to transient canvases (gradients/glyphs/badges).
+    // Persistent HTMLImageElement/ImageBitmap hero & unit atlases remain resident
+    // until memory pressure (MAX_GPU_BYTES LRU) or battle reset.
+    for(const [source,key,entry] of this.allEntries()){
+      if(source instanceof HTMLCanvasElement&&now-entry.usedAt>IDLE_MS)this.evict(source,key,entry);
+    }
     if(this.bytes>MAX_GPU_BYTES)for(const [source,key,entry] of this.allEntries().sort((a,b)=>a[2].usedAt-b[2].usedAt)){
       if(this.bytes<=MAX_GPU_BYTES)break;
       if(entry.frame!==frame)this.evict(source,key,entry);

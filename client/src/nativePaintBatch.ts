@@ -10,8 +10,14 @@ type GradientAsset={canvas:HTMLCanvasElement;stamp:number};
 /** One bounded cache for the entire battle, not a per-actor allocation. */
 export class NativePaintResources{
   private readonly gradients=new Map<string,GradientAsset>();
-  readonly texts=new NativeTextCache();
-  clear():void{this.gradients.clear();this.texts.clear();}
+  readonly texts:NativeTextCache;
+  constructor(private readonly onEvict?:(canvas:HTMLCanvasElement)=>void){
+    this.texts=new NativeTextCache(onEvict);
+  }
+  clear():void{
+    if(this.onEvict)for(const v of this.gradients.values())this.onEvict(v.canvas);
+    this.gradients.clear();this.texts.clear();
+  }
   gradient(g:PaintGradient,rect:{x:number;y:number;w:number;h:number},frame:number):HTMLCanvasElement{
     const a=g.args.map((n,i)=>g.kind==='radial'?[0,3].includes(i)?(n-rect.x)/rect.w:[1,4].includes(i)?(n-rect.y)/rect.h:n/Math.max(rect.w,rect.h):i%2===0?(n-rect.x)/rect.w:(n-rect.y)/rect.h);
     const key=JSON.stringify([g.kind,a.map(n=>Math.round(n*1000)/1000),g.stops,Math.round(rect.w/rect.h*1000)/1000]);
@@ -22,7 +28,7 @@ export class NativePaintResources{
     for(const stop of g.stops)gradient.addColorStop(stop.at,stop.color);
     ctx.fillStyle=gradient;ctx.fillRect(rect.x,rect.y,rect.w,rect.h);
     this.gradients.set(key,{canvas,stamp:frame});
-    if(this.gradients.size>80)for(const [k,v] of [...this.gradients].sort((a,b)=>a[1].stamp-b[1].stamp).slice(0,16))if(v.stamp!==frame)this.gradients.delete(k);
+    if(this.gradients.size>80)for(const [k,v] of [...this.gradients].sort((a,b)=>a[1].stamp-b[1].stamp).slice(0,16))if(v.stamp!==frame){this.gradients.delete(k);this.onEvict?.(v.canvas);}
     return canvas;
   }
 }
@@ -43,7 +49,7 @@ export class NativePaintBatch{
   }
   static collect(paint:Painter,width:number,height:number):PaintCommand[]|undefined{
     // All battle painters use world coordinates. Phaser owns the camera.
-    const context=new GpuPaintContext(new DOMMatrix(),width,height);
+    const context=new GpuPaintContext(undefined,width,height);
     try{paint(context.asCanvas());return context.commands;}
     catch(error){if(error instanceof UnsupportedPaint){this.failures[error.message]=(this.failures[error.message]??0)+1;return undefined;}throw error;}
   }

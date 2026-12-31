@@ -53,9 +53,32 @@ export class HudManager {
   private endEl: HTMLDivElement;
   private lastHudUpdate = 0;
   private lastMatchTick=-1;
-  private pointerX = -1;
-  private pointerY = -1;
-  private readonly onPointerMove=(e:PointerEvent)=>{this.pointerX=e.clientX;this.pointerY=e.clientY;};
+  private lastLocalPlayer:SnapshotPlayer|null=null;
+  private lastGameHtml='';
+  private lastScoreboardHtml='';
+  private lastTooltipHtml='';
+  private lastPortraitKey='';
+  private lastPortraitCanvas:HTMLCanvasElement|null=null;
+  private readonly onPointerOver=(e:PointerEvent)=>{
+    const tip=e.target instanceof Element?e.target.closest<HTMLElement>('[data-tip]')?.dataset.tip as ('P'|ActionKey|undefined):undefined;
+    if(!tip||tip===this.hoveredSkill)return;
+    this.hoveredSkill=tip;
+    this.cb.onHoverSkillRange(tip!=='P'?tip:null);
+    if(this.lastLocalPlayer)this.renderTooltip(this.lastLocalPlayer,tip);
+  };
+  private readonly onPointerOut=(e:PointerEvent)=>{
+    if(!this.hoveredSkill)return;
+    const next=e.relatedTarget instanceof Element&&this.gameEl.contains(e.relatedTarget)?e.relatedTarget.closest<HTMLElement>('[data-tip]')?.dataset.tip as ('P'|ActionKey|undefined):undefined;
+    if(next)return;
+    this.clearHover();
+  };
+  private readonly onPointerLeave=()=>this.clearHover();
+  private clearHover():void{
+    if(this.hoveredSkill===null)return;
+    this.hoveredSkill=null;this.lastTooltipHtml='';
+    this.cb.onHoverSkillRange(null);
+    this.tooltipEl.style.display='none';
+  }
 
   constructor(root:HTMLElement,cb:HudCallbacks) {
     this.cb=cb;
@@ -92,11 +115,15 @@ export class HudManager {
       if(target?.id==='btn-rematch')this.cb.onRematch();
       if(target?.id==='btn-end-leave')this.cb.onLeaveRoom();
     });
-    window.addEventListener('pointermove', this.onPointerMove);
+    this.gameEl.addEventListener('pointerover', this.onPointerOver);
+    this.gameEl.addEventListener('pointerout', this.onPointerOut);
+    this.gameEl.addEventListener('pointerleave', this.onPointerLeave);
   }
 
   destroy():void{
-    window.removeEventListener('pointermove', this.onPointerMove);
+    this.gameEl.removeEventListener('pointerover', this.onPointerOver);
+    this.gameEl.removeEventListener('pointerout', this.onPointerOut);
+    this.gameEl.removeEventListener('pointerleave', this.onPointerLeave);
     this.gameEl.remove();this.tooltipEl.remove();this.scoreboardEl.remove();this.endEl.remove();
   }
 
@@ -106,6 +133,8 @@ export class HudManager {
     this.gameEl.style.display='none';this.gameEl.replaceChildren();
     this.tooltipEl.style.display='none';this.scoreboardEl.style.display='none';this.scoreboardEl.replaceChildren();this.endEl.style.display='none';
     this.scoreboardVisible=false;this.helpVisible=false;this.hoveredSkill=null;
+    this.lastLocalPlayer=null;this.lastGameHtml='';this.lastScoreboardHtml='';this.lastTooltipHtml='';
+    this.lastPortraitKey='';this.lastPortraitCanvas=null;
     this.cb.onHoverSkillRange(null);
     this.killFeed=[];this.lastHudUpdate=0;this.lastMatchTick=-1;
     this.notice='';this.noticeUntil=0;
@@ -307,7 +336,8 @@ export class HudManager {
         </div>`
       : '';
 
-    updateHudDom(this.gameEl, `
+    this.lastLocalPlayer = localPlayer;
+    const gameHtml = `
       <div class="top-bar">
         <span class="score-blue">${snap.blueKills}</span>
         <span class="match-time">${timeStr}</span>
@@ -326,12 +356,19 @@ export class HudManager {
       ${renderKillFeed(this.killFeed,now)}
       ${deathHtml}
       ${bottomHtml}
-    `);
+    `;
+    if (gameHtml !== this.lastGameHtml) {
+      this.lastGameHtml = gameHtml;
+      updateHudDom(this.gameEl, gameHtml);
+    }
 
-    // Draw portrait sprite
+    // Draw portrait sprite only when champion, team color, or canvas node changed
     if (localPlayer) {
       const pc = this.gameEl.querySelector<HTMLCanvasElement>('#hud-portrait');
-      if (pc) {
+      const portraitKey = `${localPlayer.championId}:${localPlayer.themeColor.hex}`;
+      if (pc && (pc !== this.lastPortraitCanvas || portraitKey !== this.lastPortraitKey)) {
+        this.lastPortraitCanvas = pc;
+        this.lastPortraitKey = portraitKey;
         const pctx = pc.getContext('2d')!;
         pctx.imageSmoothingEnabled = false;
         pctx.clearRect(0, 0, pc.width, pc.height);
@@ -340,11 +377,8 @@ export class HudManager {
       }
     }
 
-    const hovered = document.elementFromPoint(this.pointerX,this.pointerY)?.closest<HTMLElement>('[data-tip]');
-    this.hoveredSkill = hovered?.dataset.tip as ('P'|ActionKey|undefined) ?? null;
-    this.cb.onHoverSkillRange(this.hoveredSkill && this.hoveredSkill !== 'P' ? this.hoveredSkill : null);
-    if(this.hoveredSkill&&localPlayer)this.renderTooltip(localPlayer,this.hoveredSkill);
-    else this.tooltipEl.style.display='none';
+    if (this.hoveredSkill && localPlayer) this.renderTooltip(localPlayer, this.hoveredSkill);
+    else if (this.tooltipEl.style.display !== 'none') this.tooltipEl.style.display = 'none';
 
     // Scoreboard
     if (this.scoreboardVisible) {
@@ -353,7 +387,7 @@ export class HudManager {
         return b.kills - a.kills;
       });
       this.scoreboardEl.className = 'scoreboard-overlay';
-      this.scoreboardEl.innerHTML = `
+      const sbHtml = `
         <div class="scoreboard-card">
           <div style="display:flex;justify-content:space-between;align-items:center">
             <strong>嚎哭深渊 · 战绩统计</strong>
@@ -385,6 +419,10 @@ export class HudManager {
           </table>
         </div>
       `;
+      if (sbHtml !== this.lastScoreboardHtml) {
+        this.lastScoreboardHtml = sbHtml;
+        this.scoreboardEl.innerHTML = sbHtml;
+      }
     }
 
     // Match End banner
@@ -404,21 +442,22 @@ export class HudManager {
   }
 
   private renderTooltip(p: SnapshotPlayer, key: 'P' | ActionKey): void {
+    let html='';
     if(isSummonerSlot(key)){
-      const st=p.summonerSpells?.[key];if(!st){this.tooltipEl.style.display='none';return;}
-      this.tooltipEl.className='tooltip-box';this.tooltipEl.style.display='block';
-      this.tooltipEl.innerHTML='<div style="color:#fbbf24;font-weight:800;margin-bottom:3px">['+key+'] '+this.escapeHtml(st.name)+'</div><div>'+this.escapeHtml(st.description)+'</div><div style="color:#7dd3fc;font-size:11px">冷却 '+st.maxCd.toFixed(1)+' 秒'+(st.markedCast?' · 再次按键冲向标记目标':'')+'</div>';
-      return;
-    }
-    const sm = this.catalog?.[p.championId]?.skills[key];
-    if(!sm)return;
-    this.tooltipEl.className = 'tooltip-box';
-    this.tooltipEl.style.display = 'block';
-    this.tooltipEl.innerHTML = `
+      const st=p.summonerSpells?.[key];if(!st){this.tooltipEl.style.display='none';this.lastTooltipHtml='';return;}
+      html='<div style="color:#fbbf24;font-weight:800;margin-bottom:3px">['+key+'] '+this.escapeHtml(st.name)+'</div><div>'+this.escapeHtml(st.description)+'</div><div style="color:#7dd3fc;font-size:11px">冷却 '+st.maxCd.toFixed(1)+' 秒'+(st.markedCast?' · 再次按键冲向标记目标':'')+'</div>';
+    }else{
+      const sm = this.catalog?.[p.championId]?.skills[key];
+      if(!sm)return;
+      html=`
       <div style="color:#fbbf24;font-weight:800;margin-bottom:3px">[${key}] ${this.escapeHtml(String(sm.name))}</div>
       <div style="color:#e2e8f0;margin-bottom:4px">${this.escapeHtml(String(sm.details))}</div>
       <div style="color:#7dd3fc;font-size:11px">${this.escapeHtml(String(sm.stats))}</div>
     `;
+    }
+    this.tooltipEl.className='tooltip-box';
+    this.tooltipEl.style.display='block';
+    if(html!==this.lastTooltipHtml){this.lastTooltipHtml=html;this.tooltipEl.innerHTML=html;}
   }
 
   escapeHtml(str: string): string {
