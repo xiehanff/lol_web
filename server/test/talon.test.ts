@@ -392,3 +392,15 @@ test('instant Q still applies the original bleed when its initial hit is shielde
   t.shields=[];updateAbilityRuntime(room,Q.bleedInterval+.01);
   assert.ok(t.hp<hp);assert.equal(room.effects.filter(e=>e.visual==='talon_blood').length,1);
 });
+
+test('Talon narrowed W keeps 300 range and E has strengthened rank-dependent amplification',()=>{
+  const g=getSkillGeometry('talon','W');
+  assert.equal(g?.range,300);assert.equal(g?.halfAngle,24*Math.PI/180);
+  assert.deepEqual(E.damageAmpPct,[.08,.11,.14,.17,.2]);
+  for(let rank=1;rank<=5;rank++){
+    const room=new GameRoom(),p=player(room,'talon','blue',3000),target=player(room,'vi','red',3200);
+    p.ranks.E=rank;
+    assert.ok(executeCast(room,p,'E',target.x,target.y,target.id));
+    near(talonKit.modifyOutgoingDamage!(room,p,target,100,'skill','physical'),100*(1+E.damageAmpPct[rank-1]));
+  }
+});

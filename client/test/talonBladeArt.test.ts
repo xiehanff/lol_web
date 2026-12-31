@@ -11,7 +11,7 @@ const parked:SnapshotZone={id:'z',visual:'talon_r_blade',team:'blue',color:'#8ac
   x:220,y:160,radius:16,remaining:.25,duration:.25,angle:0,visualHeight:40};
 test('W/R share exactly the same spin, size and texture cells through all phases',()=>{
   const clock=.1,w=talonBladePose(moving,clock)!;
-  assert.deepEqual(w,{frame:'w-out',x:220,y:120,size:40,angle:talonBladeSpinAngle(clock)});
+  assert.deepEqual(w,{frame:'w-out',x:220,y:120,size:32,angle:talonBladeSpinAngle(clock)});
   assert.equal(w.angle,Math.PI/2);
   assert.equal(talonParkedBladePose({...parked,visual:'talon_w_blade'}),undefined,'W never parks');
   const returning=talonBladePose({...moving,id:'return',visual:'talon_w_return',vx:-980},clock)!;
@@ -65,10 +65,10 @@ test('native authored blade pool culls, reuses and clears moving and parked kniv
   const heldAngle=nodes[0].rotation;
   layer.update(.016,bounds,[],[parked]);
   assert.equal(nodes[0].y,120);assert.notEqual(nodes[0].rotation,heldAngle,'parked R spins in place');
-  assert.equal(nodes[0].rotation,talonBladeSpinAngle(layer.spinClock));assert.equal(nodes[0].size,40);
+  assert.equal(nodes[0].rotation,talonBladeSpinAngle(layer.spinClock));assert.equal(nodes[0].size,32);
   layer.update(.016,bounds,[{...moving,visual:'talon_r_return',x:200,vx:-1150}],[]);
   assert.equal(layer.hasZone('z'),false);assert.equal(nodes[0].frame.name,'r-return');
-  assert.equal(nodes[0].rotation,talonBladeSpinAngle(layer.spinClock));assert.equal(nodes[0].size,40);
+  assert.equal(nodes[0].rotation,talonBladeSpinAngle(layer.spinClock));assert.equal(nodes[0].size,32);
   const many=Array.from({length:200},(_,i)=>({...moving,id:'blade'+i}));
   layer.update(.016,bounds,many,[]);assert.equal(layer.count,192);assert.equal(layer.hasProjectile('blade199'),false);
   assert.equal(created,192);assert.ok(nodes.every(n=>n.depth<10001&&n.visible));

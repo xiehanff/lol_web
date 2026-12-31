@@ -30,7 +30,7 @@ export function loadTalonBladeArt():Promise<boolean>{
 function blade(frame:TalonBladeFrame,x:number,y:number,angle:number):TalonBladePose|undefined{
   if(!Number.isFinite(x+y+angle))return;
   // Same circular weapon, metal diameter and hub for W and R.
-  return{frame,x,y,angle,size:40};
+  return{frame,x,y,angle,size:32};
 }
 /** Balanced W/R crescent blades spin independently of the collision ray.
  * One shared battle clock preserves phase when a new return projectile id

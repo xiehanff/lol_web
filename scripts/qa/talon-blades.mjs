@@ -21,7 +21,7 @@ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const spin=clock=>(clock%.4)*Math.PI*5;
 const expected=(f,s,parked)=>({
   id:(parked?'z:':'p:')+s.id,frame:frameFor(s.visual),x:s.x,y:s.y-(parked?(s.visualHeight??40):0),
-  angle:spin(f.spinClock),size:40,
+  angle:spin(f.spinClock),size:32,
 });
 /** W now returns immediately. Both phase textures are one spinning blade,
  * linked by the public previous projectile ID rather than a parked zone. */
@@ -64,7 +64,7 @@ function inspectImmediateW(frames,packets){
     const matched=new Set();
     for(const d of painted){
       assert.equal(d.native,!fallback,'wrong actual render path');
-      assert.ok(d.visible&&String(d.texture).includes(fallback?'atlas.png?rev=3':'talon-blades-v2:3')&&d.size===40,'not new authored circular atlas');
+      assert.ok(d.visible&&String(d.texture).includes(fallback?'atlas.png?rev=3':'talon-blades-v2:3')&&d.size===32,'not new authored circular atlas');
       const candidates=src.filter(p=>frameFor(p.visual)===d.frame&&(!d.native||d.id==='p:'+p.id)).filter(p=>!matched.has(p.id));
       const p=candidates.sort((a,b)=>dist(a,d)-dist(b,d))[0];
       assert.ok(p,'duplicate or unpaired blade paint');

@@ -131,7 +131,7 @@ try{
   for(const f of frames){
     const expectedSpin=(f.spinClock%.4)*Math.PI*5;
     for(const d of f.draws.filter(d=>d.frame.startsWith('r-'))){
-      assert.equal(d.size,40);assert.equal(d.texture,'talon-blades-v2:3');
+      assert.equal(d.size,32);assert.equal(d.texture,'talon-blades-v2:3');
       maxSpinError=Math.max(maxSpinError,Math.abs(Math.atan2(Math.sin(d.angle-expectedSpin),Math.cos(d.angle-expectedSpin))));
     }
     for(const p of f.moving.filter(p=>p.visual==='talon_r_return')){

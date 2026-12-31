@@ -171,7 +171,7 @@ export const asheKit: HeroKit = {
     return {
       damage:frostDamage(target),
       resolveDamage:frostDamage,
-      onHit(hitTarget) {
+      onHit(hitTarget,dealt) {
         // A flurry is one aggregate hit, preventing duplicated on-hit effects and CS.
         frost(room,p,hitTarget,0,P.slowDuration,ownerLife);
         if (flurry) {
@@ -181,7 +181,8 @@ export const asheKit: HeroKit = {
             radius: config.basicAttack.projectile.empoweredRadius, color: ICE,
           });
         }
-        if (!p.alive || p.heroState!==ownerLife || p.ranks.Q <= 0 || hitTarget.kind === 'structure'
+        if (!p.alive || p.heroState!==ownerLife || p.ranks.Q <= 0 ||
+          (hitTarget.kind === 'structure' && (hitTarget.structureType !== 'turret' || dealt <= 0))
           || flurry || remaining(p, FLURRY_TIMER) > 0) return;
         p.heroState[FOCUS] = Math.min(Q.focusStacks, remaining(p, FOCUS) + 1);
         p.heroState[FOCUS_TIMER] = Q.focusDuration;

@@ -63,7 +63,7 @@
         ],
         "focusStacks": 4,
         "focusDuration": 4,
-        "duration": 4,
+        "duration": 5,
         "attackSpeedBonusPct": [
           0.24,
           0.324,
@@ -82,7 +82,7 @@
       "display": {
         "name": "射手的专注",
         "shortDesc": "普攻积累专注，满层后强化攻速与箭阵",
-        "details": "普攻命中英雄或小兵积累专注，{focusDuration}s内未继续命中则失去层数；满{focusStacks}层可施放，随后{duration}s内攻速提升且每次射击造成额外伤害。强化期间不会积累层数。",
+        "details": "普攻命中英雄、小兵或对防御塔造成伤害积累专注，{focusDuration}s内未继续命中则失去层数；满{focusStacks}层可施放，随后{duration}s内攻速提升且每次射击造成额外伤害。强化期间不会积累层数。",
         "stats": "满层 {focusStacks} | 持续 {duration}s | 攻速 +{pct:attackSpeedBonusPct} | 齐射总伤害 {pct:flurryDamageRatio} AD",
         "castType": "self"
       }

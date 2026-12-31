@@ -105,7 +105,7 @@
           8
         ],
         "range": 300,
-        "coneHalfAngleDeg": 32,
+        "coneHalfAngleDeg": 24,
         "bladeCount": 5,
         "corridorRadius": 16,
         "speed": 720,
@@ -134,7 +134,7 @@
       "display": {
         "name": "斩草除根",
         "shortDesc": "扇形飞刀，延迟回收再次命中",
-        "details": "瞬发{bladeCount}把扇形刀，到达端点立即回到泰隆当前位置。每阶段每个敌人最多受到一次物理伤害；去回均减速{pct:slowPct}，持续{slowDuration}s。",
+        "details": "瞬发{bladeCount}把扇形刀（半角{coneHalfAngleDeg}°），到达端点立即回到泰隆当前位置。每阶段每个敌人最多受到一次物理伤害；去回均减速{pct:slowPct}，持续{slowDuration}s。",
         "stats": "射程 {range} | 去程 {outDamage} + {pct:outBonusAdRatio} 额外 AD | 回程 {returnDamage} + {pct:returnBonusAdRatio} 额外 AD",
         "castType": "direction"
       },
@@ -161,11 +161,11 @@
         "silenceDuration": 1,
         "ampDuration": 3,
         "damageAmpPct": [
-          0.06,
           0.08,
-          0.1,
-          0.12,
-          0.14
+          0.11,
+          0.14,
+          0.17,
+          0.2
         ],
         "castSeconds": 0.16
       },

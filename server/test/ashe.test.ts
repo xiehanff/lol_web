@@ -179,3 +179,23 @@ test('GameRoom dispatches real Ashe attacks and Q activation without resetting A
   room.step(DT);
   assert.ok(p.stats.as > attackSpeed);
 });
+
+test('Ashe real turret projectiles grant Q focus only on damaging hits; Q keeps five seconds',()=>{
+  const room=new GameRoom(),p=player(room,'ashe');
+  const tower=[...room.structures.values()].find(t=>t.team==='red'&&t.structureType==='turret'&&!t.protectedBy.length)!;
+  p.x=tower.x-p.stats.range-tower.radius+15;p.y=tower.y;p.hp=10000;
+  const hp=tower.hp;
+  room.handleMessage(p.id,JSON.stringify({type:'attack',targetId:tower.id}));
+  for(let i=0;i<Math.ceil(10/DT)&&asheKit.skillState!(p,'Q').charges!==Q.focusStacks;i++)room.step(DT);
+  assert.ok(tower.hp<hp);
+  assert.equal(asheKit.skillState!(p,'Q').charges,Q.focusStacks);
+  assert.ok(asheKit.cast(room,p,'Q',p.x,p.y,0));
+  assert.equal(asheKit.skillState!(p,'Q').activeTimer,5);
+  asheKit.onAttack!(room,p,tower)?.onHit?.(tower,100);
+  assert.equal(asheKit.skillState!(p,'Q').charges,0);
+  asheKit.tick!(room,p,5.01);
+  asheKit.onAttack!(room,p,tower)?.onHit?.(tower,0);
+  assert.equal(asheKit.skillState!(p,'Q').charges,0);
+  asheKit.onAttack!(room,p,tower)?.onHit?.(tower,20);
+  assert.equal(asheKit.skillState!(p,'Q').charges,1);
+});
