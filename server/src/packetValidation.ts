@@ -45,7 +45,7 @@ export function isBattlePacket(m:Packet):m is Packet&ClientMessage&{seq?:number}
     case 'ping':return finite(m.t);
     case 'level_up':return skill(m.skill);
     case 'cast':return skill(m.skill)&&optionalCoord(m.targetX)&&optionalCoord(m.targetY)&&optionalStr(m.targetId)&&
-      (m.castPhase===undefined||typeof m.castPhase==='string'&&['pickup','throw','lee_q1','lee_q2','akali_r1','akali_r2'].includes(m.castPhase));
+      (m.castPhase===undefined||typeof m.castPhase==='string'&&['pickup','throw','lee_q1','lee_q2','akali_r1','akali_r2','janna_q_charge','janna_q_release'].includes(m.castPhase));
     case 'cast_start':case 'cast_release':return m.skill==='Q'&&coordinate(m.targetX)&&coordinate(m.targetY);
     case 'cast_aim':return coordinate(m.targetX)&&coordinate(m.targetY);
     case 'cast_summoner':return (m.slot==='D'||m.slot==='F')&&optionalCoord(m.targetX)&&optionalCoord(m.targetY)&&optionalStr(m.targetId);

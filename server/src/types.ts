@@ -12,6 +12,7 @@ export interface ShieldEntry {
   amount: number;
   reflect?:{sourceId:string;ratio:number};
   contributorId?:string;
+  attackBonus?:number;
   remaining: number; // Infinity for persistent until broken (Malphite passive)
 }
 

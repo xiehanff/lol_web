@@ -1,3 +1,4 @@
+import {drawJannaProjectile,drawJannaZone} from './jannaEffects';
 import {drawTalonBlade,drawTalonParkedBlade} from './talonEffects';
 import {softDisc} from './skillVisualField';
 import {projectileLaunchFacing} from './projectileMuzzle';
@@ -22,6 +23,7 @@ import {pointInView,type WorldViewport} from './worldViewport';
 
 /** Long-lived AoE and protection rings must come from live authoritative snapshots. */
 export function drawHeroZone(owner:GameRenderer,ctx:CanvasRenderingContext2D,z:SnapshotZone):void{
+  if(drawJannaZone(ctx,z,owner.animClock))return;
   if(drawTalonParkedBlade(ctx,z,owner.fx.talonBlades.spinClock))return;
   if(drawAsheVision(ctx,z,owner.animClock)||drawLuxV2Zone(ctx,z,owner.animClock)||drawMissFortuneRain(ctx,z,owner.animClock)||drawSyndraV2Zone(ctx,z,owner.animClock)||drawVeigarV2Meteor(ctx,z,owner.animClock)||drawVeigarZone(owner,ctx,z)||drawRosterZone(owner,ctx,z)||drawExpandedZone(owner,ctx,z))return;
     const color=z.visual==='lux_e'?'#ffdf8d':z.visual==='ashe_vision'?'#91dfff':z.color;
@@ -55,6 +57,7 @@ export function drawHeroProjectile(owner:GameRenderer,ctx:CanvasRenderingContext
     }
   }
   ctx.translate(p.x,p.y);ctx.rotate(Math.atan2(p.vy,p.vx));
+  if(drawJannaProjectile(ctx,p,clock))return;
   if(drawAnnieV2Projectile(ctx,p,clock)||drawAsheV2Projectile(ctx,p,clock)||drawLucianV2Projectile(ctx,p,clock)||drawLuxV2Projectile(ctx,p,clock)||drawMissFortuneV2Projectile(ctx,p,clock)||drawSyndraV2Projectile(ctx,p,clock)||drawVeigarV2Q(ctx,p,clock)||drawVeigarProjectile(ctx,p,clock))return;
   if(visual!=='morgana_q'&&visual!=='braum_r'&&visual!=='leona_e')drawProjectileDetail(ctx,p,clock);
   if(drawSummonerProjectile(ctx,p)||drawRosterProjectile(ctx,p)||drawExpandedProjectile(ctx,p))return;

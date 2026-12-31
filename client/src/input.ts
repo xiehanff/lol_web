@@ -386,7 +386,7 @@ export class InputController {
 
     if(skill==='Q'&&me.championId==='pantheon'&&(this.pantheonQ.holding||me.skills.Q.active))return;
     const enemy = this.renderer.findEnemyAt(w.x, w.y);
-    const shield=(me.championId==='annie'||me.championId==='morgana')&&skill==='E',allyW=(me.championId==='leesin'||me.championId==='braum')&&skill==='W';
+    const shield=(me.championId==='annie'||me.championId==='morgana'||me.championId==='janna')&&skill==='E',allyW=(me.championId==='leesin'||me.championId==='braum')&&skill==='W';
     const shieldTarget=shield?this.renderer.findAllyAt(w.x,w.y):allyW?this.renderer.findAllyUnitAt(w.x,w.y):undefined;
     const leeQ=me.championId==='leesin'&&skill==='Q',mark=leeQ?me.skills.Q.markedCast:undefined;
     const akaliR=me.championId==='akali'&&skill==='R',akaliR2=akaliR&&!!me.skills.R.active;
@@ -397,7 +397,7 @@ export class InputController {
     this.net.send({
       type: 'cast',
       skill,
-      ...(me.championId==='syndra'&&skill==='W'?{castPhase:me.skills.W.heldKind?'throw':'pickup'}:leeQ?{castPhase:mark?'lee_q2':'lee_q1'}:akaliR?{castPhase:akaliR2?'akali_r2':'akali_r1'}:{}),
+      ...(me.championId==='janna'&&skill==='Q'?{castPhase:me.skills.Q.active?'janna_q_release':'janna_q_charge'}:me.championId==='syndra'&&skill==='W'?{castPhase:me.skills.W.heldKind?'throw':'pickup'}:leeQ?{castPhase:mark?'lee_q2':'lee_q1'}:akaliR?{castPhase:akaliR2?'akali_r2':'akali_r1'}:{}),
       targetX: aim.x,
       targetY: aim.y,
       targetId: akaliR2||akaliE1?undefined:mark?.targetId??(shield||allyW?shieldTarget?.id:enemy?.id),

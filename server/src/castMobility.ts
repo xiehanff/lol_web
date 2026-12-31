@@ -8,7 +8,7 @@ import {isPantheonQCharging} from './pantheonSkills.js';
 const MOBILE_CASTS:Partial<Record<ChampionId,readonly SkillKey[]>>={
   vayne:['R'],malphite:['W'],vi:['E'],blitzcrank:['W','E'],ahri:['W'],annie:['E'],ashe:['Q'],
   garen:['Q','W','E'],jinx:['Q'],leona:['Q','W'],masteryi:['E','R'],missfortune:['W'],morgana:['E','R'],
-  braum:['E'],swain:['R'],tryndamere:['Q','W','R'],xinzhao:['Q'],akali:['W'],pantheon:['E'],talon:['Q','W','E','R'],
+  braum:['E'],swain:['R'],tryndamere:['Q','W','R'],xinzhao:['Q'],akali:['W'],pantheon:['E'],talon:['Q','W','E','R'],janna:['Q','W','E'],
 };
 export function preservesWalkOnCast(id:ChampionId,skill:SkillKey):boolean{return MOBILE_CASTS[id]?.includes(skill)??false;}
 export function castBlocksWalking(p:PlayerEntity):boolean{

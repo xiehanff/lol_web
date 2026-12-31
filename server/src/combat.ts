@@ -73,6 +73,7 @@ export function applyDamage(
       attacker.damageDealt += displayDmg;
       target.recentDamagers.set(attacker.id, room.time);
       attacker.recentVictimsDamaged.set(target.id, room.time);
+      if(sourceTag==='aa')for(const s of attacker.shields)if(s.attackBonus&&s.amount>0&&s.remaining>0&&s.contributorId!==attacker.id)recordControlContribution(room,target,s.contributorId);
       if(dmgType!=='true'&&target.resistanceBuff&&target.resistanceBuff.remaining>0&&target.resistanceBuff.sourceId!==target.id)
         recordControlContribution(room,attacker,target.resistanceBuff.sourceId);
       // Turret aggro switch when damaging an enemy champion
@@ -95,13 +96,14 @@ export function applyDamage(
   // Magic-only absorbs magic first; matching ordinary shields follow by expiry.
   let remaining = finalDmg;
   if (target.kind === 'player' && target.shields.length > 0) {
-    const graniteBefore=hasMalphiteShield(target);
+    const graniteBefore=hasMalphiteShield(target);let attackShieldBroken=false;
     target.shields.sort((a,b)=>Number(!!b.magicOnly)-Number(!!a.magicOnly)||(a.remaining-b.remaining));
     for (let i = 0; i < target.shields.length && remaining > 0; i++) {
       const s = target.shields[i];
       if(!canShieldAbsorb(s,dmgType))continue;
       const absorbed = Math.min(s.amount, remaining);
       s.amount -= absorbed;
+      if(s.amount<=0&&s.attackBonus!==undefined)attackShieldBroken=true;
       if(absorbed>0&&attacker?.kind==='player'&&s.contributorId&&s.contributorId!==target.id)recordControlContribution(room,attacker,s.contributorId);
       remaining -= absorbed;
       if(s.amount<=0&&s.magicOnly)room.emitEffect({kind:'hero_area',x:target.x,y:target.y,radius:target.radius+14,color:'#c9a2ff'},{subjectId:target.id});
@@ -110,7 +112,7 @@ export function applyDamage(
       }
     }
     target.shields = target.shields.filter((s) => s.amount > 0&&s.remaining>0);
-    if(graniteBefore&&!hasMalphiteShield(target))computeStats(target,room);
+    if(attackShieldBroken||graniteBefore&&!hasMalphiteShield(target))computeStats(target,room);
   }
 
   const hpBefore=target.hp;

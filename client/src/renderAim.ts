@@ -1,6 +1,7 @@
 import type {SnapshotPlayer,SnapshotStructure} from './protocol';
 import type {GameRenderer} from './renderer';
 import {drawSkillIndicators} from './skillIndicators';
+import {drawJannaChargeAim} from './jannaEffects';
 import {drawWorldIndicators} from './worldIndicators';
 
 /** Every indicator has an explicit trigger even outside enemy-tower range. */
@@ -18,8 +19,9 @@ export function drawAim(owner:GameRenderer,ctx:CanvasRenderingContext2D,authorit
   const me={...authority,...(owner.interp.get(authority.id)??{})};
   drawWorldIndicators(ctx,me,owner.snapshot.structures,cursor,owner.attackMoveMode,owner.mouseInCanvas);
   const action=owner.aimedSkill??owner.hoveredSkill;
+  if((!action||action==='Q')&&drawJannaChargeAim(ctx,authority,owner.snapshot.zones??[],owner.map))return;
   const ally=(authority.championId==='leesin'||authority.championId==='braum')&&action==='W'?owner.findAllyUnitAt(cursor.x,cursor.y):
-    (authority.championId==='annie'||authority.championId==='morgana')&&action==='E'?owner.findAllyAt(cursor.x,cursor.y):undefined;
+    (authority.championId==='annie'||authority.championId==='morgana'||authority.championId==='janna')&&action==='E'?owner.findAllyAt(cursor.x,cursor.y):undefined;
   const target=owner.findEnemyAt(cursor.x,cursor.y);
   drawSkillIndicators({map:owner.map,snapshot:owner.snapshot,interp:owner.interp,cursor,
     target,ally,mouseInCanvas:owner.mouseInCanvas,

@@ -85,7 +85,7 @@ function teamMembers(v:LobbyViewModel,room:RoomState,team:Team):string {
 
 function draftMarkup(v:LobbyViewModel,me:RoomMember,configurable:boolean):string{
   const available=v.catalog?Object.keys(v.catalog) as ChampionId[]:[];
-  const roles=['全部','射手','战士','法师','刺客','坦克'];
+  const roles=['全部','射手','战士','法师','刺客','坦克','辅助'];
   const ids=available.filter(id=>v.roleFilter==='全部'||v.catalog![id].role.includes(v.roleFilter));
   const selected=v.catalog?.[me.championId];
   const locked=!configurable||!!v.pending;

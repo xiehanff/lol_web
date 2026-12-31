@@ -18,6 +18,7 @@ const areas:Record<string,Rule>={
   garen_q:['heavy_hit',1.8],garen_w:['block_spark',2],garen_r:['lightning_strike',2.3],
   jinx_e:['explosion',1.1],jinx_r:['explosion',1.4],jinx_q:['ember_burst',1.8],
   jinx_p:['light_hit',1.8],
+  janna_q_hit:['cold_mist',1.45,.7],janna_e:['block_spark',1.6,.65],janna_r_start:['cold_mist',.8,.45],
   leesin_q:['heavy_hit',1.7],leesin_w:['block_spark',1.6],leesin_e:['combo_burst',.95],
   leona_w:['ember_burst',1.25],leona_r:['flame_pillar',1.15],leona_p:['light_hit',1.5],leona_q:['heavy_hit',2],
   lucian_w:['light_hit',1.6],lux_p:['light_hit',1.7],lux_e:['ember_burst',1.3],lux_w:['block_spark',1.8],

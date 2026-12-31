@@ -1,3 +1,4 @@
+import {tailwindBonus} from './tailwindBonus.js';
 import {TICK_RATE} from './constants.js';
 import {summonerMoveMultiplier} from './summonerSpells.js';
 import {TRAINING_DUMMY_HP} from './training.js';
@@ -117,7 +118,9 @@ export function computeStats(p: PlayerEntity, room?: GameRoomContext): void {
   const maxMp = Math.round(def.mp + def.mpPerLv * lvScale);
   const baseAd = def.ad + def.adPerLv * lvScale;
 
-  let bonusAd = farm * FARM_GROWTH.bonusAd + growth.bonusAd;
+  let shieldAd=0;
+  for(const s of p.shields)if(s.amount>0&&s.remaining>0&&s.attackBonus!==undefined)shieldAd=Math.max(shieldAd,s.attackBonus);
+  let bonusAd = farm * FARM_GROWTH.bonusAd + growth.bonusAd + shieldAd;
   if (p.championId === 'vayne' && p.vayneRRemaining > 0 && p.ranks.R > 0) {
     bonusAd += VAYNE_R.bonusAd[p.ranks.R - 1];
   }
@@ -180,7 +183,8 @@ export function computeStats(p: PlayerEntity, room?: GameRoomContext): void {
     }
   }
 
-  let ms = def.ms + flatMsBonus;
+  const tailwind=tailwindBonus(p,room);
+  let ms = (def.ms + flatMsBonus)*(1+tailwind);
   if (p.hasteRemaining > 0) {
     ms *= 1 + p.hastePct;
   }
@@ -205,7 +209,7 @@ export function computeStats(p: PlayerEntity, room?: GameRoomContext): void {
   heroKitFor(p.championId)?.modifyStats?.(p,p.stats);
   p.stats.ms*=summonerMoveMultiplier(p);
   if(p.attackDamageReduction&&p.attackDamageReduction.remaining>0){p.stats.ad=Math.max(0,p.stats.ad-p.attackDamageReduction.amount);p.stats.bonusAd=Math.max(0,p.stats.ad-p.stats.baseAd);}
-  p.moveSpeedBonusActive=flatMsBonus>0||p.hasteRemaining>0||p.stats.ms>ms+.01;
+  p.moveSpeedBonusActive=tailwind>0||flatMsBonus>0||p.hasteRemaining>0||p.stats.ms>ms+.01;
   p.stats.as=Math.min(COMBAT_TUNING.maxAttackSpeed,Math.max(COMBAT_TUNING.minAttackSpeed,p.stats.as));
   p.stats.ms=Math.max(COMBAT_TUNING.minMoveSpeed,p.stats.ms);
 }

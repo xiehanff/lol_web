@@ -206,7 +206,7 @@ export function drawSkillIndicators(owner:SkillIndicatorFrame,ctx:CanvasRenderin
             if(markedUnit){const pos=owner.interp.get(markedUnit.id)??markedUnit;const inRange=Math.hypot(pos.x-me.x,pos.y-me.y)<=marked.range+markedUnit.radius;drawRangeCircle(ctx,pos.x,pos.y,markedUnit.radius+8,inRange?'#def5ff':'#ff867f','rgba(150,220,255,.12)');}
           }
         }
-        if(g.kind==='target'&&(((me.championId==='annie'||me.championId==='morgana')&&skill==='E')||((me.championId==='leesin'||me.championId==='braum')&&skill==='W'))){
+        if(g.kind==='target'&&(((me.championId==='annie'||me.championId==='morgana'||me.championId==='janna')&&skill==='E')||((me.championId==='leesin'||me.championId==='braum')&&skill==='W'))){
           const ally=owner.ally??me;const pos=owner.interp.get(ally.id)??ally;
           const immobilized=!!me.statuses?.some(s=>s.kind==='root'||s.kind==='knockback')||me.ccType==='root'||me.ccType==='knockback';
           const canDashAlly=skill!=='W'||ally.id===me.id||!immobilized;

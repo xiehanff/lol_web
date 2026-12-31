@@ -180,3 +180,10 @@ export function muzzleArtLead(visual:string,facing:number,rayAngle=facing,aimDis
   const projected=a.x*Math.cos(rayAngle)+(a.y+height)*Math.sin(rayAngle);
   return Math.max(0,Math.min(Math.max(0,aimDistance),projected));
 }
+
+/** The same clearance convention for server line shots and ground aim previews.
+ * A cast originating inside the radius margin may leave the edge without
+ * being immediately erased; the actual bridge still clips its travel. */
+export function projectileWallMargin(x:number,y:number,radius:number,bounds:{bridgeLeft:number;bridgeRight:number;bridgeTop:number;bridgeBottom:number}):number{
+  return x<bounds.bridgeLeft+radius||x>bounds.bridgeRight-radius||y<bounds.bridgeTop+radius||y>bounds.bridgeBottom-radius?0:radius;
+}

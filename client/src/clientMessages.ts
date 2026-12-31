@@ -16,7 +16,7 @@ export type BattleClientMessage=
   |{type:'attack_move';x:number;y:number}
   |{type:'stop'}
   |{type:'cast_summoner';slot:SummonerSlot;targetX?:number;targetY?:number;targetId?:string}
-  |{type:'cast';skill:SkillKey;targetX?:number;targetY?:number;targetId?:string;castPhase?:'pickup'|'throw'|'lee_q1'|'lee_q2'|'akali_r1'|'akali_r2'}
+  |{type:'cast';skill:SkillKey;targetX?:number;targetY?:number;targetId?:string;castPhase?:'pickup'|'throw'|'lee_q1'|'lee_q2'|'akali_r1'|'akali_r2'|'janna_q_charge'|'janna_q_release'}
   |{type:'cast_start';skill:'Q';targetX:number;targetY:number}
   |{type:'cast_aim';targetX:number;targetY:number}
   |{type:'cast_release';skill:'Q';targetX:number;targetY:number}

@@ -190,6 +190,7 @@ export function applyBattleMessage(ctx:GameRoom,playerId:string,msg:ClientMessag
     if (msg.type === 'cast') {
       if(p.championId==='akali'&&msg.skill==='R'){const recast=(p.heroState.akaliR??0)>0;if(msg.castPhase!==(recast?'akali_r2':'akali_r1')||(recast&&msg.targetId!==undefined))return;}
       if(p.championId==='leesin'&&msg.skill==='Q'){const mark=kit?.skillState?.(p,'Q').markedCast;if(msg.castPhase!==(mark?'lee_q2':'lee_q1')||(mark&&msg.targetId!==mark.targetId))return;}
+      if(p.championId==='janna'&&msg.skill==='Q'){const charging=!!kit?.skillState?.(p,'Q').active;if(msg.castPhase!==(charging?'janna_q_release':'janna_q_charge'))return;}
       if(p.championId==='syndra'&&msg.skill==='W'){const held=!!kit?.skillState?.(p,'W').heldKind;if(msg.castPhase!==(held?'throw':'pickup'))return;}
       refreshTrainingResources(p);
       executeCast(ctx, p, msg.skill, msg.targetX, msg.targetY, msg.targetId);

@@ -1,0 +1,239 @@
+{
+  "name": "风女",
+  "title": "风暴之怒 · 迦娜",
+  "role": "辅助 / 保护",
+  "baseStats": {
+    "radius": 22,
+    "ms": 330,
+    "hp": 560,
+    "hpPerLv": 91,
+    "mp": 440,
+    "mpPerLv": 37,
+    "hpRegen": 5.5,
+    "hpRegenPerLv": 0.52,
+    "mpRegen": 10,
+    "mpRegenPerLv": 0.65,
+    "armor": 24,
+    "armorPerLv": 3.7,
+    "mr": 30,
+    "mrPerLv": 1.4
+  },
+  "basicAttack": {
+    "range": 300,
+    "ad": 49,
+    "adPerLv": 2,
+    "as": 0.64,
+    "asPerLvPct": 0.02,
+    "windupMax": 0.18,
+    "windupFactor": 0.22,
+    "animationSeconds": 0.34,
+    "projectile": {
+      "speed": 1300,
+      "radius": 6,
+      "empoweredRadius": 8
+    },
+    "windupTolerance": 20
+  },
+  "skills": {
+    "P": {
+      "params": {
+        "moveSpeedPct": 0.06,
+        "radius": 500,
+        "forwardDot": 0.25
+      },
+      "display": {
+        "name": "顺风而行",
+        "shortDesc": "向友军移动时加速",
+        "details": "朝附近友军移动时加速；友军朝迦娜移动也获得加速，不叠加。",
+        "stats": "移速 {pct:moveSpeedPct} | 范围 {radius}",
+        "castType": "passive"
+      }
+    },
+    "Q": {
+      "params": {
+        "range": 630,
+        "minRange": 320,
+        "corridorRadius": 36,
+        "mana": [
+          65,
+          70,
+          75,
+          80,
+          85
+        ],
+        "cd": [
+          13,
+          12.5,
+          12,
+          11.5,
+          11
+        ],
+        "chargeDuration": 2.5,
+        "speedMin": 550,
+        "speedMax": 820,
+        "damage": [
+          60,
+          80,
+          100,
+          120,
+          140
+        ],
+        "chargeDamage": [
+          45,
+          55,
+          65,
+          75,
+          85
+        ],
+        "knockupMin": 0.55,
+        "knockupMax": 1.35
+      },
+      "display": {
+        "name": "飓风呼啸",
+        "shortDesc": "蓄力龙卷风，二次释放或自动释放",
+        "details": "在原地沿选定方向蓄力，允许移动；再按释放，蓄满自动释放。蓄力延长距离、提高伤害及击飞，穿透敌方单位。",
+        "stats": "距离 {minRange}–{range} | 击飞 {knockupMin}–{knockupMax}s",
+        "castType": "direction"
+      },
+      "geometryKind": "line"
+    },
+    "W": {
+      "params": {
+        "range": 340,
+        "mana": [
+          50,
+          55,
+          60,
+          65,
+          70
+        ],
+        "cd": [
+          10,
+          9.5,
+          9,
+          8.5,
+          8
+        ],
+        "damage": [
+          65,
+          95,
+          125,
+          155,
+          185
+        ],
+        "slowPct": [
+          0.25,
+          0.3,
+          0.35,
+          0.4,
+          0.45
+        ],
+        "slowDuration": 3,
+        "speed": 1050,
+        "radius": 11,
+        "moveSpeedPct": [
+          0.045,
+          0.05,
+          0.055,
+          0.06,
+          0.065
+        ]
+      },
+      "display": {
+        "name": "和风守护",
+        "shortDesc": "锁定风灵减速",
+        "details": "技能可用时提升自身移速，主动派出风灵追踪敌方目标并造成魔法伤害及减速。",
+        "stats": "伤害 {damage} | 减速 {pct:slowPct}",
+        "castType": "target"
+      },
+      "geometryKind": "target"
+    },
+    "E": {
+      "params": {
+        "range": 420,
+        "mana": [
+          60,
+          65,
+          70,
+          75,
+          80
+        ],
+        "cd": [
+          14,
+          13,
+          12,
+          11,
+          10
+        ],
+        "shield": [
+          90,
+          125,
+          160,
+          195,
+          230
+        ],
+        "bonusAd": [
+          8,
+          12,
+          16,
+          20,
+          24
+        ],
+        "duration": 4
+      },
+      "display": {
+        "name": "风暴之眼",
+        "shortDesc": "给自己或友军护盾并加攻击",
+        "details": "为自己或友方英雄施加护盾，护盾存在期间增加攻击力；盾破或到期增益消失。",
+        "stats": "护盾 {shield} | 攻击 {bonusAd} | {duration}s",
+        "castType": "target"
+      },
+      "geometryKind": "target"
+    },
+    "R": {
+      "params": {
+        "range": 330,
+        "mana": 100,
+        "cd": [
+          105,
+          90,
+          75
+        ],
+        "duration": 3,
+        "tickSeconds": 0.5,
+        "healPerTick": [
+          45,
+          65,
+          85
+        ],
+        "knockDistance": 180,
+        "knockSpeed": 600
+      },
+      "display": {
+        "name": "复苏季风",
+        "shortDesc": "击退敌人，持续治疗友军",
+        "details": "立即击退范围敌人，原地引导季风治疗自己及友军。移动、攻击、停止或受到打断控制会结束引导。",
+        "stats": "范围 {range} | 每次治疗 {healPerTick} | {duration}s",
+        "castType": "area"
+      },
+      "geometryKind": "area"
+    }
+  },
+  "growth": {
+    "perLevel": {
+      "critChancePct": 0.001,
+      "abilityHaste": 1.7,
+      "skillAmpPct": 0.014
+    },
+    "perKill": {
+      "maxHp": 20,
+      "bonusAd": 0.8,
+      "armor": 0.8,
+      "mr": 0.8,
+      "attackSpeedPct": 0.004,
+      "critChancePct": 0.002,
+      "abilityHaste": 2.4,
+      "skillAmpPct": 0.016
+    }
+  }
+}

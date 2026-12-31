@@ -48,7 +48,7 @@ const VERTICAL_BY_VISUAL:Readonly<Record<string,{down:Anchor;up:Anchor}>>={
   jinx_r:{down:[26,-27],up:[25,-54]},jinx_w:{down:[23,-28],up:[20,-48]},jinx_aa:{down:[21,-28],up:[20,-50]},
   vayne_aa:{down:[20,-40],up:[27,-59]},vayne_e:{down:[20,-40],up:[27,-59]},
 };
-const GROUND_PROJECTILES=new Set(['maokai_r','braum_r','syndra_e_sphere']);
+const GROUND_PROJECTILES=new Set(['maokai_r','braum_r','syndra_e_sphere','janna_q']);
 const DEFAULT={side:[25,-40],down:[10,-38],up:[11,-44]} as const;
 export function muzzleAnchor(id:ChampionId,vx:number,vy:number,projectileId:string,dual=false,visual?:string,fallbackVisual?:string):{x:number;y:number}{
   const angle=Math.atan2(vy,vx);

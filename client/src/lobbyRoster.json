@@ -1,5 +1,5 @@
 {
-  "revision": "181ed9f17a983669",
+  "revision": "ade0242eefb3818f",
   "cell": 72,
   "columns": 8,
   "ids": [
@@ -10,6 +10,7 @@
     "blitzcrank",
     "braum",
     "garen",
+    "janna",
     "jinx",
     "leesin",
     "leona",
@@ -38,6 +39,7 @@
     "blitzcrank": "e9e9651617c869f20fe985d8c99171e36bf180d4eb244770604b5c0cf30e18e9",
     "braum": "0064f56f0026385ead628b1dd439fc43ee09f4b3cfe07cf2adfd673ce3050ddd",
     "garen": "fdf3ac33e6dad3990365c88d9789616ff1bc808e2fc1a14aa61a32214c77d4db",
+    "janna": "d892100f9f00698224efa01fbf280729a91819c3111babf95a2799cc46145657",
     "jinx": "d92f61daabdef275cbdd0d9ac0af7fb0e2ce01f905cb2c300230bca832dcdc57",
     "leesin": "9e5d9a1605871b240417db1b5d77c91d3154b2054618ec1c696696c80b24828e",
     "leona": "72f9ac951796d63468de2f7cb7e7fb03bcc58e9a59af9462dcb802a079420166",

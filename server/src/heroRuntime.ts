@@ -1,4 +1,4 @@
-import {freeProjectileRay,projectedReturn,PROJECTILE_HEIGHT} from './projectilePlane.js';
+import {freeProjectileRay,projectedReturn,PROJECTILE_HEIGHT,projectileWallMargin} from './projectilePlane.js';
 import {bushVisibleToTeam} from './worldVisibility.js';
 import {captureFollowEpoch,withFollowEpoch} from './skillFollow.js';
 import type { GameRoomContext, PlayerEntity, CombatUnit, MinionEntity } from './types.js';
@@ -137,8 +137,7 @@ export function launchLine(room:GameRoomContext,p:PlayerEntity,o:LineOptions):vo
     o.visual==='lucian_r'?Number(id.split('_').at(-1))%2:undefined,o.visual==='ashe_w'?base.angle-facing:0):undefined;
   const x=ray?.x??baseX,y=ray?.y??baseY,d=ray??base;
   const range=ray?.length??o.range,visualHeight=ray?.height??(projectedReturn(o.visual)?PROJECTILE_HEIGHT:undefined);
-  const nearWall=x<BRIDGE_LEFT+o.radius||x>BRIDGE_RIGHT-o.radius||y<BRIDGE_TOP+o.radius||y>BRIDGE_BOTTOM-o.radius;
-  const wallMargin=o.wallMargin!==undefined?o.wallMargin:nearWall?0:o.radius;
+  const wallMargin=o.wallMargin??projectileWallMargin(x,y,o.radius,{bridgeLeft:BRIDGE_LEFT,bridgeRight:BRIDGE_RIGHT,bridgeTop:BRIDGE_TOP,bridgeBottom:BRIDGE_BOTTOM});
   const epoch=captureFollowEpoch(p);
   const wrapped={...o,wallMargin,onTravel:o.onTravel?(x:number,y:number,traveled:number)=>withFollowEpoch(p,epoch,()=>o.onTravel!(x,y,traveled)):undefined,onHit:o.onHit?(target:CombatUnit,traveled:number)=>withFollowEpoch(p,epoch,()=>o.onHit!(target,ray?Math.hypot(x-baseX+d.dx*traveled,y-baseY+d.dy*traveled):traveled)):undefined,onEnd:o.onEnd?(x:number,y:number,source:LineVisualEnd)=>withFollowEpoch(p,epoch,()=>o.onEnd!(x,y,source)):undefined};
   const launch=projectileLaunch(room,x,y,fromCaster,facing,range,p.championId,undefined,p,inRuntimeUpdate.has(room));

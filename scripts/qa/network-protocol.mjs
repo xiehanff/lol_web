@@ -9,6 +9,7 @@ const {chromium}=require(process.env.PLAYWRIGHT_MODULE??'playwright');
 const {WebSocket}=createRequire(new URL('../../server/package.json',import.meta.url))('ws');
 const url=process.env.QA_URL??'http://127.0.0.1:5395';
 const output=process.env.QA_OUTPUT??'logs/network-research/round4-browser';
+const humanHero=process.env.QA_HERO??'lux';
 assert.match(url,/^http:\/\/127\.0\.0\.1:\d+$/);
 const health=()=>fetch(url+'/health').then(r=>r.json());
 assert.equal((await health()).players,0,'private service must be empty');
@@ -90,7 +91,7 @@ try{
   await page.locator('[data-action=create]').click();
   await until(()=>room?.id,'UI creates room');
   const roomId=room.id;
-  await page.locator('[data-action=champion][data-champ=lux]').click();
+  await page.locator('[data-action=champion][data-champ='+humanHero+']').click();
   await page.locator('[data-action=team][data-team=blue]').click();
   const roster=['lucian','braum','vi','ashe','morgana','jinx','syndra','malphite','maokai'];
   for(let i=0;i<roster.length;i++){const b=new Bot();bots.push(b);await b.join(roomId,roster[i],i<4?'blue':'red');}
@@ -141,7 +142,7 @@ try{
       // The camera is centered at the minimap click; pointer is on the
       // projected enemy position, not a privileged server command.
       const x=640+(enemy.x-3600)*1.08,y=400+(enemy.y-580-40)*1.08;
-      if(x>10&&x<1270&&y>50&&y<720){await page.mouse.move(x,y);await page.keyboard.press(['q','w','e'][centerCasts++%3]);}
+      if(x>10&&x<1270&&y>50&&y<720){await page.mouse.move(x,y);const keys=humanHero==='janna'?['q','w','e','r']:['q','w','e'];await page.keyboard.press(keys[centerCasts++%keys.length]);}
     }
     if(!captured&&visible.length>=6){
       await page.screenshot({path:output+'/center-fight.png'});captured=true;
