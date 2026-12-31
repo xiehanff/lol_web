@@ -94,13 +94,15 @@ try{
     const qImpact=async(d,mark,label)=>{
       const hp=s.dummy(d.id).hp,cast=await s.cast('Q',s.dummy(d.id),40);
       assert.equal(cast.targetId,d.id,'Q pointer must resolve actual target');
-      await s.until(()=>s.damageAfter(mark,d).length>=2&&[...s.events.values()].some(e=>!mark.events.has(e.id)&&e.visual==='talon_q'&&distance(e,d)<4),'Q and reset AA damage in '+label);
+      await s.until(()=>{const a=s.me.talonAttackArt;return a?.qTick>=mark.tick&&a.normalTick>a.qTick&&[...s.events.values()].some(e=>!mark.events.has(e.id)&&e.visual==='talon_q'&&distance(e,d)<4);},'Q and natural AA damage in '+label);
       const impact=[...s.events.values()].find(e=>!mark.events.has(e.id)&&e.visual==='talon_q'&&distance(e,d)<4);
       assert.ok(s.dummy(d.id).hp<hp,'scope real HP decreased');
       const ack=s.ackTick(mark,cast);assert.ok(impact.tick>=ack&&impact.tick-ack<=1,'instant Q damage');
-      const hits=s.damageAfter(mark,d);assert.ok(hits[0].id<impact.id&&impact.id<hits[1].id);const art=s.me.talonAttackArt,aa=config.basicAttack;
+      const art=s.me.talonAttackArt,aa=config.basicAttack;
       assert.equal(art.recoveryUntilTick-art.qTick,Math.ceil(skills.Q.params.recoverySeconds*30-1e-8));
-      assert.equal(art.normalTick-art.recoveryUntilTick,Math.ceil(Math.min(aa.windupMax,aa.windupFactor/s.me.stats.as)*30-1e-8));
+      const windup=Math.ceil(Math.min(aa.windupMax,aa.windupFactor/s.me.stats.as)*30-1e-8);
+      assert.ok(art.normalTick-art.recoveryUntilTick>=windup);
+      if(art.preQTick>=mark.tick-30)assert.ok(art.normalTick-art.preQTick>=Math.floor(30/s.me.stats.as)-1,'Q cannot accelerate AA');
       const sent=s.sent.slice(mark.sent);assert.equal(sent.filter(m=>m.type==='attack').length,0,'no separate mouse attack');
       assert.ok(!s.errors.length&&!s.closed);
       await page.screenshot({path:output+'/'+mode+'-'+label+'.png'});

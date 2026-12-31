@@ -232,49 +232,38 @@ async function combat(s){
  });
  // Clear W and CC before the Q reset comparison so P cannot explain damage.
  await s.until(()=>!s.activeShots().length&&!s.dummy(target.id)?.ccType,'W and slow expired',4000);
- await s.capture('q-reset-bleed',async(mark)=>{
+ await s.capture('q-natural-aa-bleed',async(mark)=>{
   const caster=s.me,aaMark=s.mark();await s.order(s.dummy(target.id),30);
-  await s.until(()=>s.damageAfter(aaMark,target).length>0,'normal AA before reset');
-  const before=s.damageAfter(aaMark,target)[0],qMark=s.mark(),qCommand=await s.cast('Q');
-  await s.until(()=>s.me.skills.Q.active||s.damageAfter(qMark,target).length>=2,'Q armed or consumed');
-  await s.until(()=>s.damageAfter(qMark,target).length>=2,'Q reset AA and bonus');
-  const empowered=s.damageAfter(qMark,target).slice(0,2);await s.stop();
-  const ack=s.ackTick(qMark,qCommand),windupTicks=empowered[0].tick-ack;
-  assert.ok(windupTicks>=0&&windupTicks<=1,'Q did not hit in the current authority input tick: '+windupTicks);
-  assert.ok(empowered[0].tick-before.tick<=6&&empowered[0].tick-before.tick<baselineTicks-4,'Q does not reset ordinary AA cooldown');
-  assert.equal(s.sent.slice(mark.sent).filter(m=>m.type==='attack').length,1,'Q should reset without another mouse attack order');
-  near(Number(empowered[0].text),Q.damage[4]+caster.stats.bonusAd*Q.bonusAdRatio,2,'Q independent damage');
-  near(Number(empowered[1].text),caster.stats.ad,2,'reset AA after recovery');assert.ok(empowered[1].tick-empowered[0].tick>=Math.ceil(Q.recoverySeconds*30)&&empowered[1].tick-empowered[0].tick<=9);
-  const qEvents=[...s.events.values()].filter(e=>!qMark.events.has(e.id)&&e.visual==='talon_q');assert.equal(qEvents.length,1);assert.equal(qEvents[0].tick,empowered[0].tick,'Q visual not on Q hit');const ready=assertReady(s,qMark,caster,qEvents[0]);
-  await s.until(()=>s.damageAfter(qMark,target).length>=5,'three hero-only bleed ticks',4200);
-  const bleed=s.damageAfter(qMark,target).slice(2);assert.equal(bleed.length,3,'one bleed every interval');
-  for(let i=0;i<3;i++){near(Number(bleed[i].text),damage(caster,(Q.bleedDamage[4]+caster.stats.bonusAd*Q.bleedBonusAdRatio)/3),2,'bleed tick damage');if(i)near(bleed[i].tick-bleed[i-1].tick,30,2,'bleed cadence');}
-  const blood=s.assertBlood(qMark,target,[empowered[0],...bleed]);near(blood[0].radius,target.radius,.01,'full Q impact blood radius');for(const e of blood.slice(1))near(e.radius,target.radius*.55,.01,'weak bleed blood radius');
+  await s.until(()=>s.damageAfter(aaMark,target).length>0,'normal AA before Q');
+  const first=s.me.talonAttackArt.normalTick,qMark=s.mark(),qCommand=await s.cast('Q');
+  await s.until(()=>s.me.talonAttackArt?.normalTick>first,'natural follow-up AA');
+  const art=s.me.talonAttackArt,delta=art.normalTick-first;await s.stop();
+  assert.ok(delta>=baselineTicks-1&&delta<=baselineTicks+1,'Q must not reset natural AA');
+  const impact=[...s.events.values()].find(e=>!qMark.events.has(e.id)&&e.visual==='talon_q');assert.ok(impact);
+  const qDamage=s.damageAfter(qMark,target).find(e=>e.id<impact.id);near(Number(qDamage.text),Q.damage[4]+caster.stats.bonusAd*Q.bonusAdRatio,2,'Q independent damage');
+  const ready=assertReady(s,qMark,caster,impact),amount=damage(caster,(Q.bleedDamage[4]+caster.stats.bonusAd*Q.bleedBonusAdRatio)/3);
+  await s.until(()=>s.damageAfter(qMark,target).filter(e=>Math.abs(Number(e.text)-amount)<=2).length>=3,'three bleed ticks',4200);
+  const bleed=s.damageAfter(qMark,target).filter(e=>Math.abs(Number(e.text)-amount)<=2);assert.equal(bleed.length,3);
+  for(let i=1;i<3;i++)near(bleed[i].tick-bleed[i-1].tick,30,2,'bleed cadence');
+  const blood=s.assertBlood(qMark,target,[qDamage,...bleed]);
   await s.page.waitForTimeout(150);await requireReadyPaint(s,qMark,ready);await requireBloodPaint(s,qMark,blood);
-  assert.equal(!!s.me.skills.Q.active,false,'Q consumed once');const lunge=await requireQLunge(s,qMark,'right');
-  return {baselineTicks,resetTicks:empowered[0].tick-before.tick,windupTicks,ack,readyTick:ready.tick,lunge,empowered:empowered.map(e=>e.text),bleed:bleed.map(e=>e.text),blood};
+  const lunge=await requireQLunge(s,qMark,'right');
+  return {baselineTicks,naturalTicks:delta,ack:s.ackTick(qMark,qCommand),qDamage:qDamage.text,bleed:bleed.map(e=>e.text),lunge};
  });
  await s.clear();const lateTarget=await s.place(at(s.me,0,78));
  await s.capture('q-late-windup',async(mark)=>{
-  const caster=s.me,aa=config.basicAttack;
-  const first=await s.order(lateTarget,30);assert.equal(first.targetId,lateTarget.id);
+  const caster=s.me,aa=config.basicAttack,first=await s.order(lateTarget,30);assert.equal(first.targetId,lateTarget.id);
   const windup=Math.min(aa.windupMax,aa.windupFactor/caster.stats.as),timerThreshold=aa.animationSeconds-Math.max(0,windup-2/30);
-  await s.until(()=>s.me.anim==='attack'&&s.me.attackPhase==='windup'&&s.me.animTimer<=timerThreshold+.002&&s.damageAfter(mark,lateTarget).length===0,'last two ticks of ordinary AA windup');
-  const pressedTick=s.tick,pressedTimer=s.me.animTimer,qMark=s.mark(),q=await s.cast('Q');
-  await s.until(()=>s.damageAfter(mark,lateTarget).length>=3,'ordinary AA plus empowered next AA and bonus');
-  const hits=s.damageAfter(mark,lateTarget).slice(0,3);await s.stop();
-  const ack=s.ackTick(qMark,q),qImpact=[...s.events.values()].filter(e=>!mark.events.has(e.id)&&e.visual==='talon_q');
-  assert.ok(ack<=hits[0].tick,'test Q arrived after old attack had landed; late-windup not exercised');assert.equal(qImpact.length,1,'missing unique late Q impact');const ready=assertReady(s,qMark,caster,qImpact[0]);assert.ok(ready.id<hits[0].id,'ready cue occurred after original AA; late buffering not exercised');
-  assert.ok(hits[0].tick>=ack&&hits[0].tick-pressedTick<=3,'original AA delayed or lost');
-  near(Number(hits[0].text),caster.stats.ad,2,'original normal AA preserved');
-  near(Number(hits[1].text),Q.damage[4]+caster.stats.bonusAd*Q.bonusAdRatio,2,'independent Q hit');
-  near(Number(hits[2].text),caster.stats.ad,2,'reset AA after recovery');
-  assert.ok(hits[2].tick-hits[1].tick>=Math.ceil(Q.recoverySeconds*30)&&hits[2].tick-hits[1].tick<=9,'Q recovery and normal attack windup both retained');
-  assert.equal(hits[1].tick,hits[0].tick,'buffered ordinary attack then Q on contact');
-  assert.equal(qImpact.length,1);assert.equal(qImpact[0].tick,hits[1].tick,'Q impact attached to wrong AA');
-  assert.equal(s.sent.slice(mark.sent).filter(m=>m.type==='attack').length,1,'late Q required an extra click');
-  const blood=s.assertBlood(mark,lateTarget,[hits[1]]);
-  await s.until(()=>!s.me.skills.Q.active,'Q consumed');await s.page.waitForTimeout(150);await requireReadyPaint(s,qMark,ready);await requireBloodPaint(s,mark,blood);const lunge=await requireQLunge(s,qMark,'right');return {pressedTick,pressedTimer,ack,readyTick:ready.tick,lunge,oldHitTick:hits[0].tick,empoweredHitTick:hits[2].tick,delta:hits[2].tick-hits[0].tick,damage:hits.map(h=>h.text),blood};
+  await s.until(()=>s.me.anim==='attack'&&s.me.attackPhase==='windup'&&s.me.animTimer<=timerThreshold+.002&&s.damageAfter(mark,lateTarget).length===0,'ordinary windup');
+  const qMark=s.mark();await s.cast('Q');
+  await s.until(()=>{const a=s.me.talonAttackArt;return a?.qTick>=qMark.tick&&a.normalTick>a.qTick;},'Q then natural AA');
+  const art=s.me.talonAttackArt;await s.stop();const delta=art.normalTick-art.preQTick;
+  assert.ok(delta>=baselineTicks-1&&delta<=baselineTicks+1,'late Q must retain cadence');
+  const impact=[...s.events.values()].find(e=>!mark.events.has(e.id)&&e.visual==='talon_q');assert.ok(impact);
+  const hits=s.damageAfter(mark,lateTarget),qDamage=hits.find(e=>Math.abs(Number(e.text)-(Q.damage[4]+caster.stats.bonusAd*Q.bonusAdRatio))<=2);
+  assert.ok(qDamage);const ready=assertReady(s,qMark,caster,impact),bleedAmount=damage(caster,(Q.bleedDamage[4]+caster.stats.bonusAd*Q.bleedBonusAdRatio)/3),blood=s.assertBlood(mark,lateTarget,[qDamage,...hits.filter(e=>Math.abs(Number(e.text)-bleedAmount)<=2)]);
+  await s.page.waitForTimeout(150);await requireReadyPaint(s,qMark,ready);await requireBloodPaint(s,mark,blood);
+  return {oldHitTick:art.preQTick,qTick:art.qTick,nextHitTick:art.normalTick,delta,blood,lunge:await requireQLunge(s,qMark,'right')};
  });
  await s.clear();const rearTarget=await s.place(at(s.me,0,78));
  await s.capture('e-rear-reset',async(mark,path)=>{
@@ -295,20 +284,17 @@ async function combat(s){
  await s.clear();const comboTarget=await s.place(at(s.me,0,170));
  await s.capture('e-q-chain',async(mark)=>{
   const caster=s.me,eCommand=await s.cast('E',comboTarget,30);assert.equal(eCommand.targetId,comboTarget.id);
-  await s.until(()=>s.dummy(comboTarget.id)?.ccType==='silence','E arrived and silenced target');
   await s.until(()=>s.damageAfter(mark,comboTarget).length===1,'E automatic basic attack landed');
-  const landed=s.me,first=s.damageAfter(mark,comboTarget)[0],qMark=s.mark(),q=await s.cast('Q');
-  await s.until(()=>s.damageAfter(qMark,comboTarget).length>=2,'Q chains immediately after E AA');
-  const hits=s.damageAfter(qMark,comboTarget).slice(0,2);await s.stop();
-  const delta=hits[0].tick-first.tick,ack=s.ackTick(qMark,q);
-  assert.ok(delta<=6&&hits[0].tick-ack<=3,'Q following E is not responsive');
-  near(Number(hits[1].text),caster.stats.ad*(1+P.bonusAttackPct)*(1+E.damageAmpPct[4]),3,'E-Q preserved silence amplification on AA');
-  near(Number(hits[0].text),(Q.damage[4]+caster.stats.bonusAd*Q.bonusAdRatio)*(1+E.damageAmpPct[4]),3,'E-Q independent hit amp');
-  const impact=[...s.events.values()].find(e=>!qMark.events.has(e.id)&&e.visual==='talon_q');assert.ok(impact);assert.equal(impact.tick,hits[0].tick);
-  const ready=assertReady(s,qMark,landed,impact),blood=s.assertBlood(qMark,comboTarget,[hits[0]]);
-  assert.equal(s.sent.slice(mark.sent).filter(m=>m.type==='attack').length,0,'E-Q must retain automatic attack target without extra click');
-  await s.page.waitForTimeout(150);await requireReadyPaint(s,qMark,ready);await requireBloodPaint(s,qMark,blood);const lunge=await requireQLunge(s,qMark,'left');
-  return {first:first.text,resetTicks:delta,windupTicks:hits[0].tick-ack,damage:hits.map(h=>h.text),readyTick:ready.tick,blood,lunge};
+  const landed=s.me,first=s.me.talonAttackArt.normalTick,qMark=s.mark(),q=await s.cast('Q');
+  await s.until(()=>{const a=s.me.talonAttackArt;return a?.qTick>=qMark.tick&&a.normalTick>a.qTick;},'Q then natural AA');
+  const art=s.me.talonAttackArt;await s.stop();assert.ok(art.normalTick-first>=baselineTicks-1,'Q must not reset E follow-up');
+  const impact=[...s.events.values()].find(e=>!qMark.events.has(e.id)&&e.visual==='talon_q');assert.ok(impact);
+  const hits=s.damageAfter(qMark,comboTarget),qDamage=hits.find(e=>e.id<impact.id);
+  near(Number(qDamage.text),(Q.damage[4]+caster.stats.bonusAd*Q.bonusAdRatio)*(1+E.damageAmpPct[4]),3,'E-Q independent hit amp');
+  const ready=assertReady(s,qMark,landed,impact),bleedAmount=damage(caster,(Q.bleedDamage[4]+caster.stats.bonusAd*Q.bleedBonusAdRatio)/3),blood=s.assertBlood(qMark,comboTarget,[qDamage,...hits.filter(e=>Math.abs(Number(e.text)-bleedAmount)<=2||Math.abs(Number(e.text)-bleedAmount*(1+E.damageAmpPct[4]))<=2)]);
+  assert.equal(s.sent.slice(mark.sent).filter(m=>m.type==='attack').length,0,'retain target');
+  await s.page.waitForTimeout(150);await requireReadyPaint(s,qMark,ready);await requireBloodPaint(s,qMark,blood);
+  return {first,qTick:art.qTick,nextHit:art.normalTick,ack:s.ackTick(qMark,q),damage:qDamage.text,blood,lunge:await requireQLunge(s,qMark,'left')};
  });
 }
 async function rake(s){

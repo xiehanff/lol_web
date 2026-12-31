@@ -141,7 +141,7 @@ export function drawChampion(owner: GameRenderer, ctx: CanvasRenderingContext2D,
 
     if(p.championId==='talon'&&p.anim==='attack'){
       if(p.attackEmpowered&&frame==='attack')frame='castQ';
-      frame=talonComboPose(p.talonAttackArt,!!p.skills.Q.active,owner.positionInterpolator.playbackTick)??frame;
+      frame=talonComboPose(p.talonAttackArt,!!p.skills.Q.active,owner.positionInterpolator.playbackTick,p.attackPhase)??frame;
     }
     if(p.championId==='vayne')frame=vayneUltimatePose(frame,!!p.skills.R.active);
 

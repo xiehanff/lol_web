@@ -87,3 +87,10 @@ test('Q recovery stays visible and the second AA pose waits for its actual hit t
   assert.equal(talonComboPose(art,false,41.9),'windup');
   assert.equal(talonComboPose(art,false,42.1),'attack');
 });
+
+test('Q without reset does not paint a second attack while natural cooldown is waiting',()=>{
+  const art={preQTick:35,normalTick:35,qTick:35,recoveryUntilTick:38};
+  assert.equal(talonComboPose(art,false,37.9,'attack'),'castQ');
+  assert.equal(talonComboPose(art,false,38.1,'attack'),'recover');
+  assert.equal(talonComboPose(art,false,38.1,'windup'),undefined);
+});

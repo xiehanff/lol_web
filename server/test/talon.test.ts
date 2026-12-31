@@ -27,13 +27,14 @@ function until(room:GameRoom,fn:()=>boolean,seconds=3){for(let i=0;i<Math.ceil(s
 function cmd(room:GameRoom,p:PlayerEntity,m:object){room.handleMessage(p.id,JSON.stringify(m));}
 function near(a:number,b:number,eps=1e-5){assert.ok(Math.abs(a-b)<eps,`expected ${b}, got ${a}`);}
 function awaitQFollow(room:GameRoom,p:PlayerEntity){
-  const hit=p.heroState.talonQHitTick,untilTick=p.heroState.talonQRecoveryUntilTick;
-  assert.equal(untilTick-hit,Math.ceil(Q.recoverySeconds/DT-1e-9));
-  const damage=p.damageDealt;
-  while(room.tick<untilTick-1){room.step(DT,false);assert.ok(p.aaWindup<=0);assert.equal(p.damageDealt,damage);}
-  room.step(DT,false);assert.equal(room.tick,untilTick);assert.ok(p.aaWindup>0);assert.equal(p.damageDealt,damage);
-  until(room,()=>p.damageDealt>damage);
-  assert.ok(p.heroState.talonNormalHitTick>untilTick,'AA must retain its own ordinary windup');
+  const qTick=p.heroState.talonQHitTick,deadline=p.heroState.talonQRecoveryUntilTick;
+  assert.equal(deadline-qTick,Math.ceil(Q.recoverySeconds/DT-1e-9));
+  const natural=room.tick+Math.ceil(Math.max(0,p.aaCooldown)/DT-1e-8),earliest=Math.max(deadline,natural);
+  const old=p.heroState.talonNormalHitTick;
+  while(room.tick<earliest-1){room.step(DT,false);assert.ok(p.aaWindup<=0);assert.equal(p.heroState.talonNormalHitTick,old);}
+  until(room,()=>p.aaWindup>0);assert.ok(room.tick>=earliest&&room.tick<=earliest+1);
+  until(room,()=>p.heroState.talonNormalHitTick!==old);
+  assert.ok(p.heroState.talonNormalHitTick>earliest,'ordinary windup still required');
 }
 function physical(t:PlayerEntity,amount:number){return amount*100/(100+t.stats.armor);}
 function skillDamage(p:PlayerEntity,t:PlayerEntity,amount:number){return physical(t,amount*(1+p.stats.skillAmpPct));}
@@ -54,36 +55,29 @@ test('Mercy adds precisely 10% AD to real controlled targets, not attack-speed s
     near(hp-t.hp,physical(t,p.stats.ad*(type==='none'||type==='as_slow'?1:1+P.bonusAttackPct)));
   }
 });
-test('Q instant reset, separate damage and one ordinary attack and exactly three champion bleed ticks; minion gets no bleed',()=>{
+test('Q independent strike preserves prior AA cooldown and exactly three champion bleed ticks; minion gets no bleed',()=>{
   const room=new GameRoom(),p=player(room,'talon','blue',3000),t=player(room,'vi','red',3060);
-  p.aaCooldown=.8;p.aaWindup=.1;p.aaWindupTargetId=t.id;
-  cmd(room,p,{type:'cast',skill:'Q'});
-  assert.equal(p.aaCooldown,0);assert.equal(p.aaWindup,0);assert.ok(buildSkillState(room,p,'Q').active);
-  const damage=p.damageDealt;
-  cmd(room,p,{type:'attack',targetId:t.id});room.step(DT,false);
-  assert.equal(p.damageDealt-damage,Math.round(physical(t,Q.damage[0]+p.stats.bonusAd*Q.bonusAdRatio)));
-  assert.equal(p.aaEmpoweredSnapshot,false);assert.equal(buildSkillState(room,p,'Q').active,undefined);
-  awaitQFollow(room,p);cmd(room,p,{type:'stop'});
-  const before=p.damageDealt;
-  advance(room,Q.bleedDuration+.1);
+  p.aaCooldown=.8;const hp=t.hp;
+  assert.ok(executeCast(room,p,'Q',t.x,t.y,t.id));near(p.aaCooldown,.8);
+  near(hp-t.hp,physical(t,Q.damage[0]+p.stats.bonusAd*Q.bonusAdRatio));
+  assert.equal(p.heroState.talonQ,0);cmd(room,p,{type:'stop'});
+  const before=p.damageDealt;advance(room,Q.bleedDuration+.1);
   const tick=Math.round(skillDamage(p,t,(Q.bleedDamage[0]+p.stats.bonusAd*Q.bleedBonusAdRatio)/3));
   assert.equal(p.damageDealt-before,3*tick);
-  room.firePlayerAutoAttack(p,t,false);assert.equal(p.aaEmpoweredSnapshot,false);
   const other=new GameRoom(),a=player(other,'talon','blue',3000);
-  other.spawnMinionWave();
-  const m=[...other.minions.values()].find(u=>u.team==='red')!;assert.ok(m);m.x=3060;m.y=LANE_Y;
+  other.spawnMinionWave();const m=[...other.minions.values()].find(u=>u.team==='red')!;assert.ok(m);m.x=3060;m.y=LANE_Y;
   assert.ok(executeCast(other,a,'Q',m.x,m.y,m.id));cmd(other,a,{type:'stop'});
   const minionHp=m.hp;updateAbilityRuntime(other,Q.bleedDuration+.1);near(m.hp,minionHp);
 });
-test('Q during AA windup preserves ordinary hit, Q damage and follows only after recovery and normal windup',()=>{
+test('Q during AA windup preserves ordinary hit and original natural attack interval',()=>{
   const room=new GameRoom(),p=player(room,'talon','blue',3000),t=player(room,'vi','red',3060);
   cmd(room,p,{type:'attack',targetId:t.id});until(room,()=>p.aaWindup>0);
-  cmd(room,p,{type:'cast',skill:'Q'});assert.equal(p.aaEmpoweredSnapshot,false);
-  const normal=Math.round(physical(t,p.stats.ad)),q=Math.round(physical(t,Q.damage[0]+p.stats.bonusAd*Q.bonusAdRatio));
-  until(room,()=>p.damageDealt>0);
-  assert.equal(p.damageDealt,normal+q);assert.equal(p.heroState.talonQ,0);
+  const cd=p.aaCooldown,windup=p.aaWindup,start=room.tick;
+  cmd(room,p,{type:'cast',skill:'Q'});near(p.aaCooldown,cd);near(p.aaWindup,windup);
+  until(room,()=>p.heroState.talonQ===0);
   assert.equal(p.heroState.talonQHitTick,room.tick);assert.equal(p.heroState.talonNormalHitTick,room.tick);
-  awaitQFollow(room,p);assert.equal(p.damageDealt,2*normal+q);
+  assert.ok(p.aaCooldown>.5);awaitQFollow(room,p);
+  assert.ok(p.heroState.talonNormalHitTick-start>=Math.floor(cd/DT));
 });
 test('E locks target, blinks behind exactly 20 body gap, silences and resets AA; mark amps only that victim',()=>{
   const room=new GameRoom(),p=player(room,'talon','blue',3000),a=player(room,'vi','red',3070),b=player(room,'vi','red',3230);
@@ -307,28 +301,25 @@ test('early hidden R recall and W immediate return identify each public outward 
   }
 });
 
-test('real AA→Q→AA preserves independent Q damage, configured recovery and ordinary windup',()=>{
+test('real AA→Q does independent damage but never shortens the natural next auto attack',()=>{
   const room=new GameRoom(),p=player(room,'talon','blue',3000),t=player(room,'vi','red',3060);
   const normal=Math.round(physical(t,p.stats.ad)),q=Math.round(physical(t,Q.damage[0]+p.stats.bonusAd*Q.bonusAdRatio));
   cmd(room,p,{type:'attack',targetId:t.id});until(room,()=>p.damageDealt>0);
-  assert.equal(p.damageDealt,normal);assert.ok(p.aaCooldown>.8);
+  assert.equal(p.damageDealt,normal);const cd=p.aaCooldown,first=room.tick;
   cmd(room,p,{type:'cast',skill:'Q'});
-  assert.equal(p.aaCooldown,0);assert.equal(p.attackTargetId,t.id);
+  near(p.aaCooldown,cd);assert.equal(p.attackTargetId,t.id);
   assert.equal(p.damageDealt,normal+q);
-  awaitQFollow(room,p);
-  assert.equal(p.damageDealt,2*normal+q);
-  assert.ok(p.aaCooldown>0);
-  const damage=p.damageDealt;advance(room,.25);assert.equal(p.damageDealt,damage,'Q grants only one reset');
+  awaitQFollow(room,p);assert.ok(p.heroState.talonNormalHitTick-first>=Math.floor(cd/DT));
+  assert.ok(p.aaCooldown>.5);
 });
-test('Q pressed during final windup ticks retains ordinary AA then Q recovery before the next AA',()=>{
+test('Q in each final windup tick retains attack cooldown and original normal attack',()=>{
   for(const remaining of [DT,2*DT]){
     const room=new GameRoom(),p=player(room,'talon','blue',3000),t=player(room,'vi','red',3060);
-    const normal=Math.round(physical(t,p.stats.ad)),q=Math.round(physical(t,Q.damage[0]+p.stats.bonusAd*Q.bonusAdRatio));
     cmd(room,p,{type:'attack',targetId:t.id});until(room,()=>p.aaWindup>0&&p.aaWindup<=remaining+1e-6);
-    assert.equal(p.damageDealt,0);cmd(room,p,{type:'cast',skill:'Q'});
-    assert.ok(p.aaWindup>0);assert.equal(p.aaCooldown,0);
-    until(room,()=>p.damageDealt>0);assert.equal(p.damageDealt,normal+q);
-    awaitQFollow(room,p);assert.equal(p.damageDealt,2*normal+q);
+    assert.equal(p.damageDealt,0);const cd=p.aaCooldown;
+    cmd(room,p,{type:'cast',skill:'Q'});assert.ok(p.aaWindup>0);near(p.aaCooldown,cd);
+    until(room,()=>p.heroState.talonQ===0);assert.ok(p.aaCooldown>.5);
+    awaitQFollow(room,p);
   }
 });
 test('Q without target, stop, move, or an escaping target never attacks phantom target or consumes an uncompleted swing',()=>{
@@ -345,14 +336,14 @@ test('Q without target, stop, move, or an escaping target never attacks phantom 
     advance(room,.3);assert.equal(p.damageDealt,0,input);assert.ok(p.heroState.talonQ>0,input);
   }
 });
-test('E→ordinary AA→Q immediate follow hits the locked enemy without clicking a second time',()=>{
+test('E retains reset, Q follows on same enemy without a second reset',()=>{
   const room=new GameRoom(),p=player(room,'talon','blue',3000),a=player(room,'vi','red',3060),b=player(room,'vi','red',3200);
   cmd(room,p,{type:'attack',targetId:a.id});until(room,()=>p.damageDealt>0);
   cmd(room,p,{type:'cast',skill:'E',targetId:b.id,targetX:b.x,targetY:b.y});
   assert.equal(p.attackTargetId,b.id);const hp=b.hp,afterA=a.hp;
   until(room,()=>b.hp<hp);const first=room.tick,afterB=b.hp;
-  cmd(room,p,{type:'cast',skill:'Q'});until(room,()=>p.heroState.talonQ===0);
-  assert.ok(room.tick-first<=3);assert.ok(b.hp<afterB);assert.ok(a.hp>=afterA);
+  const cd=p.aaCooldown;cmd(room,p,{type:'cast',skill:'Q'});near(p.aaCooldown,cd);
+  assert.ok(b.hp<afterB);assert.ok(a.hp>=afterA);awaitQFollow(room,p);
 });
 test('blood only accompanies real health damage; Q ready and slash are independent and E causes no blood',()=>{
   const room=new GameRoom(),p=player(room,'talon','blue',3000),t=player(room,'vi','red',3060);

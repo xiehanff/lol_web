@@ -81,8 +81,8 @@
       },
       "display": {
         "name": "刺客诡道",
-        "shortDesc": "近身瞬发斩击，重置普攻",
-        "details": "对当前普攻范围内目标瞬发独立物理伤害，重置普攻冷却，{recoverySeconds}s 后摇后按正常普攻前摇接续；无目标时保留{duration}s；命中英雄使其流血{bleedDuration}s，每{bleedInterval}s造成一次物理伤害。",
+        "shortDesc": "近身瞬发斩击，附加流血",
+        "details": "对当前普攻范围内目标瞬发独立物理伤害，不重置普攻，保留{recoverySeconds}s 后摇及原普攻冷却；无目标时保留{duration}s；命中英雄使其流血{bleedDuration}s，每{bleedInterval}s造成一次物理伤害。",
         "stats": "斩击伤害 {damage} + {pct:bonusAdRatio} 额外 AD | 流血总伤害 {bleedDamage} + {pct:bleedBonusAdRatio} 额外 AD",
         "castType": "self"
       },

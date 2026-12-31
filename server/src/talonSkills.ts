@@ -1,6 +1,6 @@
 import config from './config/talon.json' with {type:'json'};
 import {setInstantArtCast} from './instantArtCast.js';
-import {applyCC,applyDamage,applyAttackBonusDamage,resetBasicAttack,startBasicAttackWindup,holdBasicAttackRecovery,basicAttackReady,computeStats,getStructureInvulnerable} from './combat.js';
+import {applyCC,applyDamage,applyAttackBonusDamage,resetBasicAttack,holdBasicAttackRecovery,computeStats,getStructureInvulnerable} from './combat.js';
 import {beginCast,direction,enemyTarget,launchLine,addZone,removeZoneById,type LineVisualEnd} from './heroRuntime.js';
 import {cancelFollow,captureFollowEpoch,withFollowEpoch,noteSkillHit} from './skillFollow.js';
 import {markPositionDiscontinuity} from './positionDiscontinuity.js';
@@ -231,25 +231,14 @@ export const talonKit:HeroKit={
     if(skill==='R')return shadowAssault(room,p,rank);
     let ok=false;
     if(skill==='Q'){
-      // A real ready cooldown can refresh an unspent empowerment (including
-      // training no-cooldown). It never grants more than one enhanced strike.
+      // A real ready cooldown can refresh an unspent Q (including
+      // training no-cooldown). It never grants more than one Q strike.
       if(!beginCast(p,'Q',Q.mana[rank],Q.cd[rank]))return false;
-      // An explicit attack can arrive in the same input batch as Q, before
-      // the room's movement/attack tick starts its windup. Preserve that due
-      // ordinary attack as well as all stages of an already started swing.
-      const prior=p.attackTargetId?room.getUnit(p.attackTargetId):null;
-      if(value(p,'talonQ')<=0&&basicAttackReady(p,room.tick)&&p.aaWindup<=0&&
-        prior?.alive&&prior.team!==p.team&&(!targetId||targetId===prior.id)&&
-        (prior.kind!=='player'||(!isUntargetable(prior)&&room.isEnemyVisibleToTeam(prior,p.team)))&&
-        (prior.kind!=='structure'||!getStructureInvulnerable(room,prior))&&
-        Math.hypot(prior.x-p.x,prior.y-p.y)<=p.stats.range+prior.radius){
-        p.facing=direction(p,prior.x,prior.y).angle;
-        startBasicAttackWindup(p,prior.id);
-      }
-      const committed=p.aaWindup>0&&!!p.aaWindupTargetId&&p.attackTargetId===p.aaWindupTargetId&&!p.aaEmpoweredSnapshot;
+      // Q is independent damage, not an AA reset. Keep any already started
+      // ordinary attack and its original cooldown; Q never starts a new AA.
+      const committed=p.aaWindup>0&&!!p.aaWindupTargetId&&p.attackTargetId===p.aaWindupTargetId;
       p.heroState.talonQ=Q.duration;p.heroState.talonQRank=rank;p.heroState.talonQBufferedAA=committed?1:0;
-      resetBasicAttack(p,committed);
-      // Q remains an instant melee empowerment, not a dash or an auto-chase.
+      // Q remains an instant melee strike, not a dash or an auto-chase.
       // A valid enemy explicitly hovered by the player means: attack that
       // nearby target now, even after a kiting move/stop cleared the old AA.
       const target=targetId?room.getUnit(targetId):null;

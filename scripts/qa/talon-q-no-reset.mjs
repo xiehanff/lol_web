@@ -1,4 +1,4 @@
-// Real Talon Q target/auto-attack reset acceptance. Use an isolated Art Lab
+// Talon Q no-reset and E reset acceptance. Use an isolated Art Lab
 // candidate and install install-talon-trace.mjs before running. No live-room mutation.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -7,7 +7,7 @@ import {mkdir,writeFile,readFile} from 'node:fs/promises';
 const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE??'playwright');
 const url=process.env.QA_URL??'http://127.0.0.1:5302';
 assert.match(url,/^http:\/\/127\.0\.0\.1:\d+$/);
-const output=process.env.QA_OUTPUT??'logs/hero-acceptance/talon-q-targets';
+const output=process.env.QA_OUTPUT??'logs/hero-acceptance/talon-q-no-reset';
 const config=JSON.parse(await readFile(process.env.QA_CONFIG??new URL('../../server/src/config/talon.json',import.meta.url),'utf8')),skills=config.skills;
 assert.ok(skills.Q.params.recoverySeconds>0);
 const modes=process.env.QA_RENDERER?[process.env.QA_RENDERER]:['webgl','canvas'];
@@ -90,43 +90,28 @@ try{
   try{
     await s.prepare();
     const fresh=async()=>{await s.clear();await s.stop();await page.waitForTimeout(100);};
-    // Actual fast mouse+Q inputs. For every scenario retain two distinct
-    // authoritative attack hits (ordinary then Q) and the rendered poses.
-    for(const delay of [0,35,70,105,'after-hit']){
-      await fresh();
-      const a=await s.place({x:s.me.x+50,y:s.me.y});
-      // Prior scenario's AA cooldown must be over, not just Q's training CD.
-      await page.waitForTimeout(1500);
-      const q=await s.point(a,40);await page.mouse.move(q.x,q.y);
-      const mark=s.mark(),hp=s.dummy(a.id).hp;
-      await page.mouse.click(q.x,q.y,{button:'right'});
-      if(delay==='after-hit')await s.until(()=>s.damageAfter(mark,a).length===1,'actual first AA before Q');
-      else if(delay)await page.waitForTimeout(delay);
-      await page.keyboard.press('q');
-      await s.until(()=>s.damageAfter(mark,a).length>=3&&[...s.events.values()].some(e=>!mark.events.has(e.id)&&e.visual==='talon_q'&&distance(e,a)<4),'three actual A-Q-A damage events',3500);
-      const impact=[...s.events.values()].find(e=>!mark.events.has(e.id)&&e.visual==='talon_q'&&distance(e,a)<4);
-      const dmg=s.damageAfter(mark,a).slice(0,3),first=dmg[0],qDamage=dmg[1],last=dmg[2];
-      assert.ok(first.id<qDamage.id&&qDamage.id<impact.id&&impact.id<last.id,'three independently ordered A, Q, A damage events');
-      const art=s.me.talonAttackArt;assert.ok(art&&art.normalTick>art.qTick);
-      const recovery=Math.ceil(skills.Q.params.recoverySeconds*30-1e-8),aa=config.basicAttack;
-      const windup=Math.ceil(Math.min(aa.windupMax,aa.windupFactor/s.me.stats.as)*30-1e-8);
-      assert.equal(art.recoveryUntilTick-art.qTick,recovery,'must retain configured Q recovery');
-      assert.equal(art.normalTick-art.qTick,recovery+windup,'must retain ordinary AA windup');
-      const between=art.normalTick-art.preQTick;
+    // Measure actual authority AA hit ticks before and after Q versus E.
+    // Q must preserve the natural cycle; E alone may reset it.
+    for(const skill of ['Q','E']){
+      await fresh();const a=await s.place({x:s.me.x+50,y:s.me.y});await page.waitForTimeout(1500);
+      const mark=s.mark(),hp=s.dummy(a.id).hp;await s.order(a,40);
+      await s.until(()=>s.damageAfter(mark,a).length>0&&s.me.talonAttackArt?.normalTick>=mark.tick,'first ordinary hit');
+      const first=s.me.talonAttackArt.normalTick,period=30/s.me.stats.as,skillMark=s.mark();
+      const command=await s.cast(skill,s.dummy(a.id),40);
+      await s.until(()=>s.me.talonAttackArt?.normalTick>first,'next actual ordinary hit',4500);
+      const art=s.me.talonAttackArt,delta=art.normalTick-first,ack=s.ackTick(skillMark,command);
+      if(skill==='Q'){
+        assert.ok(art.qTick>=first&&art.qTick<=ack+1,'Q independent direct hit');
+        assert.equal(art.recoveryUntilTick-art.qTick,Math.ceil(skills.Q.params.recoverySeconds*30-1e-8));
+        assert.ok(delta>=Math.floor(period)-1&&delta<=Math.ceil(period)+2,'Q must retain natural AA cadence: '+delta);
+      }else assert.ok(delta<period-3,'E must still reset faster than natural cadence: '+delta);
+      const events=s.damageAfter(mark,a);
       assert.ok(s.dummy(a.id).hp<hp);
-      const commands=s.sent.slice(mark.sent);
-      assert.equal(commands.filter(m=>m.type==='attack').length,1);
-      assert.equal(commands.filter(m=>m.type==='cast'&&m.skill==='Q').length,1);
-      await s.until(()=>page.evaluate(({tick})=>{
-        const poses=window.__talonQA.poses.filter(p=>p.tick>=tick);
-        const a=poses.findIndex(p=>p.pose==='attack');
-        const q=poses.findIndex((p,i)=>i>a&&p.pose==='castQ');
-        return a>=0&&q>a&&poses.some((p,i)=>i>q&&p.pose==='attack');
-      },{tick:mark.tick}),'actual A-Q recovery-A poses rendered in order');
       const trace=(await page.evaluate(()=>window.__talonQA.poses)).filter(p=>p.tick>=mark.tick);
-      const normalPose=trace.find(p=>p.pose==='attack'),qPose=trace.find(p=>p.pose==='castQ'&&p.time>normalPose.time),lastPose=trace.find(p=>p.pose==='attack'&&p.time>qPose.time);
-      cases.push({mode,delay,firstTick:first.tick,qTick:qDamage.tick,lastTick:last.tick,intervalMs:between*1000/30,resetMs:(art.normalTick-art.qTick)*1000/30,recoveryMs:recovery*1000/30,windupMs:windup*1000/30,damage:dmg.map(e=>e.text),healthBefore:hp,healthAfter:s.dummy(a.id).hp,poseCount:trace.length,normalPoseTick:normalPose.tick,qPoseTick:qPose.tick,lastPoseTick:lastPose.tick,errors:s.errors,closed:s.closed});
-      await page.screenshot({path:output+'/'+mode+'-fast-'+delay+'.png'});
+      assert.ok(trace.some(p=>p.pose==='attack'));
+      assert.ok(trace.some(p=>p.pose===(skill==='Q'?'castQ':'castE')),'actual skill pose');
+      cases.push({mode,skill,firstTick:first,lastTick:art.normalTick,naturalTicks:period,actualTicks:delta,ack,damage:events.map(e=>e.text),errors:s.errors,closed:s.closed});
+      await page.screenshot({path:output+'/'+mode+'-'+skill+'.png'});
     }
     report.push(...cases);for(const row of cases)console.log(JSON.stringify(row));
   }finally{await page.close();await writeFile(output+'/'+mode+'-snapshots.json',JSON.stringify(s.packets));}
