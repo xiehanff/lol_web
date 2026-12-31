@@ -239,7 +239,7 @@ export function broadcastSnapshots(ctx: GameRoom): void {
           ranged:!!basicAttackOf(p.championId).projectile,untargetable:isUntargetable(p),resourceType:resourceTypeOf(p.championId),deathVisual:!p.alive&&!p.trainingDummy&&p.respawnTimer>respawnSeconds(p.level)-2,
           attackEmpowered:p.anim==='attack'&&p.animTimer>0?!!p.aaEmpoweredSnapshot:undefined,
           talonAttackArt:p.championId==='talon'&&p.alive&&p.anim==='attack'?{
-            normalTick:p.heroState.talonNormalHitTick,preQTick:p.heroState.talonPreQNormalTick,qTick:p.heroState.talonQHitTick
+            normalTick:p.heroState.talonNormalHitTick,preQTick:p.heroState.talonPreQNormalTick,qTick:p.heroState.talonQHitTick,recoveryUntilTick:p.heroState.talonQRecoveryUntilTick
           }:undefined,
           attackPhase: p.anim === 'attack' && p.animTimer > 0 ? (p.aaWindup > 0 ? 'windup' : p.animTimer > basicAttackOf(p.championId).animationSeconds*.32 ? 'attack' : 'recover') : undefined,
           castSkill: p.anim === 'cast' ? p.castSkill : undefined,

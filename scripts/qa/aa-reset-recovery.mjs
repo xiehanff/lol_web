@@ -92,7 +92,10 @@ try{
       const first=s.damageAfter(mark,a)[0],qMark=s.mark(),cast=await s.cast(skill,a,40);
       await s.until(()=>s.damageAfter(qMark,a).length>0,'actual reset damage');
       const hit=s.damageAfter(qMark,a)[0],ack=s.ackTick(qMark,cast);
-      assert.ok(hit.tick>=ack&&hit.tick-ack<=1,'reset should hit on first legal tick');
+      const stats=JSON.parse(await readFile(new URL('../../server/src/config/'+hero+'.json',import.meta.url),'utf8')).basicAttack;
+      const windup=Math.ceil(Math.min(stats.windupMax,stats.windupFactor/s.me.stats.as)*30-1e-8);
+      assert.ok(hit.tick-ack>=windup-1&&hit.tick-ack<=windup+2,'reset must retain normal AA windup, not old cooldown');
+      assert.ok(s.snapshots(qMark).some(f=>f.players.some(p=>p.id===s.me.id&&p.attackPhase==='windup')),'actual windup absent');
       assert.ok(s.sent.slice(qMark.sent).filter(m=>m.type==='attack').length===0,'reset AA should resume automatically');
       assert.ok(!s.errors.length&&!s.closed);
       const result={hero,skill,mode,firstTick:first.tick,resetTick:hit.tick,ack,resetMs:(hit.tick-ack)*1000/30,actualDamage:hit.text,errors:s.errors};

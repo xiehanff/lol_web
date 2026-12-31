@@ -13,7 +13,7 @@ import {
   applyDamage,
   applyViWStack,
   computeStats,
-  getStructureInvulnerable,startBasicAttackWindup
+  getStructureInvulnerable,startBasicAttackWindup,basicAttackReady
 } from './combat.js';
 import {
   BLUE_FOUNTAIN,
@@ -42,22 +42,6 @@ import {basicAttackDamage} from './growthStats.js';
 import {heroKitFor,isUntargetable} from './heroKits.js';
 import {tickDurableCombatCooldowns,restoreReadyMalphiteShield,interruptOrdinaryDash} from './playerCombatLifecycle.js';
 import type { GameRoom } from './gameRoom.js';
-
-/** Resets fire the next authorized AA immediately, not via a second
- * windup. Dashes, control, vision and enemy range are still authoritative. */
-function startAttack(ctx:GameRoom,p:PlayerEntity,target:CombatUnit):void{
-  if(!startBasicAttackWindup(p,target.id))return;
-  p.aaWindupTargetId=null;
-  ctx.firePlayerAutoAttack(p,target,p.aaEmpoweredSnapshot);
-}
-function finishBufferedReset(ctx:GameRoom,p:PlayerEntity):void{
-  if(!p.aaResetReady||p.aaCooldown>0||!p.alive||p.ccHardRemaining>0||p.charm||p.knockback||
-    p.dash||p.pendingCast||castBlocksWalking(p)||heroKitFor(p.championId)?.canAttack?.(p)===false)return;
-  const t=p.attackTargetId?ctx.getUnit(p.attackTargetId):null;
-  if(!t?.alive||t.team===p.team||(t.kind==='player'&&(isUntargetable(t)||!ctx.isEnemyVisibleToTeam(t,p.team)))||
-    (t.kind==='structure'&&getStructureInvulnerable(ctx,t))||Math.hypot(t.x-p.x,t.y-p.y)>p.stats.range+t.radius)return;
-  p.facing=Math.atan2(t.y-p.y,t.x-p.x);startAttack(ctx,p,t);
-}
 
 export function updatePlayer(ctx: GameRoom, p: PlayerEntity, dt: number): void {
     tickSummoners(ctx,p,dt);
@@ -274,7 +258,6 @@ export function updatePlayer(ctx: GameRoom, p: PlayerEntity, dt: number): void {
         const range=p.stats.range-(p.championId==='vi'&&p.viEEmpowered&&!p.aaEmpoweredSnapshot?VI_E.bonusRange:0);
         if (tgt && tgt.alive && (tgt.kind !== 'player' || ctx.isEnemyVisibleToTeam(tgt, p.team)) && Math.hypot(tgt.x - p.x, tgt.y - p.y) <= range + tgt.radius + (tgt.kind === 'structure' ? 0 : basicAttackOf(p.championId).windupTolerance)) {
           ctx.firePlayerAutoAttack(p, tgt, p.aaEmpoweredSnapshot);
-          finishBufferedReset(ctx,p);
           // Keep real contact visible for two snapshots; does not hold movement or AA cooldown.
           if(p.alive)p.animTimer=Math.max(p.animTimer,basicAttackOf(p.championId).animationSeconds*.32+dt*2.1);
         }
@@ -303,10 +286,9 @@ export function updatePlayer(ctx: GameRoom, p: PlayerEntity, dt: number): void {
           p.moveTarget = null;
           p.facing = Math.atan2(tgt.y - p.y, tgt.x - p.x);
           if(!attackAllowed){p.anim='idle';return;}
-          if (p.aaCooldown <= 0) {
-            // Start quick responsive AA windup
-            if(p.aaResetReady&&(tgt.kind==='player'&&isUntargetable(tgt)||tgt.kind==='structure'&&getStructureInvulnerable(ctx,tgt)))return;
-            startAttack(ctx,p,tgt);
+          if (basicAttackReady(p,ctx.tick)) {
+            if(tgt.kind==='player'&&isUntargetable(tgt)||tgt.kind==='structure'&&getStructureInvulnerable(ctx,tgt))return;
+            if(!heroKitFor(p.championId)?.prepareAttack?.(ctx,p,tgt))startBasicAttackWindup(p,tgt.id);
           } else {
             p.anim = p.animTimer > 0 ? 'attack' : 'idle';
           }

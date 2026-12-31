@@ -123,7 +123,7 @@ export interface PlayerEntity {
   pendingCast: PendingCast | null;
   resumeAttackOnlyInRange?:boolean;
   aaCooldown: number;
-  aaResetReady?:boolean;
+  aaRecoveryUntilTick?:number;
   aaWindup: number;
   aaWindupTargetId: string | null;
   aaEmpoweredSnapshot: boolean;

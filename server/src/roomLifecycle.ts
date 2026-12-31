@@ -129,7 +129,7 @@ export function resetPlayerForMatch(ctx: GameRoom, p: PlayerEntity): void {
     p.attackMoveTarget = null;
     p.pendingCast = null;
     p.aaCooldown = 0;
-    p.aaResetReady = false;
+    p.aaRecoveryUntilTick = 0;
     p.aaWindup = 0;
     p.aaWindupTargetId = null;
     p.aaEmpoweredSnapshot = false;

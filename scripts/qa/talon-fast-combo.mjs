@@ -9,7 +9,7 @@ const url=process.env.QA_URL??'http://127.0.0.1:5302';
 assert.match(url,/^http:\/\/127\.0\.0\.1:\d+$/);
 const output=process.env.QA_OUTPUT??'logs/hero-acceptance/talon-q-targets';
 const config=JSON.parse(await readFile(process.env.QA_CONFIG??new URL('../../server/src/config/talon.json',import.meta.url),'utf8')),skills=config.skills;
-assert.equal(skills.Q.params.empoweredWindupMax,undefined);
+assert.ok(skills.Q.params.recoverySeconds>0);
 const modes=process.env.QA_RENDERER?[process.env.QA_RENDERER]:['webgl','canvas'];
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
 const browser=await chromium.launch({channel:'chrome',headless:true,args:['--enable-gpu']});
@@ -107,9 +107,12 @@ try{
       const impact=[...s.events.values()].find(e=>!mark.events.has(e.id)&&e.visual==='talon_q'&&distance(e,a)<4);
       const dmg=s.damageAfter(mark,a).slice(0,3),first=dmg[0],qDamage=dmg[1],last=dmg[2];
       assert.ok(first.id<qDamage.id&&qDamage.id<impact.id&&impact.id<last.id,'three independently ordered A, Q, A damage events');
-      const between=last.tick-first.tick;
-      assert.ok(between<=3,'full AQA damage span >100ms: '+between);
-      assert.ok(last.tick- qDamage.tick<=1,'reset AA delayed after Q hit');
+      const art=s.me.talonAttackArt;assert.ok(art&&art.normalTick>art.qTick);
+      const recovery=Math.ceil(skills.Q.params.recoverySeconds*30-1e-8),aa=config.basicAttack;
+      const windup=Math.ceil(Math.min(aa.windupMax,aa.windupFactor/s.me.stats.as)*30-1e-8);
+      assert.equal(art.recoveryUntilTick-art.qTick,recovery,'must retain configured Q recovery');
+      assert.equal(art.normalTick-art.qTick,recovery+windup,'must retain ordinary AA windup');
+      const between=art.normalTick-art.preQTick;
       assert.ok(s.dummy(a.id).hp<hp);
       const commands=s.sent.slice(mark.sent);
       assert.equal(commands.filter(m=>m.type==='attack').length,1);
@@ -119,10 +122,10 @@ try{
         const a=poses.findIndex(p=>p.pose==='attack');
         const q=poses.findIndex((p,i)=>i>a&&p.pose==='castQ');
         return a>=0&&q>a&&poses.some((p,i)=>i>q&&p.pose==='attack');
-      },{tick:mark.tick}),'actual A-Q-A poses rendered in order');
+      },{tick:mark.tick}),'actual A-Q recovery-A poses rendered in order');
       const trace=(await page.evaluate(()=>window.__talonQA.poses)).filter(p=>p.tick>=mark.tick);
       const normalPose=trace.find(p=>p.pose==='attack'),qPose=trace.find(p=>p.pose==='castQ'&&p.time>normalPose.time),lastPose=trace.find(p=>p.pose==='attack'&&p.time>qPose.time);
-      cases.push({mode,delay,firstTick:first.tick,qTick:qDamage.tick,lastTick:last.tick,intervalMs:between*1000/30,resetMs:(last.tick-qDamage.tick)*1000/30,damage:dmg.map(e=>e.text),healthBefore:hp,healthAfter:s.dummy(a.id).hp,poseCount:trace.length,normalPoseTick:normalPose.tick,qPoseTick:qPose.tick,lastPoseTick:lastPose.tick,errors:s.errors,closed:s.closed});
+      cases.push({mode,delay,firstTick:first.tick,qTick:qDamage.tick,lastTick:last.tick,intervalMs:between*1000/30,resetMs:(art.normalTick-art.qTick)*1000/30,recoveryMs:recovery*1000/30,windupMs:windup*1000/30,damage:dmg.map(e=>e.text),healthBefore:hp,healthAfter:s.dummy(a.id).hp,poseCount:trace.length,normalPoseTick:normalPose.tick,qPoseTick:qPose.tick,lastPoseTick:lastPose.tick,errors:s.errors,closed:s.closed});
       await page.screenshot({path:output+'/'+mode+'-fast-'+delay+'.png'});
     }
     report.push(...cases);for(const row of cases)console.log(JSON.stringify(row));

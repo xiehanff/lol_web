@@ -18,16 +18,17 @@ export function drawTalonCastFallback(ctx:CanvasRenderingContext2D,v:ActiveVfx,p
 }
 
 
-// Damage can resolve in the same server tick. Keep three authored poses
-// legible on the delayed render clock without imposing any combat delay.
-export function talonComboPose(art:{normalTick?:number;preQTick?:number;qTick?:number}|undefined,
+// Show the actual Q recovery and the ordinary AA timing on the same
+// delayed battle clock. No artificial delay or fabricated hit.
+export function talonComboPose(art:{normalTick?:number;preQTick?:number;qTick?:number;recoveryUntilTick?:number}|undefined,
   qActive:boolean,tick:number):'attack'|'windup'|'castQ'|undefined{
-  const q=art?.qTick,normal=art?.normalTick,pre=art?.preQTick;
-  if(q===undefined||qActive||tick<q-6||tick>q+6)return undefined;
+  const q=art?.qTick,normal=art?.normalTick,pre=art?.preQTick,end=art?.recoveryUntilTick;
+  if(q===undefined||end===undefined||qActive||tick<q-6||tick>end+8)return undefined;
   const before=pre!==undefined&&pre>=0&&q-pre<=6;
-  const qArt=before?Math.max(q,pre+1.5):q;
+  const qArt=before?Math.min(end,Math.max(q,pre+1)):q;
   if(before&&tick>=pre&&tick<qArt)return 'attack';
-  if(tick>=qArt&&tick<qArt+1.5)return 'castQ';
-  if(normal!==undefined&&normal>=q&&tick>=Math.max(normal,qArt+1.5)&&tick<qArt+4)return 'attack';
+  if(tick>=qArt&&tick<end)return 'castQ';
+  if(tick>=end&&normal!==undefined&&normal>q&&tick<normal)return 'windup';
+  if(normal!==undefined&&normal>q&&tick>=normal&&tick<normal+2)return 'attack';
   return undefined;
 }

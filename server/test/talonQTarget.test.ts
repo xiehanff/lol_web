@@ -29,7 +29,16 @@ function attack(room:GameRoom,p:PlayerEntity,target:PlayerEntity,send:(m:object)
   const hp=target.hp;send({type:'attack',targetId:target.id});until(room,()=>target.hp<hp);
   assert.equal(p.attackTargetId,target.id);assert.ok(p.aaCooldown>.4);
 }
-test('AA→move/stop→hovered Q alone causes immediate Q and next-tick AA',()=>{
+function followAfterRecovery(room:GameRoom,p:PlayerEntity,target:PlayerEntity){
+  const deadline=p.heroState.talonQRecoveryUntilTick,hit=p.heroState.talonQHitTick,hp=target.hp;
+  assert.equal(deadline-hit,3);
+  while(room.tick<deadline-1){room.step(DT,false);assert.ok(p.aaWindup<=0);assert.ok(target.hp>=hp);}
+  room.step(DT,false);assert.equal(room.tick,deadline);assert.ok(p.aaWindup>0);
+  assert.ok(target.hp>=hp);
+  until(room,()=>target.hp<hp);
+  assert.ok(room.tick>deadline);assert.ok(p.aaCooldown>0);
+}
+test('AA→move/stop→hovered Q causes immediate Q and a complete recovery before AA',()=>{
   for(const order of ['move','stop'] as const){
     const {room,p,a,send}=training();attack(room,p,a,send);
     send(order==='move'?{type:'move',x:2800,y:LANE_Y}:{type:'stop'});
@@ -37,8 +46,8 @@ test('AA→move/stop→hovered Q alone causes immediate Q and next-tick AA',()=>
     const hp=a.hp,tick=room.tick;hoverQ(send,a);
     assert.equal(p.attackTargetId,a.id);assert.equal(p.moveTarget,null);
     assert.ok(a.hp<hp&&p.heroState.talonQ===0,'independent Q hits immediately');
-    const afterQ=a.hp;room.step(DT);
-    assert.ok(a.hp<afterQ&&p.aaWindup===0);assert.ok(room.tick-tick<=1);assert.ok(p.aaCooldown>.4);
+    followAfterRecovery(room,p,a);
+    assert.ok(p.heroState.talonQHitTick===tick);
   }
 });
 test('hovered Q on a fresh nearby target supersedes attack-move and old target A',()=>{
@@ -59,7 +68,7 @@ test('training noCooldown permits refresh even if previous Q remains armed; hove
   const hp=a.hp;
   hoverQ(send,a);assert.equal(p.attackTargetId,a.id);
   assert.ok(a.hp<hp&&p.heroState.talonQ===0);
-  room.step(DT);const after=a.hp;assert.ok(p.aaCooldown>.4);
+  followAfterRecovery(room,p,a);const after=a.hp;assert.ok(p.aaCooldown>.4);
   for(let i=0;i<5;i++)room.step(DT);
   assert.ok(a.hp>=after,'no duplicate attack before cooldown');
 });
@@ -109,26 +118,33 @@ test('committed A windup before hovered Q on B lands ordinary A then Q and AA B,
   hoverQ(send,b);assert.equal(p.attackTargetId,b.id);assert.ok(p.aaWindup>0);
   until(room,()=>a.hp<aHp);assert.equal(p.heroState.talonQ,0);assert.ok(b.hp<bHp);
   assert.equal(p.heroState.talonQHitTick,room.tick);assert.equal(p.heroState.talonNormalHitTick,room.tick);
-  assert.equal(p.attackTargetId,b.id);assert.equal(p.aaWindup,0);
+  assert.equal(p.attackTargetId,b.id);followAfterRecovery(room,p,b);
 });
 
 function assertThreeHits(room:GameRoom,p:PlayerEntity,a:PlayerEntity,send:(m:object)=>void,delay:number){
   send({type:'attack',targetId:a.id});
   if(delay>=0){until(room,()=>p.aaWindup>0);for(let i=0;i<delay;i++)room.step(DT);}
-  const hp=a.hp;
-  hoverQ(send,a);
+  const hp=a.hp;hoverQ(send,a);
   for(let i=0;i<8&&a.hp===hp;i++)room.step(DT,false);
   assert.ok(a.hp<hp);
   const damage=room.effects.filter(e=>e.kind==='dmg'&&Math.abs(e.x-a.x)<20);
-  assert.equal(damage.length,3,'actual A, Q, A must be distinct damage events');
-  assert.equal(p.heroState.talonQ,0);assert.equal(p.aaResetReady,false);assert.equal(p.aaWindup,0);
+  assert.equal(damage.length,2,'ordinary AA and Q hit first; next AA must wait');
+  assert.equal(p.heroState.talonQ,0);
   assert.equal(p.heroState.talonPreQNormalTick,room.tick);
   assert.equal(p.heroState.talonQHitTick,room.tick);
-  assert.equal(p.heroState.talonNormalHitTick,room.tick);
+  followAfterRecovery(room,p,a);
 }
-test('same input tick A-Q produces three independent hits at first ordinary contact',()=>{
+test('same input tick A-Q preserves ordinary damage and independent Q, not immediate third damage',()=>{
   const {room,p,a,send}=training();assertThreeHits(room,p,a,send,-1);
 });
-test('Q at every ordinary windup stage lands all three damage events on same tick',()=>{
+test('Q at every ordinary windup stage keeps the same recovery and next AA timing',()=>{
   for(const delay of [0,1,2]){const {room,p,a,send}=training();assertThreeHits(room,p,a,send,delay);}
+});
+test('empty Q resolves before starting the next ordinary attack; movement remains independent of recovery',()=>{
+  const {room,p,a,send}=training();send({type:'cast',skill:'Q'});
+  assert.ok(p.heroState.talonQ>0);const hp=a.hp;
+  send({type:'attack',targetId:a.id});room.step(DT,false);
+  assert.ok(a.hp<hp);assert.equal(p.aaWindup,0);const afterQ=a.hp;
+  send({type:'move',x:2700,y:LANE_Y});const x=p.x;room.step(DT,false);
+  assert.ok(p.x<x,'Q recovery must not lock walking');assert.ok(a.hp>=afterQ);
 });

@@ -26,6 +26,15 @@ function advance(room:GameRoom,seconds:number){for(let i=0;i<Math.ceil(seconds/D
 function until(room:GameRoom,fn:()=>boolean,seconds=3){for(let i=0;i<Math.ceil(seconds/DT);i++){if(fn())return;room.step(DT);}assert.ok(fn(),'timeout');}
 function cmd(room:GameRoom,p:PlayerEntity,m:object){room.handleMessage(p.id,JSON.stringify(m));}
 function near(a:number,b:number,eps=1e-5){assert.ok(Math.abs(a-b)<eps,`expected ${b}, got ${a}`);}
+function awaitQFollow(room:GameRoom,p:PlayerEntity){
+  const hit=p.heroState.talonQHitTick,untilTick=p.heroState.talonQRecoveryUntilTick;
+  assert.equal(untilTick-hit,Math.ceil(Q.recoverySeconds/DT-1e-9));
+  const damage=p.damageDealt;
+  while(room.tick<untilTick-1){room.step(DT,false);assert.ok(p.aaWindup<=0);assert.equal(p.damageDealt,damage);}
+  room.step(DT,false);assert.equal(room.tick,untilTick);assert.ok(p.aaWindup>0);assert.equal(p.damageDealt,damage);
+  until(room,()=>p.damageDealt>damage);
+  assert.ok(p.heroState.talonNormalHitTick>untilTick,'AA must retain its own ordinary windup');
+}
 function physical(t:PlayerEntity,amount:number){return amount*100/(100+t.stats.armor);}
 function skillDamage(p:PlayerEntity,t:PlayerEntity,amount:number){return physical(t,amount*(1+p.stats.skillAmpPct));}
 
@@ -50,10 +59,11 @@ test('Q instant reset, separate damage and one ordinary attack and exactly three
   p.aaCooldown=.8;p.aaWindup=.1;p.aaWindupTargetId=t.id;
   cmd(room,p,{type:'cast',skill:'Q'});
   assert.equal(p.aaCooldown,0);assert.equal(p.aaWindup,0);assert.ok(buildSkillState(room,p,'Q').active);
-  const hp=t.hp;
-  room.firePlayerAutoAttack(p,t,false);
-  near(hp-t.hp,physical(t,p.stats.ad+Q.damage[0]+p.stats.bonusAd*Q.bonusAdRatio));
+  const damage=p.damageDealt;
+  cmd(room,p,{type:'attack',targetId:t.id});room.step(DT,false);
+  assert.equal(p.damageDealt-damage,Math.round(physical(t,Q.damage[0]+p.stats.bonusAd*Q.bonusAdRatio)));
   assert.equal(p.aaEmpoweredSnapshot,false);assert.equal(buildSkillState(room,p,'Q').active,undefined);
+  awaitQFollow(room,p);cmd(room,p,{type:'stop'});
   const before=p.damageDealt;
   advance(room,Q.bleedDuration+.1);
   const tick=Math.round(skillDamage(p,t,(Q.bleedDamage[0]+p.stats.bonusAd*Q.bleedBonusAdRatio)/3));
@@ -62,18 +72,18 @@ test('Q instant reset, separate damage and one ordinary attack and exactly three
   const other=new GameRoom(),a=player(other,'talon','blue',3000);
   other.spawnMinionWave();
   const m=[...other.minions.values()].find(u=>u.team==='red')!;assert.ok(m);m.x=3060;m.y=LANE_Y;
-  assert.ok(executeCast(other,a,'Q'));other.firePlayerAutoAttack(a,m,false);
+  assert.ok(executeCast(other,a,'Q',m.x,m.y,m.id));cmd(other,a,{type:'stop'});
   const minionHp=m.hp;updateAbilityRuntime(other,Q.bleedDuration+.1);near(m.hp,minionHp);
 });
-test('Q during AA windup preserves the ordinary AA and produces all three hits in one authority tick',()=>{
+test('Q during AA windup preserves ordinary hit, Q damage and follows only after recovery and normal windup',()=>{
   const room=new GameRoom(),p=player(room,'talon','blue',3000),t=player(room,'vi','red',3060);
   cmd(room,p,{type:'attack',targetId:t.id});until(room,()=>p.aaWindup>0);
   cmd(room,p,{type:'cast',skill:'Q'});assert.equal(p.aaEmpoweredSnapshot,false);
-  const expected=2*Math.round(physical(t,p.stats.ad))+Math.round(physical(t,Q.damage[0]+p.stats.bonusAd*Q.bonusAdRatio));
+  const normal=Math.round(physical(t,p.stats.ad)),q=Math.round(physical(t,Q.damage[0]+p.stats.bonusAd*Q.bonusAdRatio));
   until(room,()=>p.damageDealt>0);
-  assert.equal(p.damageDealt,expected);assert.equal(p.heroState.talonQ,0);
-  assert.equal(p.aaWindup,0);assert.equal(p.aaResetReady,false);
+  assert.equal(p.damageDealt,normal+q);assert.equal(p.heroState.talonQ,0);
   assert.equal(p.heroState.talonQHitTick,room.tick);assert.equal(p.heroState.talonNormalHitTick,room.tick);
+  awaitQFollow(room,p);assert.equal(p.damageDealt,2*normal+q);
 });
 test('E locks target, blinks behind exactly 20 body gap, silences and resets AA; mark amps only that victim',()=>{
   const room=new GameRoom(),p=player(room,'talon','blue',3000),a=player(room,'vi','red',3070),b=player(room,'vi','red',3230);
@@ -212,7 +222,7 @@ test('R invisible Talon remains vulnerable to area damage and cannot receive aut
 });
 test('old bleed cannot affect a player after death and reset, and old mark never boosts the new life',()=>{
   const room=new GameRoom(),p=player(room,'talon','blue',3000),enemy=player(room,'vi','red',3160);
-  assert.ok(executeCast(room,p,'E',enemy.x,enemy.y,enemy.id));assert.ok(executeCast(room,p,'Q'));room.firePlayerAutoAttack(p,enemy,false);
+  assert.ok(executeCast(room,p,'E',enemy.x,enemy.y,enemy.id));assert.ok(executeCast(room,p,'Q'));until(room,()=>p.heroState.talonQ===0);cmd(room,p,{type:'stop'});
   applyDamage(room,p,enemy,50000,'true','skill');assert.equal(enemy.alive,false);
   // GameRoom death replaces heroState; the same ID can later respawn.
   enemy.alive=true;enemy.hp=enemy.stats.maxHp;const hp=enemy.hp;
@@ -259,7 +269,7 @@ test('Talon E art cue survives immediate AA windup, with no extra attack or move
   p.aaCooldown=1;assert.ok(executeCast(room,p,'E',enemy.x,enemy.y,enemy.id));
   assert.equal(p.aaCooldown,0);assert.equal(instantArtCast(p,room.time)?.skill,'E');
   room.step(DT);
-  assert.equal(p.anim,'attack');assert.equal(p.aaWindup,0);assert.ok(p.aaCooldown>0);
+  assert.equal(p.anim,'attack');assert.ok(p.aaWindup>0);assert.ok(p.aaCooldown>0);
   assert.equal(instantArtCast(p,room.time)?.skill,'E');
   room.time+=.27;assert.equal(instantArtCast(p,room.time),undefined);
 });
@@ -297,32 +307,28 @@ test('early hidden R recall and W immediate return identify each public outward 
   }
 });
 
-test('real AA→Q→AA lands automatically within 3 ticks of Q, with original ordinary hit intact and cooldown reset',()=>{
+test('real AA→Q→AA preserves independent Q damage, configured recovery and ordinary windup',()=>{
   const room=new GameRoom(),p=player(room,'talon','blue',3000),t=player(room,'vi','red',3060);
-  const normal=Math.round(physical(t,p.stats.ad));
+  const normal=Math.round(physical(t,p.stats.ad)),q=Math.round(physical(t,Q.damage[0]+p.stats.bonusAd*Q.bonusAdRatio));
   cmd(room,p,{type:'attack',targetId:t.id});until(room,()=>p.damageDealt>0);
   assert.equal(p.damageDealt,normal);assert.ok(p.aaCooldown>.8);
-  const first=room.tick;
   cmd(room,p,{type:'cast',skill:'Q'});
   assert.equal(p.aaCooldown,0);assert.equal(p.attackTargetId,t.id);
-  assert.ok(p.damageDealt>normal,'Q damage is independent and immediate');
-  room.step(DT);assert.equal(p.aaWindup,0);assert.equal(p.heroState.talonQ,0);
-  assert.ok(room.tick-first<=1,`reset strike delay: ${(room.tick-first)*DT}s`);
-  assert.equal(p.damageDealt,2*normal+Math.round(physical(t,Q.damage[0]+p.stats.bonusAd*Q.bonusAdRatio)));
-  assert.ok(p.aaCooldown>.8);
+  assert.equal(p.damageDealt,normal+q);
+  awaitQFollow(room,p);
+  assert.equal(p.damageDealt,2*normal+q);
+  assert.ok(p.aaCooldown>0);
   const damage=p.damageDealt;advance(room,.25);assert.equal(p.damageDealt,damage,'Q grants only one reset');
 });
-test('Q pressed in the last two windup ticks preserves ordinary AA and empowers the following separate attack',()=>{
+test('Q pressed during final windup ticks retains ordinary AA then Q recovery before the next AA',()=>{
   for(const remaining of [DT,2*DT]){
     const room=new GameRoom(),p=player(room,'talon','blue',3000),t=player(room,'vi','red',3060);
-    const normal=Math.round(physical(t,p.stats.ad));
-    cmd(room,p,{type:'attack',targetId:t.id});
-    until(room,()=>p.aaWindup>0&&p.aaWindup<=remaining+1e-6);
+    const normal=Math.round(physical(t,p.stats.ad)),q=Math.round(physical(t,Q.damage[0]+p.stats.bonusAd*Q.bonusAdRatio));
+    cmd(room,p,{type:'attack',targetId:t.id});until(room,()=>p.aaWindup>0&&p.aaWindup<=remaining+1e-6);
     assert.equal(p.damageDealt,0);cmd(room,p,{type:'cast',skill:'Q'});
-    assert.ok(p.aaWindup>0);assert.equal(p.aaCooldown,0);assert.equal(p.aaEmpoweredSnapshot,false);
-    until(room,()=>p.damageDealt>0);
-    assert.equal(p.heroState.talonQ,0);assert.equal(p.aaWindup,0);
-    assert.equal(p.heroState.talonQHitTick,room.tick);assert.equal(p.damageDealt,2*normal+Math.round(physical(t,Q.damage[0]+p.stats.bonusAd*Q.bonusAdRatio)));
+    assert.ok(p.aaWindup>0);assert.equal(p.aaCooldown,0);
+    until(room,()=>p.damageDealt>0);assert.equal(p.damageDealt,normal+q);
+    awaitQFollow(room,p);assert.equal(p.damageDealt,2*normal+q);
   }
 });
 test('Q without target, stop, move, or an escaping target never attacks phantom target or consumes an uncompleted swing',()=>{
@@ -353,7 +359,7 @@ test('blood only accompanies real health damage; Q ready and slash are independe
   assert.ok(executeCast(room,p,'Q'));
   assert.ok(room.effects.some(e=>e.visual==='talon_q_ready'&&e.x===p.x&&e.y===p.y));
   assert.equal(room.effects.filter(e=>e.visual==='talon_blood').length,0);
-  room.firePlayerAutoAttack(p,t,false);
+  cmd(room,p,{type:'attack',targetId:t.id});room.step(DT,false);cmd(room,p,{type:'stop'});
   const hit=room.effects.find(e=>e.visual==='talon_q')!;
   assert.ok(hit);near(hit.angle!,0);near(hit.x2!,p.x);near(hit.y2!,p.y);
   assert.equal(room.effects.filter(e=>e.visual==='talon_blood').length,1);
@@ -364,7 +370,7 @@ test('blood only accompanies real health damage; Q ready and slash are independe
   shielded.shields.push({source:'other',amount:10000,remaining:8});
   assert.ok(executeCast(other,a,'E',shielded.x,shielded.y,shielded.id));
   assert.equal(other.effects.some(e=>e.visual==='talon_blood'),false);
-  assert.ok(executeCast(other,a,'Q'));other.firePlayerAutoAttack(a,shielded,false);
+  assert.ok(executeCast(other,a,'Q'));until(other,()=>a.heroState.talonQ===0);cmd(other,a,{type:'stop'});
   updateAbilityRuntime(other,Q.bleedDuration+.01);
   assert.equal(other.effects.some(e=>e.visual==='talon_blood'),false);
 });

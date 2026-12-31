@@ -12,7 +12,7 @@ const config=JSON.parse(await readFile(process.env.QA_CONFIG??new URL('../../ser
 const P=skills.P.params,Q=skills.Q.params,W=skills.W.params,E=skills.E.params,R=skills.R.params;
 assert.deepEqual([W.bladeCount,W.coneHalfAngleDeg,W.range,W.speed,W.returnSpeed,W.returnDelay??0],[5,32,300,720,980,0]);
 assert.deepEqual([R.bladeCount,R.range,R.speed,R.returnSpeed,R.recastDelay,R.duration],[12,320,950,1150,.4,2.5]);
-assert.equal(E.backGap,20);assert.equal(Q.empoweredWindupMax,undefined);
+assert.equal(E.backGap,20);assert.ok(Q.recoverySeconds>0);
 const modes=process.env.QA_RENDERER?[process.env.QA_RENDERER]:['webgl','canvas'];
 const directions=Array.from({length:8},(_,i)=>({name:['right','down-right','down','down-left','left','up-left','up','up-right'][i],angle:i*Math.PI/4}));
 const diff=(a,b)=>Math.atan2(Math.sin(a-b),Math.cos(a-b));
@@ -244,7 +244,7 @@ async function combat(s){
   assert.ok(empowered[0].tick-before.tick<=6&&empowered[0].tick-before.tick<baselineTicks-4,'Q does not reset ordinary AA cooldown');
   assert.equal(s.sent.slice(mark.sent).filter(m=>m.type==='attack').length,1,'Q should reset without another mouse attack order');
   near(Number(empowered[0].text),Q.damage[4]+caster.stats.bonusAd*Q.bonusAdRatio,2,'Q independent damage');
-  near(Number(empowered[1].text),caster.stats.ad,2,'instant reset AA');assert.ok(empowered[1].tick-empowered[0].tick<=1);
+  near(Number(empowered[1].text),caster.stats.ad,2,'reset AA after recovery');assert.ok(empowered[1].tick-empowered[0].tick>=Math.ceil(Q.recoverySeconds*30)&&empowered[1].tick-empowered[0].tick<=9);
   const qEvents=[...s.events.values()].filter(e=>!qMark.events.has(e.id)&&e.visual==='talon_q');assert.equal(qEvents.length,1);assert.equal(qEvents[0].tick,empowered[0].tick,'Q visual not on Q hit');const ready=assertReady(s,qMark,caster,qEvents[0]);
   await s.until(()=>s.damageAfter(qMark,target).length>=5,'three hero-only bleed ticks',4200);
   const bleed=s.damageAfter(qMark,target).slice(2);assert.equal(bleed.length,3,'one bleed every interval');
@@ -268,13 +268,13 @@ async function combat(s){
   assert.ok(hits[0].tick>=ack&&hits[0].tick-pressedTick<=3,'original AA delayed or lost');
   near(Number(hits[0].text),caster.stats.ad,2,'original normal AA preserved');
   near(Number(hits[1].text),Q.damage[4]+caster.stats.bonusAd*Q.bonusAdRatio,2,'independent Q hit');
-  near(Number(hits[2].text),caster.stats.ad,2,'instant reset AA');
-  assert.equal(hits[1].tick,hits[2].tick,'Q and reset AA hit in same authority tick');
-  assert.equal(hits[1].tick,hits[0].tick,'buffered AQA lands in the same tick');
+  near(Number(hits[2].text),caster.stats.ad,2,'reset AA after recovery');
+  assert.ok(hits[2].tick-hits[1].tick>=Math.ceil(Q.recoverySeconds*30)&&hits[2].tick-hits[1].tick<=9,'Q recovery and normal attack windup both retained');
+  assert.equal(hits[1].tick,hits[0].tick,'buffered ordinary attack then Q on contact');
   assert.equal(qImpact.length,1);assert.equal(qImpact[0].tick,hits[1].tick,'Q impact attached to wrong AA');
   assert.equal(s.sent.slice(mark.sent).filter(m=>m.type==='attack').length,1,'late Q required an extra click');
   const blood=s.assertBlood(mark,lateTarget,[hits[1]]);
-  await s.until(()=>!s.me.skills.Q.active,'Q consumed');await s.page.waitForTimeout(150);await requireReadyPaint(s,qMark,ready);await requireBloodPaint(s,mark,blood);const lunge=await requireQLunge(s,qMark,'right');return {pressedTick,pressedTimer,ack,readyTick:ready.tick,lunge,oldHitTick:hits[0].tick,empoweredHitTick:hits[1].tick,delta:hits[1].tick-hits[0].tick,damage:hits.map(h=>h.text),blood};
+  await s.until(()=>!s.me.skills.Q.active,'Q consumed');await s.page.waitForTimeout(150);await requireReadyPaint(s,qMark,ready);await requireBloodPaint(s,mark,blood);const lunge=await requireQLunge(s,qMark,'right');return {pressedTick,pressedTimer,ack,readyTick:ready.tick,lunge,oldHitTick:hits[0].tick,empoweredHitTick:hits[2].tick,delta:hits[2].tick-hits[0].tick,damage:hits.map(h=>h.text),blood};
  });
  await s.clear();const rearTarget=await s.place(at(s.me,0,78));
  await s.capture('e-rear-reset',async(mark,path)=>{

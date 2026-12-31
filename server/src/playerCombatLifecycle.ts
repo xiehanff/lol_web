@@ -64,7 +64,7 @@ export function clearLifeCombatState(room:GameRoomContext,p:PlayerEntity):void {
 
   p.anim='dead';p.animTimer=0;p.castSkill=undefined;p.z=0;
   p.moveTarget=null;p.attackTargetId=null;p.attackMoveTarget=null;p.pendingCast=null;p.resumeAttackOnlyInRange=false;
-  p.aaCooldown=0;p.aaResetReady=false;p.aaWindup=0;p.aaWindupTargetId=null;p.aaEmpoweredSnapshot=false;resetFollow(p);
+  p.aaCooldown=0;p.aaRecoveryUntilTick=0;p.aaWindup=0;p.aaWindupTargetId=null;p.aaEmpoweredSnapshot=false;resetFollow(p);
   p.dash=null;p.knockback=null;p.unstoppable=false;
   p.shields=[];p.ccHardType=null;p.ccHardRemaining=0;p.ccHardTotal=0;
   p.rootRemaining=0;p.silenceRemaining=0;p.blindRemaining=0;p.charm=undefined;

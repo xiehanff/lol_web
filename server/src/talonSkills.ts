@@ -1,6 +1,6 @@
 import config from './config/talon.json' with {type:'json'};
 import {setInstantArtCast} from './instantArtCast.js';
-import {applyCC,applyDamage,applyAttackBonusDamage,resetBasicAttack,startBasicAttackWindup,computeStats,getStructureInvulnerable} from './combat.js';
+import {applyCC,applyDamage,applyAttackBonusDamage,resetBasicAttack,startBasicAttackWindup,holdBasicAttackRecovery,basicAttackReady,computeStats,getStructureInvulnerable} from './combat.js';
 import {beginCast,direction,enemyTarget,launchLine,addZone,removeZoneById,type LineVisualEnd} from './heroRuntime.js';
 import {cancelFollow,captureFollowEpoch,withFollowEpoch,noteSkillHit} from './skillFollow.js';
 import {markPositionDiscontinuity} from './positionDiscontinuity.js';
@@ -173,7 +173,7 @@ function strikeQ(room:GameRoomContext,p:PlayerEntity,t:CombatUnit):void{
   const rank=value(p,'talonQRank'),bonusAd=p.stats.bonusAd;
   p.heroState.talonQ=0;p.heroState.talonQBufferedAA=0;
   p.heroState.talonPreQNormalTick=p.heroState.talonNormalHitTick??-1;
-  p.heroState.talonQHitTick=room.tick;p.anim='attack';p.animTimer=Math.max(p.animTimer,config.basicAttack.animationSeconds);
+  p.heroState.talonQHitTick=room.tick;p.heroState.talonQRecoveryUntilTick=holdBasicAttackRecovery(p,room.tick,Q.recoverySeconds);p.anim='attack';p.animTimer=Math.max(p.animTimer,config.basicAttack.animationSeconds);
   if(t.kind==='structure')return; // Q bonus damage never applies to towers.
   const hp=t.hp,angle=direction(p,t.x,t.y).angle;p.facing=angle;
   const dealt=applyAttackBonusDamage(room,p,t,Q.damage[rank]+bonusAd*Q.bonusAdRatio,'physical');
@@ -207,6 +207,10 @@ export const talonKit:HeroKit={
       (t.kind!=='player'||t.heroState===mark.targetLife)&&(sourceTag==='skill'||sourceTag==='aa')&&dmgType!=='true'
       ?amount*(1+mark.ratio):amount;
   },
+  prepareAttack(room,p,t){
+    if(value(p,'talonQ')<=0||!canStrikeQ(room,p,t))return false;
+    strikeQ(room,p,t);return true;
+  },
   onAttack(room,p,t){
     // Valid offensive AA ends stealth and recalls the ring. The order itself
     // already has priority over delayed blades through the follow epoch.
@@ -214,7 +218,6 @@ export const talonKit:HeroKit={
     const buffered=value(p,'talonQBufferedAA')>0;
     // An empty Q waits for an actual legal attack; an already committed AA
     // completes before the buffered Q, which is followed immediately by AA.
-    if(!buffered&&value(p,'talonQ')>0)strikeQ(room,p,t);
     p.aaEmpoweredSnapshot=false;if(t.alive)p.heroState.talonNormalHitTick=room.tick;
     const damage=p.stats.ad*(controlled(t)?1+P.bonusAttackPct:1);
     return {damage,onHit(){
@@ -235,7 +238,7 @@ export const talonKit:HeroKit={
       // the room's movement/attack tick starts its windup. Preserve that due
       // ordinary attack as well as all stages of an already started swing.
       const prior=p.attackTargetId?room.getUnit(p.attackTargetId):null;
-      if(value(p,'talonQ')<=0&&!p.aaResetReady&&p.aaCooldown<=0&&p.aaWindup<=0&&
+      if(value(p,'talonQ')<=0&&basicAttackReady(p,room.tick)&&p.aaWindup<=0&&
         prior?.alive&&prior.team!==p.team&&(!targetId||targetId===prior.id)&&
         (prior.kind!=='player'||(!isUntargetable(prior)&&room.isEnemyVisibleToTeam(prior,p.team)))&&
         (prior.kind!=='structure'||!getStructureInvulnerable(room,prior))&&

@@ -100,7 +100,7 @@ export interface SnapshotPlayer {
   braumMaxStacks?:number;
   attackPhase?: 'windup' | 'attack' | 'recover';
   attackEmpowered?: boolean;
-  talonAttackArt?: {normalTick?:number;preQTick?:number;qTick?:number};
+  talonAttackArt?: {normalTick?:number;preQTick?:number;qTick?:number;recoveryUntilTick?:number};
   castSkill?: SkillKey;
   dashKind?: 'vayne_q' | 'malphite_r' | 'vi_q' | 'vi_r' | 'knockback' | 'hero_dash';
   dashProgress?: number;

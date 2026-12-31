@@ -1,3 +1,4 @@
+import {TICK_RATE} from './constants.js';
 import {summonerMoveMultiplier} from './summonerSpells.js';
 import {TRAINING_DUMMY_HP} from './training.js';
 import {
@@ -33,16 +34,23 @@ export function applyResistanceBuff(p:PlayerEntity,amount:number,duration:number
   applyResistance(p,amount,duration,sourceId);
   computeStats(p,room);
 }
-/** Start an authoritative basic attack, shared by the normal tick and an
- * instant reset that follows an already accepted, ready attack order. */
-export function startBasicAttackWindup(p:PlayerEntity,targetId:string):boolean {
-  const aa=basicAttackOf(p.championId),instant=!!p.aaResetReady;
-  p.aaResetReady=false;
-  p.aaWindup=instant?0:Math.min(aa.windupMax,aa.windupFactor/p.stats.as);
+/** An attack reset affects the cooldown, not the new swing's windup. */
+export function startBasicAttackWindup(p:PlayerEntity,targetId:string):void {
+  const aa=basicAttackOf(p.championId);
+  p.aaWindup=Math.min(aa.windupMax,aa.windupFactor/p.stats.as);
   p.aaWindupTargetId=targetId;
   p.aaEmpoweredSnapshot=p.vayneQEmpowered||p.viEEmpowered||p.malphiteWActiveTimer>0;
   p.aaCooldown=1/p.stats.as;p.anim='attack';p.animTimer=aa.animationSeconds;
-  return instant;
+}
+/** Skill recovery is independent of cooldown resets and movement. Absolute
+ * ticks avoid losing the first recovery tick when a skill is cast before update. */
+export function holdBasicAttackRecovery(p:PlayerEntity,tick:number,seconds:number):number {
+  const until=tick+Math.ceil(seconds*TICK_RATE-1e-9);
+  p.aaRecoveryUntilTick=Math.max(p.aaRecoveryUntilTick??0,until);
+  return until;
+}
+export function basicAttackReady(p:PlayerEntity,tick:number):boolean {
+  return p.aaCooldown<=0&&tick>=(p.aaRecoveryUntilTick??0);
 }
 
 /** Cancel only the unfinished attack and restart the attack timer.
@@ -50,7 +58,7 @@ export function startBasicAttackWindup(p:PlayerEntity,targetId:string):boolean {
  * Call after a resetting skill has successfully been paid for.
  */
 export function resetBasicAttack(p: PlayerEntity, preserveWindup=false): void {
-  p.aaCooldown = 0;p.aaResetReady=true;
+  p.aaCooldown = 0;
   // An instant empowerment can arm the next strike without discarding an
   // ordinary swing already committed by the server. The hit uses its original
   // empowerment snapshot; explicit move/stop/control still cancel it normally.
