@@ -194,8 +194,8 @@
   "growth": {
     "perLevel": {
       "critChancePct": 0.002,
-      "abilityHaste": 1.35,
-      "skillAmpPct": 0.015
+      "abilityHaste": 1.75,
+      "skillAmpPct": 0.016
     },
     "perKill": {
       "maxHp": 15,

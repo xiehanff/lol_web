@@ -23,8 +23,8 @@
     "ad": 50.5,
     "adPerLv": 3.7,
     "as": 0.64,
-    "asPerLvPct": 0.068,
-    "asGrowthExponent": 1.15,
+    "asPerLvPct": 0.081,
+    "asGrowthExponent": 1.4,
     "windupMax": 0.16,
     "windupFactor": 0.22,
     "animationSeconds": 0.25,
@@ -37,7 +37,7 @@
   },
   "growth": {
     "perLevel": {
-      "critChancePct": 0.009,
+      "critChancePct": 0.0115,
       "abilityHaste": 0.4,
       "skillAmpPct": 0.004
     },

@@ -23,12 +23,13 @@
     "ad": 67,
     "adPerLv": 4,
     "as": 0.66,
-    "asPerLvPct": 0.03,
+    "asPerLvPct": 0.048,
     "windupMax": 0.18,
     "windupFactor": 0.22,
     "animationSeconds": 0.43,
     "projectile": null,
-    "windupTolerance": 8
+    "windupTolerance": 8,
+    "asGrowthExponent": 1.25
   },
   "skills": {
     "P": {
@@ -192,7 +193,7 @@
   },
   "growth": {
     "perLevel": {
-      "critChancePct": 0.003,
+      "critChancePct": 0.006,
       "abilityHaste": 0.95,
       "skillAmpPct": 0.004
     },

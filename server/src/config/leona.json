@@ -19,9 +19,9 @@
     "mrPerLv": 2.75,
     "lateGrowth": {
       "afterLevel": 11,
-      "hpPerLevel": 45,
-      "armorPerLevel": 2,
-      "mrPerLevel": 2.5
+      "hpPerLevel": 52,
+      "armorPerLevel": 2.5,
+      "mrPerLevel": 2.8
     }
   },
   "basicAttack": {

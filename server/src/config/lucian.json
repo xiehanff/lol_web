@@ -21,9 +21,9 @@
   "basicAttack": {
     "range": 315,
     "ad": 53.5,
-    "adPerLv": 3.35,
+    "adPerLv": 3.55,
     "as": 0.804,
-    "asPerLvPct": 0.055,
+    "asPerLvPct": 0.059,
     "windupMax": 0.15,
     "windupFactor": 0.22,
     "animationSeconds": 0.25,
@@ -33,7 +33,7 @@
       "empoweredRadius": 7
     },
     "windupTolerance": 18,
-    "asGrowthExponent": 1.15
+    "asGrowthExponent": 1.25
   },
   "skills": {
     "P": {
@@ -202,7 +202,7 @@
   "growth": {
     "perLevel": {
       "critChancePct": 0.0085,
-      "abilityHaste": 0.5,
+      "abilityHaste": 0.85,
       "skillAmpPct": 0.0042
     },
     "perKill": {

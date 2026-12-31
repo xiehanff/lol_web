@@ -48,7 +48,7 @@ test('Vayne bare and farmed late AS plus R actually alter the attack scheduler a
       assert.ok(target.alive,'stationary equal-growth tank remains survivable over a six-second AA-only window');
       return{base,hits,procs,damage:hp-target.hp};
     });
-    near(runs[0].base,.658*(1+.08*17+points*.05+cs*.001));
+    near(runs[0].base,.658*(1+.0815*17+points*.05+cs*.001));
     assert.ok(runs[1].hits>runs[0].hits&&runs[1].procs>=runs[0].procs);
     assert.ok(runs[1].damage>runs[0].damage);
   }
@@ -56,7 +56,7 @@ test('Vayne bare and farmed late AS plus R actually alter the attack scheduler a
 test('Vayne R attack speed all ranks, expiry and 2.5 hard cap',()=>{
   const {room,p}=duel('vayne');
   const base=p.stats.as;
-  near(base,1.55288);
+  near(base,.658*(1+.0815*17));
   for(let rank=1;rank<=3;rank++){
     p.ranks.R=rank;p.cooldowns.R=0;p.mp=p.stats.maxMp;
     assert.ok(executeCast(room,p,'R'));
@@ -140,8 +140,8 @@ test('Vayne level 18 has a useful floor but a 9-1 lead earns stronger AA and R t
   low.p.deaths=9;low.p.assists=2;
   high.p.deaths=1;high.p.assists=5;high.p.turretKills=2;high.p.turretAssists=1;
   computeStats(low.p,low.room);computeStats(high.p,high.room);
-  near(low.p.stats.as,.658*(1+.08*17+2*.05+60*.001));
-  near(high.p.stats.as,.658*(1+.08*17+13.4*.05+120*.001));
+  near(low.p.stats.as,.658*(1+.0815*17+2*.05+60*.001));
+  near(high.p.stats.as,.658*(1+.0815*17+13.4*.05+120*.001));
   assert.ok(low.p.stats.as>=1.6&&low.p.stats.as<1.7);
   assert.ok(high.p.stats.as>2);
   const dps=(p:typeof low.p)=>p.stats.as*p.stats.ad*(1+.75*p.stats.critChancePct);

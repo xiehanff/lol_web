@@ -24,9 +24,9 @@ function cast(room:GameRoom,p:ReturnType<typeof player>,skill:'Q'|'W'|'R',target
   room.handleMessage(p.id,JSON.stringify({type:'cast',skill,targetX,targetY}));
 }
 
-test('Lucian and Vi base AS +20% at all levels; growth and existing 2.5 cap remain',()=>{
+test('Lucian and Vi base AS +20%; new Lucian growth and existing 2.5 cap remain',()=>{
   near(lucian.basicAttack.as,.67*1.2);near(vi.basicAttack.as,.644*1.2);
-  near(lucian.basicAttack.asPerLvPct,.055);near(vi.basicAttack.asPerLvPct,.022);
+  near(lucian.basicAttack.asPerLvPct,.059);near(vi.basicAttack.asPerLvPct,.022);
   assert.equal(COMBAT_TUNING.maxAttackSpeed,2.5);
   for(const hero of ['lucian','vi'] as const){
     const room=new GameRoom(),p=player(room,hero,'blue');
