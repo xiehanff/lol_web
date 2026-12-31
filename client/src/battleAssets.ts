@@ -4,6 +4,7 @@ import {loadViV2Art} from './viV2Sprite';
 import {heroArtJobs} from './heroV2Sprites';
 import {loadPixelEffectArt} from './fx/pixelEffectLayer';
 import {loadTalonBladeArt} from './talonEffects';
+import {loadYiBladeGlow} from './yiBladeGlow';
 import type {ChampionId} from './protocol';
 
 // A loading round has a locked roster. Only its base atlases are mandatory;
@@ -15,6 +16,7 @@ function jobs(ids:readonly ChampionId[]):AssetJob[]{
     {label:'小兵、防御塔和水晶',load:loadWorldUnitArt},
     {label:'技能特效',load:loadPixelEffectArt},
     ...(heroes.has('talon')?[{label:'泰隆刀刃',load:loadTalonBladeArt}]:[]),
+    ...(heroes.has('masteryi')?[{label:'易大师刀光',load:loadYiBladeGlow}]:[]),
     ...(heroes.has('vi')?[{label:'vi',load:loadViV2Art}]:[]),
     ...heroArtJobs().filter(job=>heroes.has(job.label as ChampionId)),
   ];

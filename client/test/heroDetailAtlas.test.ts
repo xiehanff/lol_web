@@ -141,3 +141,16 @@ test('actual GPU dimension limit skips oversized HD sheets and preserves exactly
     await syncDetailAtlases([]);
   }finally{setHeroDetailTextureLimit(Infinity);delete (globalThis as {Image?:unknown}).Image;}
 });
+
+test('battle background upgrade downloads a single low-priority atlas at a time',async()=>{
+ images.length=0;Object.defineProperty(globalThis,'Image',{value:MockImage,configurable:true});
+ try{
+  const done=syncDetailAtlases([vi,ahri],true);
+  assert.equal(images.length,1);
+  assert.equal((images[0] as unknown as HTMLImageElement).fetchPriority,'low');
+  images[0].finish(vi);await new Promise<void>(r=>setImmediate(r));assert.equal(images.length,2);
+  assert.equal((images[1] as unknown as HTMLImageElement).fetchPriority,'low');
+  images[1].finish(ahri);await done;assert.ok(heroDetailAtlas('vi')&&heroDetailAtlas('ahri'));
+  await syncDetailAtlases([]);
+ }finally{delete (globalThis as {Image?:unknown}).Image;}
+});

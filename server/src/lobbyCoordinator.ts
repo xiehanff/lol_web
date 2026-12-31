@@ -61,7 +61,7 @@ export class LobbyCoordinator {
     if(r&&m){
       m.connected=false;if(r.loadingId)m.loaded=false;
       this.suspendPlayer(r,m,ws,code);
-      if(r.hostId===s.guestId)this.hostDeparted(r,'host_offline');
+      if(r.hostId===s.guestId&&!r.loadingId)this.hostDeparted(r,'host_offline');
       else if(!this.tryRematch(r))this.publishRoom(r);
     }
   }
@@ -364,7 +364,7 @@ export class LobbyCoordinator {
         if(m?.playerId&&r.game)this.suspendPlayer(r,m,s.ws,undefined,true);
         r.members.delete(s.guestId);
       }
-      if(wasHost)this.hostDeparted(r,'host_left');
+      if(wasHost)this.hostDeparted(r,notify?'host_left':'host_offline');
       else if(!r.members.size)this.closeRoom(r,'empty');
       else if(r.loadingId)this.cancelLoading(r,'有玩家退出加载，请重新准备。');
       else if(!this.tryRematch(r))this.publishRoom(r);
@@ -392,7 +392,11 @@ export class LobbyCoordinator {
       if(!s.roomId&&!reserved&&elapsed>=GUEST_GRACE_MS)this.removeSession(s);
     }
     for(const r of [...this.rooms.values()]){
-      if(!r.members.get(r.hostId)?.connected||this.byGuest.get(r.hostId)?.roomId!==r.id){
+      const host=this.byGuest.get(r.hostId);
+      if(!r.members.get(r.hostId)?.connected||host?.roomId!==r.id){
+        // Before simulation starts, a disconnected loading host retains its
+        // seat for the same grace period as the other locked participants.
+        if(r.loadingId&&host?.roomId===r.id&&host.disconnectedAt!==undefined&&now-host.disconnectedAt<MEMBER_GRACE_MS&&now-(r.loadingStartedAt??now)<LOADING_TIMEOUT_MS)continue;
         this.hostDeparted(r,'host_offline');continue;
       }
       if(r.loadingId&&now-(r.loadingStartedAt??now)>=LOADING_TIMEOUT_MS){this.cancelLoading(r,'资源加载超时，请重新准备。');continue;}

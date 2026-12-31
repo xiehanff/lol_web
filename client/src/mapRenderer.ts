@@ -37,7 +37,7 @@ export class MapRenderer {
     this.prepared=new Promise<void>(resolve=>{this.finishPreparation=resolve;});
     this.warmup.replace([...this.tiles.prepare(map),...this.bushArt.prepare(map),()=>{this.finishPreparation?.();this.finishPreparation=undefined;}]);
   }
-  waitUntilPrepared():Promise<void>{return this.prepared;}
+  waitUntilPrepared():Promise<void>{this.warmup.drain();return this.prepared;}
   dispose():void{this.warmup.replace([]);this.finishPreparation?.();this.finishPreparation=undefined;this.tiles.dispose();}
   terrainSprites(map:MapConfig,x:number,y:number,width:number,height:number){
     this.prepare(map);return this.tiles.visibleSprites(map,{x,y,width,height});

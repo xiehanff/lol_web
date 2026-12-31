@@ -16,6 +16,7 @@ let signature='';
 let current:Promise<void>=Promise.resolve();
 let complete:(()=>void)|undefined;
 let textureLimit=Infinity;
+let background=false;
 /** Configured from the actual Phaser renderer before the roster is selected. */
 export function setHeroDetailTextureLimit(limit:number):void{textureLimit=limit;}
 
@@ -23,7 +24,8 @@ export function heroDetailAtlas(id:ChampionId):DecodedAtlas|undefined{return atl
 
 /** One queue for all roster changes. Keep selected hero first, only retain
  * the latest roster, and reserve memory for obsolete in-flight decodes too. */
-export function syncDetailAtlases(specs:readonly DetailSpec[]):Promise<void>{
+export function syncDetailAtlases(specs:readonly DetailSpec[],lowPriority=false):Promise<void>{
+  background=lowPriority;
   let bytes=0;
   const chosen=new Map<ChampionId,Job>();
   for(const spec of specs){
@@ -33,7 +35,7 @@ export function syncDetailAtlases(specs:readonly DetailSpec[]):Promise<void>{
     bytes+=cost;
     chosen.set(spec.id,{spec,bytes:cost,key:JSON.stringify([spec.id,spec.cell,spec.columns,spec.revision])});
   }
-  const next=[...chosen.values()].map(job=>job.key).join(',');
+  const next=(background?'low:':'normal:')+[...chosen.values()].map(job=>job.key).join(',');
   if(next===signature){
     if(complete||[...wanted.keys()].every(id=>atlases.has(id)))return current;
     // Explicit retry of a failed same-roster request: no automatic retry loop.
@@ -57,7 +59,7 @@ function pump():void{
   for(const cached of atlases.values())reserved+=cached.job.bytes;
   for(const job of wanted.values()){
     if(atlases.has(job.spec.id)||attempted.has(job.key)||active.has(job.key))continue;
-    if(active.size>=MAX_ACTIVE||reserved+job.bytes>MAX_DECODED_BYTES)break;
+    if(active.size>=(background?1:MAX_ACTIVE)||reserved+job.bytes>MAX_DECODED_BYTES)break;
     active.set(job.key,job);reserved+=job.bytes;
     void load(job).then(atlas=>finish(job,atlas),()=>finish(job));
   }
@@ -98,6 +100,7 @@ function load(job:Job):Promise<DecodedAtlas|undefined>{
       void decodeAtlas(im).then(finish,()=>finish());
     };
     im.onerror=()=>finish();
+    if(background)im.fetchPriority='low';
     im.src=artUrl('/art/'+spec.id+'-v2/detail.webp',spec.revision);
   });
 }

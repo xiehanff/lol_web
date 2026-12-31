@@ -39,10 +39,12 @@ test('versioned art caches safely and built JS negotiates precompressed bytes wi
  const asset=await fetch(root+'/art/unit.webp?rev=1&build='+GAME_VERSION);
  assert.match(asset.headers.get('cache-control')??'',/immutable/);await asset.text();
  const etag=asset.headers.get('etag')!;assert.ok(etag);
- const unchanged=await fetch(root+'/art/unit.webp?rev=1&build='+GAME_VERSION,{headers:{'If-None-Match':etag}});
- assert.equal(unchanged.status,304);
+ for(const match of [etag,'"unrelated,quoted", '+etag.replace(/^W\//,''),'*']){
+   const unchanged=await fetch(root+'/art/unit.webp?rev=1&build='+GAME_VERSION,{headers:{'If-None-Match':match}});
+   assert.equal(unchanged.status,304);
+ }
  const old=await fetch(root+'/art/unit.webp?rev=1&build=old');assert.equal(old.headers.get('cache-control'),'no-cache');await old.text();
- for(const [header,expected] of [['br, gzip','br'],['br;q=0,gzip;q=1','gzip'],['gzip;q=0,br;q=0',null]] as const){
+ for(const [header,expected] of [['br, gzip','br'],['br ; q = 0.8, gzip;q=0.5','br'],['br;q=0,gzip;q=1','gzip'],['gzip;q=0,br;q=0',null]] as const){
    const response=await fetch(root+'/assets/bundle.js',{headers:{'Accept-Encoding':header}});
    assert.equal(response.headers.get('content-encoding'),expected);assert.equal(response.headers.get('vary'),'Accept-Encoding');assert.equal(await response.text(),js);
    if(expected)assert.ok(Number(response.headers.get('content-length'))<js.length);

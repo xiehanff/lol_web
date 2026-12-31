@@ -145,7 +145,7 @@ export class NetworkClient {
         // Battle initialization is separate from the guest handshake.
         lastBattleProgress=Date.now();
         if(msg.type==='welcome'){lastTick=undefined;this.inputSeq=0;this.performance.stop();}
-        if(msg.type==='joined'){inBattle=true;this.rememberBattle();this.performance.start(performance.now(),typeof document!=='undefined'&&document.hidden);}
+        if(msg.type==='joined'){inBattle=true;this.rememberBattle();}
         this.handlers.onMessage(msg);established();return;
       }
       if(msg.type==='room_state'){

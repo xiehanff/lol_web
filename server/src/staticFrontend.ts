@@ -14,12 +14,15 @@ function encodingCandidates(header:string|undefined):('br'|'gzip')[]{
   const qualities=new Map<string,number>();
   for(const part of (header??'').toLowerCase().split(',')){
     const [name,...params]=part.trim().split(';');
-    const q=params.find(p=>p.trim().startsWith('q='));
-    const quality=q===undefined?1:Number(q.trim().slice(2));
-    qualities.set(name,Number.isFinite(quality)&&quality>=0&&quality<=1?quality:0);
+    const q=params.find(p=>/^\s*q\s*=/.test(p));
+    const quality=q===undefined?1:Number(q.split('=')[1]?.trim());
+    qualities.set(name.trim(),Number.isFinite(quality)&&quality>=0&&quality<=1?quality:0);
   }
   const q=(kind:string)=>qualities.get(kind)??qualities.get('*')??0;
   return (['br','gzip'] as const).filter(kind=>q(kind)>0).sort((a,b)=>q(b)-q(a));
+}
+function matchesEntityTag(header:string|undefined,etag:string):boolean{
+  return header?.trim()==='*'||(header?.match(/(?:W\/)?"[^"]*"/g)??[]).some(tag=>tag.replace(/^W\//,'')===etag.replace(/^W\//,''));
 }
 export function frontendBuilt():boolean{return existsSync(resolve(frontendRoot,'index.html'));}
 
@@ -35,7 +38,7 @@ export function serveFrontend(req:IncomingMessage,res:ServerResponse,root=fronte
   const cached=file.startsWith(resolve(base,'assets')+sep)||art&&url.searchParams.get('build')===GAME_VERSION&&!!url.searchParams.get('rev');
   const cacheControl=cached?'public, max-age=31536000, immutable':'no-cache';
   const etag=art?'W/"'+size.toString(16)+'-'+modified.toString(16)+'"':undefined;
-  if(etag&&req.headers['if-none-match']===etag){res.writeHead(304,{'Cache-Control':cacheControl,ETag:etag});res.end();return;}
+  if(etag&&matchesEntityTag(req.headers['if-none-match'],etag)){res.writeHead(304,{'Cache-Control':cacheControl,ETag:etag});res.end();return;}
   let served=file,encoding:string|undefined;
   const vary=/\.(js|css)$/.test(file);
   if(vary)for(const candidate of encodingCandidates(req.headers['accept-encoding'])){

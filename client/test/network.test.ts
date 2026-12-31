@@ -246,3 +246,14 @@ test('protocol-specific 1013 close alone shows an error; unrelated overload stil
   net.connect('ws://test');f.socket().onclose({code:1013,reason:'server busy'});
   assert.equal(f.timers.size,1);
 }));
+
+test('joined during resource loading does not start battle telemetry',()=>withProtocolClient((net,f)=>{
+ const ws=f.socket();ws.receive({type:'lobby_welcome',snapshotProtocol:2});ws.receive({type:'joined'});
+ ws.receive(['K',1,1,{type:'snapshot',tick:1}]);
+ assert.equal(net.performance.take(performance.now()+10000,false,true),null);
+ // Only the gameplay entry point starts collection when the first real frame can render.
+ const now=performance.now();net.performance.start(now,false);
+ ws.receive(['K',1,2,{type:'snapshot',tick:2}]);
+ const sample=net.performance.take(now+6000,false,true);
+ assert.equal(sample?.snapshotCount,1);
+}));

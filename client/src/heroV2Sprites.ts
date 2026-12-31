@@ -18,11 +18,11 @@ for(const m of Object.values(import.meta.glob<HeroV2Manifest>('./heroV2Manifests
   if(validHeroV2Manifest(m)){manifests.set(m.id,m);}
 }
 export function heroV2CellSize(id:ChampionId):number{return heroDetailAtlas(id)?(manifests.get(id)?.cellSize??64)*DETAIL_DENSITY:heroV2NativeCell(manifests.get(id)??{});}
-export function syncHeroDetails(ids:readonly ChampionId[]):Promise<void>{
+export function syncHeroDetails(ids:readonly ChampionId[],lowPriority=false):Promise<void>{
   return syncDetailAtlases(ids.flatMap<DetailSpec>(id=>{
     if(id==='vi')return[{id,cell:64*DETAIL_DENSITY,columns:12,revision:'walk-1'}];
     const m=manifests.get(id);return m?[{id,cell:(m.cellSize??64)*DETAIL_DENSITY,columns:m.columns,revision:m.revision}]:[];
-  }));
+  }),lowPriority);
 }
 export function heroV2Ready(id:ChampionId):boolean{return atlases.has(id);}
 function load(id:ChampionId,m:HeroV2Manifest):Promise<boolean>{

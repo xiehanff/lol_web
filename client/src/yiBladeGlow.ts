@@ -1,10 +1,14 @@
+import {artUrl,loadAssetImage} from './assetLoading';
 const SIZE=128;
-let image:HTMLImageElement|undefined,nextRetry=0;
+let image:HTMLImageElement|undefined,pending:Promise<boolean>|undefined,nextRetry=0;
+export function loadYiBladeGlow():Promise<boolean>{
+  if(image)return Promise.resolve(true);
+  return pending??=loadAssetImage(artUrl('/art/masteryi-v2/blade-glow.webp','4-locked-ultimate'),24*SIZE,4*SIZE)
+    .then(value=>{image=value;if(!value)nextRetry=performance.now()+5000;return !!value;}).finally(()=>{pending=undefined;});
+}
 export function prepareYiBladeGlow():void{
-  if(image||typeof Image==='undefined'||performance.now()<nextRetry)return;
-  const next=new Image();image=next;
-  next.onerror=()=>{if(image===next){image=undefined;nextRetry=performance.now()+5000;}};
-  next.src='/art/masteryi-v2/blade-glow.webp?rev=4-locked-ultimate';
+  if(image||pending||typeof Image==='undefined'||performance.now()<nextRetry)return;
+  void loadYiBladeGlow();
 }
 /** All E glow pixels were derived from the matching source blade, not a
  * second hero sprite or an approximate light stroke. One small 2x atlas. */

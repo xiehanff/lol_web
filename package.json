@@ -1,6 +1,6 @@
 {
   "name": "lol-web",
-  "version": "4.0.20",
+  "version": "4.0.21",
   "private": true,
   "scripts": {
     "art:lab": "node scripts/art-lab.mjs",

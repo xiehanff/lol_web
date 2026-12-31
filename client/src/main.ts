@@ -59,7 +59,7 @@ function bootBattle(scene:Phaser.Scene){
   const defaultWsUrl=labHero?`ws://${location.host}/art-lab-ws`:NetworkClient.getDefaultUrl();
   let artLab:ArtLabSession|undefined;
   let input!:InputController,hud!:HudManager,training!:DevPanel,lobby!:LobbyManager;
-  let leavePending=false,detailRoster='',entryGeneration=0,initial=true;
+  let leavePending=false,detailRoster='',entryGeneration=0,initial=true,telemetryStarted=false;
   let activeLoadingId:string|undefined,mapConfig:MapConfig|undefined;
   let pendingJoin:JoinedMessage|undefined,waitingSnapshot:SnapshotMessage|undefined;
   const leaveDialog=new LeaveRoomDialog();
@@ -72,7 +72,7 @@ function bootBattle(scene:Phaser.Scene){
     const ids=rosterIds(visible);if(!battleAssetsReady(ids))return;
     const signature=ids.join(',');
     if(signature===detailRoster)return;detailRoster=signature;clearTimeout(detailTimer);
-    detailTimer=setTimeout(()=>{void syncHeroDetails(ids);},120);
+    detailTimer=setTimeout(()=>{void syncHeroDetails(ids,true);},3000);
   };
   const roomLoading=(room:RoomState)=>{
     const id=room.loadingId;if(!id)return;
@@ -91,8 +91,8 @@ function bootBattle(scene:Phaser.Scene){
       if(report.failed.length){
         loading.fail('资源加载失败：'+report.failed.join('、')+'。请重试。',()=>void run());return;
       }
-      loading.detail('正在准备本局英雄高清素材…');
-      clearTimeout(detailTimer);detailRoster=ids.join(',');await Promise.all([syncHeroDetails(ids),renderer.mapRenderer.waitUntilPrepared()]);
+      loading.detail('正在准备地图…');
+      await renderer.mapRenderer.waitUntilPrepared();
       if(!valid())return;
       renderer.fx.pixels.prepareLoadedArt();renderer.fx.talonBlades.prepareLoadedArt();
       loading.detail('资源已就绪，等待其他玩家…');
@@ -101,11 +101,12 @@ function bootBattle(scene:Phaser.Scene){
     void run();
   };
   const resetBattle=()=>{
-    entryGeneration++;activeLoadingId=undefined;pendingJoin=undefined;waitingSnapshot=undefined;
+    entryGeneration++;activeLoadingId=undefined;pendingJoin=undefined;waitingSnapshot=undefined;telemetryStarted=false;net.performance.stop();
     if(!initial)loading.hide();
     leaveDialog.cancel();leavePending=false;detailRoster='';clearTimeout(detailTimer);clearBattleSpriteWarmup();training.reset();input.resetSession();renderer.resetSession();void syncHeroDetails([]);hud.leaveGame();lobby.show();
   };
   const applySnapshot=(msg:SnapshotMessage)=>{
+    if(!telemetryStarted){net.performance.start(performance.now(),document.hidden);telemetryStarted=true;}
     renderer.onSnapshot(msg);input.syncSnapshot(msg.inputAck);
     const me=renderer.getLocalPlayer();
     prepareRoster(msg.players.filter(p=>!p.trainingDummy).map(p=>p.championId));
@@ -124,7 +125,7 @@ function bootBattle(scene:Phaser.Scene){
     const report=await loadBattleAssets(ids,p=>{if(generation===entryGeneration)loading.progress(p);});
     if(generation!==entryGeneration||pendingJoin!==msg)return;
     if(report.failed.length){loading.fail('资源下载失败：'+report.failed.join('、')+'。点击重试。',()=>void finishJoining());return;}
-    loading.detail('正在准备本局英雄高清素材…');await Promise.all([syncHeroDetails(ids),renderer.mapRenderer.waitUntilPrepared()]);
+    loading.detail('正在准备地图…');await renderer.mapRenderer.waitUntilPrepared();
     if(generation===entryGeneration&&pendingJoin===msg){renderer.fx.pixels.prepareLoadedArt();renderer.fx.talonBlades.prepareLoadedArt();enterBattle(msg);}
   };
   const net=new NetworkClient({

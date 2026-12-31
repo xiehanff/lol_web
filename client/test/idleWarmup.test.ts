@@ -26,3 +26,15 @@ test('lobby warmup runs bounded batches with a shorter fallback deadline',()=>{
     assert.deepEqual(deadlines,[50,50,50]);
   }finally{globalThis.requestIdleCallback=old;}
 });
+
+test('blocking preparation drains immediately even if every idle callback is throttled',()=>{
+ const saved=globalThis.requestIdleCallback;const callbacks:(()=>void)[]=[];const work:number[]=[];
+ globalThis.requestIdleCallback=((cb:()=>void)=>{callbacks.push(cb);return callbacks.length;}) as typeof requestIdleCallback;
+ try{
+  const queue=new IdleWarmup();
+  queue.replace(Array.from({length:33},(_,i)=>()=>work.push(i)));
+  assert.equal(callbacks.length,1);assert.equal(work.length,0);
+  queue.drain();assert.deepEqual(work,Array.from({length:33},(_,i)=>i));
+  callbacks.shift()!();assert.equal(work.length,33);assert.equal(callbacks.length,0);
+ }finally{globalThis.requestIdleCallback=saved;}
+});
