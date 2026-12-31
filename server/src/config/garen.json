@@ -21,7 +21,7 @@
   "basicAttack": {
     "range": 69,
     "ad": 65,
-    "adPerLv": 3.8,
+    "adPerLv": 4.1,
     "as": 0.625,
     "asPerLvPct": 0.024,
     "windupMax": 0.18,
@@ -183,8 +183,8 @@
   "growth": {
     "perLevel": {
       "critChancePct": 0.0025,
-      "abilityHaste": 0.95,
-      "skillAmpPct": 0.004
+      "abilityHaste": 1.2,
+      "skillAmpPct": 0.006
     },
     "perKill": {
       "maxHp": 28,

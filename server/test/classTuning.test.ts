@@ -31,14 +31,14 @@ test('six fighters retain increased melee reach and skill damage, with latest he
     near(p.stats.range,oldRange+5);near(skillNumber(id,key,param,0),oldDamage*1.12*(id==='pantheon'||id==='leesin'||id==='xinzhao'?1.15:1));
   }
 });
-test('ADC early base AD reduction remains; Lucian receives additional level AD',()=>{
+test('ADC early base AD reduction remains; Lucian and Miss Fortune receive additional level AD',()=>{
   for(const [id,ad,perLevel] of [
     ['vayne',60,2.8],['ashe',58,3.05],['lucian',62,2.85],['missfortune',60,3.1],['jinx',59,3.2],
   ] as const){
     const room=new GameRoom(),p=hero(room,id,'blue');
     for(const level of [1,3,6,11,18]){
       p.level=level;computeStats(p,room);
-      near(p.stats.baseAd,ad+perLevel*(level-1)-.5*(18-level)+(id==='lucian'?.2*(level-1):0));
+      near(p.stats.baseAd,ad+perLevel*(level-1)-.5*(18-level)+((id==='lucian'?.2:id==='missfortune'?.25:0)*(level-1)));
     }
   }
 });

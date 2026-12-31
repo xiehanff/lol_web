@@ -16,7 +16,13 @@
     "armor": 25,
     "armorPerLv": 3.6,
     "mr": 30,
-    "mrPerLv": 1.55
+    "mrPerLv": 1.55,
+    "lateGrowth": {
+      "afterLevel": 11,
+      "hpPerLevel": 10,
+      "armorPerLevel": 0.5,
+      "mrPerLevel": 0.5
+    }
   },
   "basicAttack": {
     "range": 300,
