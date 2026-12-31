@@ -1,0 +1,29 @@
+/* Native fullscreen includes the DOM overlays, not just the Phaser canvas. */
+.fullscreen-toggle {display:none;white-space:nowrap;}
+.game-fullscreen-available .fullscreen-toggle {
+  display:inline-flex;align-items:center;justify-content:center;
+  min-height:38px;padding:8px 15px;border:1px solid #fff0b7;
+  background:linear-gradient(180deg,#ffe19a,#e5ad44);color:#172334;
+  font-size:14px;font-weight:800;box-shadow:0 2px 0 #8a6026,0 0 10px #f2c36135;
+}
+.game-fullscreen-available .top-right-tools .fullscreen-toggle {
+  min-height:32px;padding:5px 10px;font-size:12px;
+}
+.game-fullscreen-available .fullscreen-toggle:hover, .game-fullscreen-available .top-right-tools .fullscreen-toggle:hover {background:#ffedb5;border-color:#fff8dc;}
+.game-fullscreen-available .fullscreen-toggle:focus-visible {outline:2px solid #fff1b4;outline-offset:3px;}
+.fullscreen-toggle span {display:inline-flex;align-items:center;gap:6px;}
+.fullscreen-toggle svg {width:16px;height:16px;flex-shrink:0;}
+
+.fullscreen-toggle .fullscreen-exit,.game-fullscreen-active .fullscreen-enter {display:none;}
+.game-fullscreen-active .fullscreen-toggle .fullscreen-exit {display:inline-flex;}
+.lobby-header-tools {display:flex;align-items:center;gap:10px;flex-wrap:wrap;}
+.fullscreen-notice {
+  position:fixed;top:58px;left:50%;transform:translateX(-50%);z-index:50;
+  max-width:calc(100vw - 24px);padding:8px 12px;background:var(--panel-solid);
+  border:1px solid var(--border);color:var(--text);font-size:12px;pointer-events:none;
+}
+@media (max-width:1080px) {
+  .game-fullscreen-available .top-right-tools {top:54px;flex-wrap:wrap;justify-content:flex-end;max-width:calc(100vw - 28px);}
+  .game-fullscreen-available .kill-feed {top:88px;}
+  .fullscreen-notice {top:88px;}
+}

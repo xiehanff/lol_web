@@ -1,3 +1,4 @@
+import {fullscreenButtonMarkup} from './gameFullscreen';
 import {FrameRateMeter} from './frameRateMeter';
 import {healthBarLayout,HEALTH_SHIELD_COLOR,MAGIC_SHIELD_COLOR} from './healthBar';
 import {remainingSkillFraction,skillDurationBorder} from './skillDurationIndicator.ts';
@@ -348,6 +349,7 @@ export class HudManager {
         <span id="battle-fps" class="battle-fps">${this.fps===undefined?'-- FPS':this.fps+' FPS'}</span>
         <button id="btn-cam" class="mini-btn" type="button">${this.camLocked ? '视角:锁定(Y)' : '视角:自由(Y)'}</button>
         <button id="btn-mute" class="mini-btn" type="button">${this.muted ? '静音' : '音效'}</button>
+        ${fullscreenButtonMarkup('mini-btn')}
         <button id="btn-help" class="mini-btn" type="button">操作?</button>
         <button id="btn-leave-room" class="mini-btn room-leave-btn" type="button">退出房间</button>
       </div>

@@ -1,3 +1,4 @@
+import {fullscreenButtonMarkup} from './gameFullscreen';
 import {upgradeShortcutLabel} from './skillShortcuts.ts';
 import {quickStartGuideMarkup} from './quickStartGuide.ts';
 import type {ChampionId,ChampionMeta,OnlinePlayer,RoomMember,RoomState,RoomSummary,Team,ThemeColorDef} from './protocol';
@@ -133,7 +134,7 @@ export function lobbyMarkup(v:LobbyViewModel):string {
   const label=connected?'已连接服务器':v.connStatus==='connecting'?'正在连接…':'未连接';
   return `<div class="lobby-card room-lobby-card">
     <div class="lobby-header"><div><div class="lobby-title">嚎哭深渊 · 像素大乱斗</div><div class="lobby-sub">游客大厅 · 多房间联机${version?' · v'+escapeHtml(version):''}</div></div>
-      <div class="status-badge"><span class="status-dot ${v.connStatus}"></span><span>${label}${connected?' · '+v.pingMs+' ms':''}</span></div></div>
+      <div class="lobby-header-tools">${fullscreenButtonMarkup('pixel-btn secondary')}<div class="status-badge"><span class="status-dot ${v.connStatus}"></span><span>${label}${connected?' · '+v.pingMs+' ms':''}</span></div></div></div>
     ${versionMismatch?`<div class="reconnect-notice" role="status">服务器 v${escapeHtml(v.serverVersion)}，当前网页 v${escapeHtml(clientVersion)}。建议刷新网页后再对战。</div>`:''}
     ${v.reconnectNotice?`<div class="reconnect-notice" role="status">${connected?'已恢复连接，正在同步房间。':'与服务器断开，正在尝试重连，房间状态以服务器为准。'}</div>`:''}
     <div class="room-identity-fields">

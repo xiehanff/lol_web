@@ -19,8 +19,10 @@ import { GameRenderer } from './renderer';
 import './style.css';
 import {battleCanvasSize,BattleResizeQueue,battlePresentationOptions} from './battlePresentation';
 import {blockGamePageMenus} from './browserGestures';
+import {bindGameFullscreen} from './gameFullscreen';
 // Block the page menu before asset loading and before any HUD exists.
 const unblockMenus=blockGamePageMenus(window);
+const disposeFullscreen=bindGameFullscreen(document);
 const readCanvasSize=()=>battleCanvasSize(window.innerWidth,window.innerHeight,window.devicePixelRatio);
 let rasterDensity=readCanvasSize().density;
 
@@ -221,11 +223,11 @@ void Promise.all([loadViV2Art(),loadHeroV2Art(),loadWorldUnitArt(),loadPixelEffe
     Object.assign(window,{__presentationDiagnostics:diagnostics});
     if(context)Object.assign(diagnostics,{effective:context.getContextAttributes()});
     game.canvas.addEventListener('webglcontextlost',contextLost);game.canvas.addEventListener('webglcontextrestored',contextRestored);
-    window.addEventListener('resize',resize);game.events.on(Phaser.Core.Events.PRE_STEP,beforeFrame);
+    window.addEventListener('resize',resize);document.addEventListener('fullscreenchange',resize);game.events.on(Phaser.Core.Events.PRE_STEP,beforeFrame);
     resize(); // Account for any size changes during the asynchronous boot.
   });
   game.events.once(Phaser.Core.Events.DESTROY,()=>{
-    window.removeEventListener('resize',resize);game.events.off(Phaser.Core.Events.PRE_STEP,beforeFrame);
-    game.canvas.removeEventListener('webglcontextlost',contextLost);game.canvas.removeEventListener('webglcontextrestored',contextRestored);unblockMenus();
+    window.removeEventListener('resize',resize);document.removeEventListener('fullscreenchange',resize);game.events.off(Phaser.Core.Events.PRE_STEP,beforeFrame);
+    game.canvas.removeEventListener('webglcontextlost',contextLost);game.canvas.removeEventListener('webglcontextrestored',contextRestored);unblockMenus();disposeFullscreen();
   });
 });
