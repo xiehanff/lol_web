@@ -1,3 +1,4 @@
+import {decodeObservedFrame} from './snapshotWire.mjs';
 // Frozen QA only: real mouse/keyboard training casts and actual sprite frame
 // trace in the instrumented renderActors entry. No simulated pose selection.
 import {createRequire} from 'node:module';
@@ -15,7 +16,7 @@ try{
  await page.addInitScript(()=>{window.__swainTrace=[];});
  let latest,closed=0;const errors=[],events=[],packets=[];
  page.on('pageerror',e=>errors.push(String(e)));page.on('websocket',ws=>{
-  ws.on('close',()=>closed++);ws.on('framereceived',f=>{try{const m=JSON.parse(f.payload);if(m.type==='snapshot'){latest=m;packets.push(m);if(packets.length>2000)packets.shift();}if(m.type==='snapshot'||m.type==='battle_effects')events.push(...(m.effects??[]));}catch{}});
+  ws.on('close',()=>closed++);ws.on('framereceived',f=>{try{const m=decodeObservedFrame(ws,f.payload);if(m.type==='snapshot'){latest=m;packets.push(m);if(packets.length>2000)packets.shift();}if(m.type==='snapshot'||m.type==='battle_effects')events.push(...(m.effects??[]));}catch{}});
  });
  const me=()=>latest?.players.find(p=>p.championId==='swain'&&!p.trainingDummy);
  const until=async(fn,label)=>{for(let i=0;i<400;i++){if(await fn())return;await page.waitForTimeout(20);}throw Error(mode+' '+label);};

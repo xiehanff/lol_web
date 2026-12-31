@@ -1,3 +1,4 @@
+import {decodeObservedFrame} from './snapshotWire.mjs';
 // Real training-room Q→E timing, sphere flight, and authoritative stun.
 import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -29,7 +30,7 @@ try{
   page.on('websocket',ws=>{
    ws.on('close',()=>disconnected=true);
    ws.on('framesent',f=>{try{const m=JSON.parse(f.payload);if(m.type==='cast')casts.push({...m,at:performance.now()});}catch{}});
-   ws.on('framereceived',f=>{try{const m=JSON.parse(f.payload);if(m.type==='snapshot'){latest=m;packets.push(m);}}catch{}});
+   ws.on('framereceived',f=>{try{const m=decodeObservedFrame(ws,f.payload);if(m.type==='snapshot'){latest=m;packets.push(m);}}catch{}});
   });
   const me=()=>latest?.players.find(p=>p.championId==='syndra'&&!p.trainingDummy);
   const until=async(fn,label)=>{for(let i=0;i<250;i++){if(await fn())return;await page.waitForTimeout(20);}throw Error(label);};

@@ -1,3 +1,4 @@
+import {decodeObservedFrame} from './snapshotWire.mjs';
 // Real control and actual Phaser/Canvas paint acceptance for Lux R and Malphite Q/R.
 import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -26,7 +27,7 @@ try{
   page.on('websocket',ws=>{
    ws.on('close',()=>disconnected=true);
    ws.on('framesent',f=>{try{const m=JSON.parse(f.payload);if(m.type==='cast')casts.push(m);}catch{}});
-   ws.on('framereceived',f=>{try{const m=JSON.parse(f.payload);if(m.type==='snapshot'){latest=m;packets.push(m);}if(m.effects)events.push(...m.effects);}catch{}});
+   ws.on('framereceived',f=>{try{const m=decodeObservedFrame(ws,f.payload);if(m.type==='snapshot'){latest=m;packets.push(m);}if(m.effects)events.push(...m.effects);}catch{}});
   });
   const me=()=>latest?.players.find(p=>p.championId===c.hero&&!p.trainingDummy);
   const until=async(fn,label)=>{for(let i=0;i<250;i++){if(await fn())return;await page.waitForTimeout(20);}throw Error(label);};

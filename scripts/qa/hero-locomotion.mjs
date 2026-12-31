@@ -1,3 +1,4 @@
+import {decodeObservedFrame} from './snapshotWire.mjs';
 // Actual game walk-cycle and weapon continuity capture, one private art room.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -19,7 +20,7 @@ try{
   page.on('pageerror',e=>errors.push(String(e)));
   page.on('websocket',ws=>{
    ws.on('close',()=>disconnects.push(performance.now()));
-   ws.on('framereceived',f=>{try{const m=JSON.parse(f.payload);if(m.type==='snapshot'){latest=m;packets.push(m);if(packets.length>300)packets.shift();}}catch{}});
+   ws.on('framereceived',f=>{try{const m=decodeObservedFrame(ws,f.payload);if(m.type==='snapshot'){latest=m;packets.push(m);if(packets.length>300)packets.shift();}}catch{}});
   });
   const me=()=>latest?.players.find(p=>p.championId===hero&&!p.trainingDummy);
   const until=async(pred,label)=>{for(let i=0;i<350;i++){if(pred())return;await page.waitForTimeout(20);}throw Error(label);};

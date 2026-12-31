@@ -349,7 +349,7 @@ export interface PredictionState {
   allowed:boolean;
   target:{x:number;y:number}|null;
 }
-export interface BattleEffectsMessage {type:'battle_effects';tick:number;effects:VfxEvent[];}
+export interface BattleEffectsMessage {type:'battle_effects';epoch:number;tick:number;effects:VfxEvent[];projectileEnds?:SnapshotProjectile[];}
 /** Public scoreboard rows are independent of fog-filtered world entities.
  * No coordinates, health, status, skills, input or vision information. */
 export type ScoreboardPlayer=Pick<SnapshotPlayer,'id'|'username'|'championId'|'championName'|'team'|'themeColor'|'level'|'kills'|'deaths'|'assists'|'turretKills'|'turretAssists'|'growthPoints'|'cs'|'cannonCs'|'damageDealt'>;
@@ -467,7 +467,7 @@ export interface RoomState {
   members:RoomMember[];revision:number;maxMembers:number;training?:boolean;
 }
 export interface LobbyWelcomeMessage {
-  type:'lobby_welcome';version?:string;guestId:string;resumeToken:string;resumed:boolean;username:string;
+  type:'lobby_welcome';snapshotProtocol:number;version?:string;guestId:string;resumeToken:string;resumed:boolean;username:string;
   rooms:RoomSummary[];onlinePlayers?:OnlinePlayer[];room:RoomState|null;champions:Record<ChampionId,ChampionMeta>;
   mapConfig:MapConfig;availableColors:ThemeColorDef[];devToolsEnabled?:boolean;
 }
@@ -478,7 +478,7 @@ export type LobbyServerMessage=LobbyWelcomeMessage
   |{type:'room_state';room:RoomState|null}
   |{type:'lobby_error';code:string;message:string;action?:string};
 export type LobbyClientMessage=
-  |{type:'hello';resumeToken?:string;recoverToken?:string}
+  |{type:'hello';snapshotProtocol:number;resumeToken?:string;recoverToken?:string}
   |{type:'guest_name';username:string}
   |{type:'room_create';name?:string;training?:boolean}
   |{type:'room_join';roomId:string}

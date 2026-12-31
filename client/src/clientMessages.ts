@@ -25,4 +25,4 @@ export type BattleClientMessage=
   |{type:'ping';t:number};
 
 export type ClientPerfMessage=NonNullable<ReturnType<ClientPerformance['take']>>;
-export type ClientOutboundMessage=LobbyClientMessage|BattleClientMessage|ClientPerfMessage;
+export type ClientOutboundMessage=LobbyClientMessage|BattleClientMessage|ClientPerfMessage|{type:'snapshot_resync';epoch:number;lastTick:number|null};

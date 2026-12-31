@@ -1,3 +1,4 @@
+import {decodeObservedFrame} from './snapshotWire.mjs';
 // Real keyboard/mouse → server skills → animated battle snapshots. The private
 // fixture calls real applyCC/applyDamage via training restore for lifecycle tests.
 import {createRequire} from 'node:module';
@@ -10,7 +11,7 @@ const records=[];
 try{
 for(const [dir,a] of [['right',0],['down',Math.PI/2],['left',Math.PI],['up',-Math.PI/2]]){
  const pg=await b.newPage({viewport:{width:1440,height:1060},deviceScaleFactor:mode==='webgl'?2:1});let latest,closed=0;const events=[],errors=[];
- pg.on('pageerror',e=>errors.push(String(e)));pg.on('websocket',ws=>{ws.on('close',()=>closed++);ws.on('framereceived',f=>{try{const m=JSON.parse(f.payload);if(m.type==='snapshot')latest=m;if(m.effects)events.push(...m.effects);}catch{}})});
+ pg.on('pageerror',e=>errors.push(String(e)));pg.on('websocket',ws=>{ws.on('close',()=>closed++);ws.on('framereceived',f=>{try{const m=decodeObservedFrame(ws,f.payload);if(m.type==='snapshot')latest=m;if(m.effects)events.push(...m.effects);}catch{}})});
  await pg.addInitScript(()=>{window.__yiCamera={};window.__yiPaint=[];window.__yiShell=[];window.__yiGlow=[];});
  const me=()=>latest?.players.find(p=>p.championId==='masteryi'&&!p.trainingDummy),dummy=()=>latest?.players.find(p=>p.trainingDummy);
  const until=async(fn,label)=>{for(let i=0;i<350;i++){if(await fn())return;await pg.waitForTimeout(20);}throw Error(mode+'/'+dir+'/'+label);};

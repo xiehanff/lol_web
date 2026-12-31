@@ -1,3 +1,4 @@
+import {decodeTestFrame} from './snapshotWire.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {GameRoom} from '../src/gameRoom.js';
@@ -18,7 +19,7 @@ test('sweeps from exact wall contact cannot move outward but allow moving inward
 });
 test('minion stun status is replicated to clients and removed after expiration',()=>{
  const room=new GameRoom();let snapshot:any;
- const ws={readyState:1,send(raw:string){const m=JSON.parse(raw);if(m.type==='snapshot')snapshot=m;}} as WebSocket;
+ const ws={readyState:1,send(raw:string){const m=decodeTestFrame(this,raw);if(m.type==='snapshot')snapshot=m;}} as WebSocket;
  const id=room.handleConnect(ws);room.handleMessage(id,JSON.stringify({type:'join',username:'Annie',team:'blue',championId:'annie'}));
  for(let i=0;i<125;i++)room.step(DT);
  const m=[...room.minions.values()].find(x=>x.team==='red')!;

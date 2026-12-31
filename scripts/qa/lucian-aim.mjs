@@ -1,3 +1,4 @@
+import {decodeObservedFrame} from './snapshotWire.mjs';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -13,7 +14,7 @@ try{
  page.on('pageerror',e=>errors.push(String(e)));
  page.on('websocket',ws=>{ws.on('close',()=>disconnects++);
  ws.on('framesent',f=>{try{const m=JSON.parse(f.payload);if(m.type==='cast')casts.push(m);}catch{}});
- ws.on('framereceived',f=>{try{const m=JSON.parse(f.payload);if(m.type==='snapshot')latest=m;}catch{}});});
+ ws.on('framereceived',f=>{try{const m=decodeObservedFrame(ws,f.payload);if(m.type==='snapshot')latest=m;}catch{}});});
  const me=()=>latest?.players.find(p=>p.championId==='lucian'&&!p.trainingDummy);
  const until=async(fn,label)=>{for(let i=0;i<300;i++){if(await fn())return;await page.waitForTimeout(20);}throw Error(label);};
  await page.goto(root+'/?artLab=lucian&renderer='+mode);

@@ -1,3 +1,4 @@
+import {decodeTestFrame} from './snapshotWire.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { WebSocket } from 'ws';
@@ -214,7 +215,7 @@ test('Blitz confirmed power-fist attack retains a short authoritative pose cue a
   const room=new GameRoom(),blitz=join(room,'blitzcrank'),enemy=join(room,'vayne','red');
   enemy.x=blitz.x+45;enemy.y=blitz.y;
   const snapshots:Record<string,unknown>[]=[];
-  blitz.ws.send=((raw:string)=>{const data=JSON.parse(raw);if(data.type==='snapshot'){const p=data.players.find((x:{id:string})=>x.id===blitz.id);if(p)snapshots.push(p);}}) as typeof blitz.ws.send;
+  blitz.ws.send=((raw:string)=>{const data=decodeTestFrame(blitz.ws,raw);if(data.type==='snapshot'){const p=data.players.find((x:{id:string})=>x.id===blitz.id);if(p)snapshots.push(p);}}) as typeof blitz.ws.send;
   assert.ok(executeCast(room,blitz,'E'));
   room.handleMessage(blitz.id,JSON.stringify({type:'attack',targetId:enemy.id}));
   step(room,.4);

@@ -125,7 +125,7 @@ function bootBattle(scene:Phaser.Scene){
           if(input.inGame)hud.addKillFeed(msg);
           return;
         case 'battle_effects':
-          if(input.inGame)renderer.consumeEffects(msg.effects);return;
+          if(input.inGame){renderer.consumeEffects(msg.effects);renderer.consumeProjectileEnds(msg.projectileEnds??[]);}return;
         case 'snapshot':{
           // A late room-list packet can never unlock battle inputs/rendering.
           if(!input.inGame)return;

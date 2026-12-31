@@ -1,3 +1,4 @@
+import {decodeObservedFrame} from './snapshotWire.mjs';
 // Actual Chrome training room R lifecycle in both renderers.
 import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -13,7 +14,7 @@ try {
   let latest;const samples=[],errors=[],events=new Map();
   page.on('pageerror',e=>errors.push(String(e)));
   page.on('websocket',ws=>ws.on('framereceived',f=>{try{
-   const m=JSON.parse(f.payload);if(m.type==='snapshot'){latest=m;samples.push({tick:m.tick,zone:m.zones.find(z=>z.visual==='swain_r'),player:m.players.find(p=>p.championId==='swain'&&!p.trainingDummy)});}
+   const m=decodeObservedFrame(ws,f.payload);if(m.type==='snapshot'){latest=m;samples.push({tick:m.tick,zone:m.zones.find(z=>z.visual==='swain_r'),player:m.players.find(p=>p.championId==='swain'&&!p.trainingDummy)});}
    for(const e of m.effects??[])events.set(e.id,e);
   }catch{}}));
   const until=async(fn,label)=>{for(let i=0;i<850;i++){if(fn())return;await page.waitForTimeout(20);}throw Error(mode+' '+label);};

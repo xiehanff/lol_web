@@ -1,3 +1,4 @@
+import {decodeObservedFrame} from './snapshotWire.mjs';
 // Run on a separate empty ART_LAB_WEB_PORT / ART_LAB_SERVER_PORT instance.
 import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -14,7 +15,7 @@ try{
    let latest;const packets=[],sent=[],errors=[],disconnects=[];
    page.on('pageerror',e=>errors.push(String(e)));page.on('websocket',ws=>{
      ws.on('close',()=>disconnects.push(Date.now()));ws.on('framesent',f=>{try{sent.push(JSON.parse(f.payload));}catch{}});
-     ws.on('framereceived',f=>{try{const m=JSON.parse(f.payload);if(m.type==='snapshot'){latest=m;packets.push(m)}}catch{}})
+     ws.on('framereceived',f=>{try{const m=decodeObservedFrame(ws,f.payload);if(m.type==='snapshot'){latest=m;packets.push(m)}}catch{}})
    });
    const me=()=>latest?.players.find(p=>p.championId==='vi'&&!p.trainingDummy);
    const dummies=()=>latest?.players.filter(p=>p.trainingDummy)??[];

@@ -18,6 +18,7 @@ import type {
   SnapshotMessage,
   SnapshotMinion,
   SnapshotPlayer,
+  SnapshotProjectile,
   Team,
   VfxEvent,
 } from './protocol';
@@ -265,6 +266,8 @@ export class GameRenderer {
 
     this.consumeEffects(snap.effects);
   }
+
+  consumeProjectileEnds(ends:readonly SnapshotProjectile[]):void{this.projectilePlayback.observeEnds(ends);}
 
   consumeEffects(effects:VfxEvent[]):void{
     // Server assigns monotonically increasing event IDs for this battle.

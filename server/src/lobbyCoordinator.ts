@@ -1,3 +1,5 @@
+import {SNAPSHOT_PROTOCOL_VERSION} from '../../shared/network/snapshotDelta.mjs';
+import {requestSnapshotKeyframe} from './snapshotDelivery.js';
 import {randomBytes,randomUUID} from 'node:crypto';
 import {GAME_VERSION} from './gameVersion.js';
 import {WebSocket} from 'ws';
@@ -78,6 +80,7 @@ export class LobbyCoordinator {
     try{
       if(!peer.session){
         if(!isLobbyPacket(msg)||msg.type!=='hello'){this.error(ws,'invalid_message','请先建立游客会话');return;}
+        if(msg.snapshotProtocol!==SNAPSHOT_PROTOCOL_VERSION){this.error(ws,'protocol_mismatch','游戏已更新，请重新加载网页');this.rejectPeer(ws,'snapshot protocol mismatch');return;}
         this.hello(peer,msg.resumeToken,msg.recoverToken);return;
       }
       const s=peer.session;if(s.ws!==ws)return; // Replaced socket cannot mutate its resumed session.
@@ -90,6 +93,11 @@ export class LobbyCoordinator {
         const {type:_,...metrics}=sample;
         this.log?.('client_perf',{roomId:r.id,playerId:m.playerId,...metrics},
           metrics.frameMaxMs>=80||metrics.renderMaxMs>=50||(metrics.renderP99Ms??0)>=16||metrics.snapshotGapMaxMs>=150||metrics.ackMaxMs>=150||metrics.pingMaxMs>=150?'warn':'info');
+        return;
+      }
+      if(msg.type==='snapshot_resync'){
+        const r=this.roomOf(s),m=r?.members.get(s.guestId);
+        if(r?.game&&m?.playerId&&r.game.players.get(m.playerId)?.ws===ws&&typeof msg.epoch==='number'&&Number.isSafeInteger(msg.epoch)&&msg.epoch>=-1)requestSnapshotKeyframe(ws,msg.epoch,t);
         return;
       }
       if(!isBattlePacket(msg)){this.error(ws,'invalid_message','无效消息');return;}
@@ -134,7 +142,7 @@ export class LobbyCoordinator {
     if(previous&&previous!==peer.ws)try{previous.close(4001,'session resumed');}catch{/* mock */}
     const r=this.roomOf(s),m=r?.members.get(s.guestId);
     if(r&&m){this.resumeMember(s,r,m);r.revision++;}
-    this.send(s,{type:'lobby_welcome',version:GAME_VERSION,guestId:s.guestId,resumeToken:s.resumeToken,resumed,username:s.username,
+    this.send(s,{type:'lobby_welcome',snapshotProtocol:SNAPSHOT_PROTOCOL_VERSION,version:GAME_VERSION,guestId:s.guestId,resumeToken:s.resumeToken,resumed,username:s.username,
       rooms:this.roomList(s.guestId),onlinePlayers:this.onlinePlayers(),room:r?this.state(r):null,champions:getChampionCatalog(),mapConfig:getMapConfig(),
       availableColors:THEME_COLORS,devToolsEnabled:this.devToolsEnabled&&s.devAllowed});
     if(r&&m){

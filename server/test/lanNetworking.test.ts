@@ -1,3 +1,4 @@
+import {decodeTestFrame} from './snapshotWire.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import type {WebSocket} from 'ws';
@@ -17,7 +18,7 @@ test('fixed clock handles timer jitter without drift and caps stalls',()=>{
  assert.equal(clock.advance(now+1010),0);
 });
 const socket=()=>({readyState:1,bufferedAmount:0,sent:[] as any[],terminated:false,
-  send(raw:string){this.sent.push(JSON.parse(raw));},terminate(){this.terminated=true;this.readyState=3;}});
+  send(raw:string){this.sent.push(decodeTestFrame(this,raw));},terminate(){this.terminated=true;this.readyState=3;}});
 test('input FIFO coalesces only adjacent movement, preserves discrete actions and independently budgets peers',()=>{
  const q=new BattleInputs(),a=socket() as unknown as WebSocket,b=socket() as unknown as WebSocket;
  q.enqueue('a',a,{type:'move',x:1,y:1,seq:1});q.enqueue('a',a,{type:'move',x:2,y:2,seq:2});

@@ -1,3 +1,4 @@
+import {decodeObservedFrame} from './snapshotWire.mjs';
 // Real gameplay: tap and fully charged spear, normal and demon Death's Hand.
 // Read-only actual Canvas paint trace + rendered sprite columns on frozen QA.
 import {createRequire} from 'node:module';
@@ -30,7 +31,7 @@ try{
   page.on('pageerror',e=>errors.push(String(e)));page.on('websocket',ws=>{
    ws.on('close',()=>closed++);
    ws.on('framesent',f=>{try{const m=JSON.parse(f.payload);if(m.type==='cast'||m.type==='cast_release')casts.push(m);}catch{}});
-   ws.on('framereceived',f=>{try{const m=JSON.parse(f.payload);if(m.type==='snapshot'){latest=m;packets.push(m);}if(m.type==='snapshot'||m.type==='battle_effects')events.push(...(m.effects??[]));}catch{}});
+   ws.on('framereceived',f=>{try{const m=decodeObservedFrame(ws,f.payload);if(m.type==='snapshot'){latest=m;packets.push(m);}if(m.type==='snapshot'||m.type==='battle_effects')events.push(...(m.effects??[]));}catch{}});
   });
   const me=()=>latest?.players.find(p=>p.championId===hero&&!p.trainingDummy);
   const until=async(fn,label)=>{for(let i=0;i<400;i++){if(await fn())return;await page.waitForTimeout(20);}throw Error(variant+' '+label);};

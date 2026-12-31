@@ -1,3 +1,4 @@
+import {decodeObservedFrame} from './snapshotWire.mjs';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -13,7 +14,7 @@ try{
     userAgent:'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'});
   let latest;const errs=[];
   page.on('pageerror',e=>errs.push(String(e)));
-  page.on('websocket',ws=>ws.on('framereceived',f=>{try{const m=JSON.parse(f.payload);if(m.type==='snapshot')latest=m}catch{}}));
+  page.on('websocket',ws=>ws.on('framereceived',f=>{try{const m=decodeObservedFrame(ws,f.payload);if(m.type==='snapshot')latest=m}catch{}}));
   await page.addInitScript(()=>{
     window.__backingWrites=[];
     for(const key of ['width','height']){

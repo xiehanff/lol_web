@@ -1,3 +1,4 @@
+import {decodeObservedFrame} from './snapshotWire.mjs';
 // Real training inputs; verify independent sapling damage and W→Q displacement.
 import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -15,7 +16,7 @@ try{
   page.on('pageerror',e=>errors.push(String(e)));
   page.on('websocket',ws=>{
    ws.on('framesent',f=>{try{sent.push(JSON.parse(f.payload))}catch{}});
-   ws.on('framereceived',f=>{try{const m=JSON.parse(f.payload);if(m.type==='snapshot'){latest=m;packets.push(m)}for(const e of m.effects??[])effects.set(e.id,e);}catch{}});
+   ws.on('framereceived',f=>{try{const m=decodeObservedFrame(ws,f.payload);if(m.type==='snapshot'){latest=m;packets.push(m)}for(const e of m.effects??[])effects.set(e.id,e);}catch{}});
   });
   const me=()=>latest?.players.find(p=>p.championId==='maokai'&&!p.trainingDummy);
   const dummy=()=>latest?.players.find(p=>p.trainingDummy);

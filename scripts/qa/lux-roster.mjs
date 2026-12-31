@@ -1,3 +1,4 @@
+import {decodeObservedFrame} from './snapshotWire.mjs';
 // Actual training client, real keyboard/mouse and authoritative room snapshot.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -13,7 +14,7 @@ for(const [dir,dx,dy] of [['right',1,0],['down',0,1],['up',0,-1],['left',-1,0]])
  await page.addInitScript(()=>{window.__battleFrames=[];window.__heroPaint=[];window.__beamPaint=[];window.__beamAim=[];window.__pixelTrace=[];window.__rockWake=[];});
  let latest;const casts=[],errors=[],shots=[],effects=[];
  page.on('pageerror',e=>errors.push(String(e)));
- page.on('websocket',ws=>{ws.on('framereceived',f=>{try{let m=JSON.parse(f.payload);if(m.type==='snapshot'){latest=m;shots.push(...m.projectiles);if(shots.length>3000)shots.splice(0,1000);}if(m.effects)effects.push(...m.effects);}catch{}});
+ page.on('websocket',ws=>{ws.on('framereceived',f=>{try{let m=decodeObservedFrame(ws,f.payload);if(m.type==='snapshot'){latest=m;shots.push(...m.projectiles);if(shots.length>3000)shots.splice(0,1000);}if(m.effects)effects.push(...m.effects);}catch{}});
   ws.on('framesent',f=>{try{let m=JSON.parse(f.payload);if(m.type==='cast'||m.type==='attack')casts.push(m);}catch{}})});
  const me=()=>latest?.players.find(p=>p.championId==='lux'&&!p.trainingDummy);
  const until=async(fn,label)=>{for(let i=0;i<450;i++){if(await fn())return;await page.waitForTimeout(20);}throw Error(dir+': '+label)};

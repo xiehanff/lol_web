@@ -1,3 +1,4 @@
+import {decodeObservedFrame} from './snapshotWire.mjs';
 // Real classic Talon acceptance. Freeze candidate without .git and install
 // install-talon-trace.mjs before running. Use only local Art Lab and actual input.
 import assert from 'node:assert/strict';
@@ -40,7 +41,7 @@ class Session{
    ws.on('close',()=>this.closed++);
    ws.on('framesent',f=>{try{this.sent.push(JSON.parse(f.payload));}catch{}});
    ws.on('framereceived',f=>{try{
-    const m=JSON.parse(f.payload);if(m.type==='snapshot'){this.latest=m;this.packets.push(m);}
+    const m=decodeObservedFrame(ws,f.payload);if(m.type==='snapshot'){this.latest=m;this.packets.push(m);}
     for(const e of m.effects??[])this.events.set(e.id,{...e,tick:m.tick??this.tick});
    }catch{}});
   });

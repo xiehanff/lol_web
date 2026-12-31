@@ -1,3 +1,4 @@
+import {decodeObservedFrame} from './snapshotWire.mjs';
 // Real private-training Snowball body/ground picking and fixed-ray collision regression.
 // Run against an independently launched pnpm art:lab, not the production game.
 import {createRequire} from 'node:module';
@@ -18,7 +19,7 @@ let latest;const packets=[],casts=[],errors=[],disconnects=[];
 page.on('pageerror',e=>errors.push(String(e)));
 page.on('websocket',ws=>{ws.on('close',()=>disconnects.push(Date.now()));
 ws.on('framesent',f=>{try{const m=JSON.parse(f.payload);if(m.type==='cast_summoner')casts.push(m);}catch{}});
-ws.on('framereceived',f=>{try{const m=JSON.parse(f.payload);if(m.type==='snapshot'){latest=m;packets.push(m);if(packets.length>1500)packets.shift();}}catch{}})});
+ws.on('framereceived',f=>{try{const m=decodeObservedFrame(ws,f.payload);if(m.type==='snapshot'){latest=m;packets.push(m);if(packets.length>1500)packets.shift();}}catch{}})});
 const me=()=>latest?.players.find(p=>p.championId==='garen'&&!p.trainingDummy),dummy=()=>latest?.players.find(p=>p.trainingDummy);
 const until=async(pred,label)=>{for(let i=0;i<600;i++){if(pred())return;await page.waitForTimeout(20);}throw Error(label);};
 // The isolated training character stands still at the initial camera lock.

@@ -324,7 +324,7 @@ export interface PredictionState {
   allowed:boolean;
   target:{x:number;y:number}|null;
 }
-export interface BattleEffectsMessage {type:'battle_effects';tick:number;effects:VfxEvent[];}
+export interface BattleEffectsMessage {type:'battle_effects';epoch:number;tick:number;effects:VfxEvent[];projectileEnds?:SnapshotProjectile[];}
 /** Public scoreboard rows are independent of fog-filtered world entities.
  * No coordinates, health, status, skills, input or vision information. */
 export type ScoreboardPlayer=Pick<SnapshotPlayer,'id'|'username'|'championId'|'championName'|'team'|'themeColor'|'level'|'kills'|'deaths'|'assists'|'turretKills'|'turretAssists'|'growthPoints'|'cs'|'cannonCs'|'damageDealt'>;

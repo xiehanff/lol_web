@@ -1,3 +1,4 @@
+import {decodeObservedFrame} from './snapshotWire.mjs';
 // Actual battle browser QA. Uses ordinary art-lab training and real mouse/key
 // input; the trace is recorded inside Phaser's image renderer in a frozen copy.
 import {createRequire} from 'node:module';
@@ -30,7 +31,7 @@ try{
   page.on('pageerror',e=>errors.push(String(e)));
   page.on('websocket',ws=>{
    ws.on('framesent',f=>{try{const m=JSON.parse(f.payload);if(m.type==='cast'||m.type==='cast_release')casts.push(m);}catch{}});
-   ws.on('framereceived',f=>{try{const m=JSON.parse(f.payload);if(m.type==='snapshot')latest=m;if(m.effects)events.push(...m.effects);}catch{}});
+   ws.on('framereceived',f=>{try{const m=decodeObservedFrame(ws,f.payload);if(m.type==='snapshot')latest=m;if(m.effects)events.push(...m.effects);}catch{}});
   });
   const me=()=>latest?.players.find(p=>p.championId===hero&&!p.trainingDummy);
   async function until(p,label){for(let j=0;j<250;j++){if(await p())return;await page.waitForTimeout(20);}throw Error(label);}

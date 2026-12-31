@@ -1,3 +1,4 @@
+import {decodeTestFrame} from './snapshotWire.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import type {WebSocket} from 'ws';
@@ -7,7 +8,7 @@ import {DT,LANE_Y,BRIDGE_LEFT,BRIDGE_TOP} from '../src/constants.js';
 import {isTrainingPeer,TRAINING_DUMMY_HP} from '../src/training.js';
 
 function player(room:GameRoom,allowed=false,hero='vayne'){
- let welcome:any,snap:any;const ws={readyState:1,send(raw:string){const m=JSON.parse(raw);if(m.type==='welcome')welcome=m;if(m.type==='snapshot')snap=m;}} as WebSocket;
+ let welcome:any,snap:any;const ws={readyState:1,send(raw:string){const m=decodeTestFrame(this,raw);if(m.type==='welcome')welcome=m;if(m.type==='snapshot')snap=m;}} as WebSocket;
  const id=room.handleConnect(ws,allowed);
  const send=(msg:object)=>room.handleMessage(id,JSON.stringify(msg));
  send({type:'join',username:'Tester',championId:hero,team:'blue'});

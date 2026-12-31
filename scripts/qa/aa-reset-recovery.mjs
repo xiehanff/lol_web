@@ -1,3 +1,4 @@
+import {decodeObservedFrame} from './snapshotWire.mjs';
 // Real Talon Q target/auto-attack reset acceptance. Use an isolated Art Lab
 // candidate and install install-talon-trace.mjs before running. No live-room mutation.
 import assert from 'node:assert/strict';
@@ -31,7 +32,7 @@ class Session{
    ws.on('close',()=>this.closed++);
    ws.on('framesent',f=>{try{this.sent.push(JSON.parse(f.payload));}catch{}});
    ws.on('framereceived',f=>{try{
-    const m=JSON.parse(f.payload);if(m.type==='snapshot'){this.latest=m;this.packets.push(m);}
+    const m=decodeObservedFrame(ws,f.payload);if(m.type==='snapshot'){this.latest=m;this.packets.push(m);}
     for(const e of m.effects??[])this.events.set(e.id,{...e,tick:m.tick??this.tick});
    }catch{}});
   });

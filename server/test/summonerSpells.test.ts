@@ -1,3 +1,4 @@
+import {decodeTestFrame} from './snapshotWire.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import type {WebSocket} from 'ws';
@@ -96,8 +97,8 @@ test('Snowball hits the nearest non-building enemy, marks only that target, supp
   near(mHp-minion.hp,config.snowball.baseDamage+config.snowball.damagePerLevel*(p.level-1));near(enemy.hp,enemyHp);
   assert.ok(hasSummonerMark(p,minion.id));assert.equal(summonerSnapshot(p).D.markedCast?.targetId,minion.id);
   let blue:SnapshotMessage|undefined,red:SnapshotMessage|undefined;
-  p.ws.send=(data:unknown)=>{blue=JSON.parse(String(data));};
-  enemy.ws.send=(data:unknown)=>{red=JSON.parse(String(data));};
+  p.ws.send=(data:unknown)=>{blue=decodeTestFrame(p.ws,data);};
+  enemy.ws.send=(data:unknown)=>{red=decodeTestFrame(enemy.ws,data);};
   broadcastSnapshots(room);
   assert.equal(blue?.minions.find(m=>m.id===minion.id)?.heroMark,'snowball');
   assert.notEqual(red?.minions.find(m=>m.id===minion.id)?.heroMark,'snowball');

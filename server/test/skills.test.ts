@@ -1,3 +1,4 @@
+import {decodeTestFrame} from './snapshotWire.js';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import type { WebSocket } from 'ws';
@@ -299,7 +300,7 @@ test('melee heroes must approach and broadcast windup, strike and recovery',()=>
     p.x=3000;p.y=LANE_Y;enemy.x=p.x+125+enemy.radius;enemy.y=p.y;
     const phases=new Set<string>();
     p.ws.send=((raw:string)=>{
-      const data=JSON.parse(raw);
+      const data=decodeTestFrame(p.ws,raw);
       if(data.type==='snapshot'){
         const phase=data.players.find((x:{id:string})=>x.id===p.id)?.attackPhase;
         if(phase)phases.add(phase);

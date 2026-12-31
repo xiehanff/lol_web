@@ -18,6 +18,9 @@ export class ProjectilePlayback{
       if(!live.has(id)&&t.end===undefined){t.end=tick;const last=t.samples.at(-1)!;t.samples.push({tick,p:last.p});}
     }
   }
+  observeEnds(ends:readonly SnapshotProjectile[]):void{
+    for(const p of ends)if(p.endedAtTick!==undefined)this.add(p,p.endedAtTick,true);
+  }
   private add(p:SnapshotProjectile,tick:number,ended=false){
     let t=this.tracks.get(p.id);
     if(!t){

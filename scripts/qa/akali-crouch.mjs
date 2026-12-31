@@ -1,3 +1,4 @@
+import {decodeObservedFrame} from './snapshotWire.mjs';
 // Real browser acceptance of the crouched atlas. Requires the QA-only
 // paint/pose probes of a disposable art-lab source copy, never production.
 import assert from 'node:assert/strict';
@@ -18,7 +19,7 @@ try{
  page.on('websocket',ws=>{
    ws.on('close',()=>closed++);
    ws.on('framesent',f=>{try{const m=JSON.parse(f.payload);if(m.type==='cast'||m.type==='cast_release')casts.push(m);}catch{}});
-   ws.on('framereceived',f=>{try{const m=JSON.parse(f.payload);if(m.type==='snapshot')latest=m;if(m.effects)events.push(...m.effects);}catch{}});
+   ws.on('framereceived',f=>{try{const m=decodeObservedFrame(ws,f.payload);if(m.type==='snapshot')latest=m;if(m.effects)events.push(...m.effects);}catch{}});
  });
  const me=()=>latest?.players.find(p=>p.championId==='akali'&&!p.trainingDummy);
  async function until(p,label){for(let j=0;j<300;j++){if(await p())return;await page.waitForTimeout(20);}throw Error(label);}

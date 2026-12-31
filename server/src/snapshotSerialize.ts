@@ -34,14 +34,3 @@ export function remotePlayerSnapshot(base:SnapshotPlayer,remoteSummoners:Snapsho
     },
   };
 }
-
-export interface ScoreboardCache{key:string;json:string}
-const scoreboardCaches=new WeakMap<object,ScoreboardCache>();
-
-export function cachedScoreboardJson(room:object,rows:readonly unknown[],key:string):string{
-  const prev=scoreboardCaches.get(room);
-  if(prev&&prev.key===key)return prev.json;
-  const json=JSON.stringify(rows);
-  scoreboardCaches.set(room,{key,json});
-  return json;
-}

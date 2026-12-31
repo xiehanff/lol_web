@@ -1,3 +1,4 @@
+import {decodeObservedFrame} from './snapshotWire.mjs';
 // Real browser acceptance. Requires frozen read-only render/camera traces.
 import {createRequire} from 'node:module';
 import assert from 'node:assert/strict';
@@ -16,7 +17,7 @@ for(const [dir,angle] of [['right',0],['down',Math.PI/2],['left',Math.PI],['up',
  let latest,closed=0;const events=[],errors=[];
  pg.on('pageerror',e=>errors.push(String(e)));pg.on('websocket',ws=>{
   ws.on('close',()=>closed++);
-  ws.on('framereceived',f=>{try{const m=JSON.parse(f.payload);if(m.type==='snapshot')latest=m;if(m.effects)events.push(...m.effects);}catch{}});
+  ws.on('framereceived',f=>{try{const m=decodeObservedFrame(ws,f.payload);if(m.type==='snapshot')latest=m;if(m.effects)events.push(...m.effects);}catch{}});
  });
  await pg.addInitScript(()=>{window.__yiCamera={};window.__yiPaint=[];window.__yiShell=[];window.__yiGlow=[];});
  const me=()=>latest?.players.find(p=>p.championId==='masteryi'&&!p.trainingDummy),dummy=()=>latest?.players.find(p=>p.trainingDummy);

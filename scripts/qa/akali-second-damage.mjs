@@ -1,3 +1,4 @@
+import {decodeObservedFrame} from './snapshotWire.mjs';
 // Exercise real E→E and R→R from mouse/key inputs in private training.
 import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -15,7 +16,7 @@ try{
   page.on('pageerror',e=>errors.push(String(e)));
   page.on('websocket',ws=>{
    ws.on('framesent',f=>{try{sent.push(JSON.parse(f.payload));}catch{}});
-   ws.on('framereceived',f=>{try{const m=JSON.parse(f.payload);if(m.type==='snapshot')latest=m;for(const e of m.effects??[])events.set(e.id,e);}catch{}});
+   ws.on('framereceived',f=>{try{const m=decodeObservedFrame(ws,f.payload);if(m.type==='snapshot')latest=m;for(const e of m.effects??[])events.set(e.id,e);}catch{}});
   });
   const me=()=>latest?.players.find(p=>p.championId==='akali'&&!p.trainingDummy);
   const dummy=()=>latest?.players.find(p=>p.trainingDummy);

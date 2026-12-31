@@ -1,3 +1,4 @@
+import {decodeTestFrame} from './snapshotWire.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import type {WebSocket} from 'ws';
@@ -117,14 +118,14 @@ test('Tryndamere healing and Garen Q enhancement are applied at every rank; Lux 
 
 test('only Tryndamere E point dash publishes spin; targeted snowball-style dash does not',()=>{
   const room=new GameRoom(),messages:SnapshotMessage[]=[];
-  const id=room.handleConnect({readyState:1,send(raw:string){const m=JSON.parse(raw);if(m.type==='snapshot')messages.push(m);}} as unknown as WebSocket);
+  const id=room.handleConnect({readyState:1,send(raw:string){const m=decodeTestFrame(this,raw);if(m.type==='snapshot')messages.push(m);}} as unknown as WebSocket);
   room.handleMessage(id,JSON.stringify({type:'join',username:'tryndamere',championId:'tryndamere',team:'blue'}));
   const p=room.players.get(id)!;p.x=3000;p.y=LANE_Y;p.ranks.E=1;
   const target=hero(room,'lux','red',3220);
   assert.ok(executeCast(room,p,'E',3250,LANE_Y));
   broadcastSnapshots(room);assert.equal(messages.at(-1)?.players.find(p=>p.id===id)?.tryndESpin,true);
   p.dash=null;dashToTarget(room,p,target,1250,()=>{});
-  broadcastSnapshots(room);assert.equal(messages.at(-1)?.players.find(p=>p.id===id)?.tryndESpin,undefined);
+  room.tick++;broadcastSnapshots(room);assert.equal(messages.at(-1)?.players.find(p=>p.id===id)?.tryndESpin,undefined);
 });
 
 test('relic pickup and area heal are 30% lower, mana recovery and 80s cooldown stay unchanged',()=>{

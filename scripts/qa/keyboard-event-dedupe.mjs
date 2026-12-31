@@ -1,3 +1,4 @@
+import {decodeObservedFrame} from './snapshotWire.mjs';
 // Real shared Phaser input regression across champions and both backends.
 // The rapid press/up/stop sequence intentionally has no artificial delay.
 import assert from 'node:assert/strict';
@@ -25,7 +26,7 @@ try{
   page.on('websocket',ws=>{
    ws.on('close',()=>closed++);
    ws.on('framesent',f=>{try{sent.push(JSON.parse(f.payload));}catch{}});
-   ws.on('framereceived',f=>{try{const m=JSON.parse(f.payload);if(m.type==='snapshot'){latest=m;packets.push(m);}}catch{}});
+   ws.on('framereceived',f=>{try{const m=decodeObservedFrame(ws,f.payload);if(m.type==='snapshot'){latest=m;packets.push(m);}}catch{}});
   });
   const until=async(pred,label)=>{for(let i=0;i<600;i++){if(pred())return;await page.waitForTimeout(20);}throw Error(hero+'/'+mode+': '+label);};
   const me=()=>latest?.players.find(p=>p.championId===hero&&!p.trainingDummy);

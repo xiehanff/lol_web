@@ -1,3 +1,4 @@
+import {decodeObservedFrame} from './snapshotWire.mjs';
 // Actual browser R-form, AA/E/Q and expiry verification in an isolated training room.
 import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -19,7 +20,7 @@ try{
   page.on('websocket',ws=>{
    ws.on('close',()=>disconnects.push(Date.now()));
    ws.on('framesent',f=>{try{inputs.push(JSON.parse(f.payload));}catch{}});
-   ws.on('framereceived',f=>{try{const m=JSON.parse(f.payload);if(m.type==='snapshot'){latest=m;snapshots.push(m);if(snapshots.length>1800)snapshots.shift();}}catch{}});
+   ws.on('framereceived',f=>{try{const m=decodeObservedFrame(ws,f.payload);if(m.type==='snapshot'){latest=m;snapshots.push(m);if(snapshots.length>1800)snapshots.shift();}}catch{}});
   });
   const me=()=>latest?.players.find(p=>p.championId==='vayne'&&!p.trainingDummy);
   const until=async(pred,label)=>{for(let i=0;i<800;i++){if(pred())return;await page.waitForTimeout(20);}throw Error(mode+' '+label);};

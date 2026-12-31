@@ -1,0 +1,15 @@
+{
+  "name": "lol-web-network-research",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test *.test.mjs",
+    "bench": "node --expose-gc benchmark.mjs"
+  },
+  "dependencies": {
+    "@msgpack/msgpack": "3.1.3"
+  },
+  "optionalDependencies": {
+    "node-datachannel": "0.33.7"
+  }
+}

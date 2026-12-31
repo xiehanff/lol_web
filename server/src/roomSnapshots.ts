@@ -4,11 +4,12 @@ import {projectileEnds,projectileForTeam,snapshotProjectile,pendingProjectileEnd
 import {castBlocksWalking,preservesWalkOnCast} from './castMobility.js';
 import {respawnSeconds} from './respawnSchedule.js';
 import {visibleEffectsForTeam} from './effectVisibility.js';
-import {BRAUM_PASSIVE_MAX_STACKS,braumStacksFor} from './braumPassive.js';
-import {canSendSnapshot,sendPacket,sendRawPacket} from './socketDelivery.js';
-import {hasLeeQMark} from './leesinSkills.js';
-import {remoteSummonerSnapshot,summonerSnapshot,hasSummonerMark} from './summonerSpells.js';
-import {cachedScoreboardJson,remotePlayerSnapshot} from './snapshotSerialize.js';
+import {canSendSnapshot,sendPacket} from './socketDelivery.js';
+import {remoteSummonerSnapshot,summonerSnapshot} from './summonerSpells.js';
+import {remotePlayerSnapshot} from './snapshotSerialize.js';
+import {snapshotResearchSink} from './snapshotResearchHook.js';
+import {createSnapshotDelivery,sendSnapshotEvents} from './snapshotDelivery.js';
+import {makeSnapshotMarkLookup} from './snapshotMarks.js';
 import { WebSocket } from 'ws';
 import {buildStatuses} from './statusState.js';
 import {
@@ -36,6 +37,7 @@ import {
 import type {
   SnapshotMinion,
   SnapshotPlayer,
+  SnapshotMessage,
   SnapshotSkillState
 } from './protocol.js';
 import {
@@ -106,6 +108,8 @@ export function buildSkillState(ctx: GameRoom, p: PlayerEntity, skill: 'Q' | 'W'
   }
 
 export function broadcastSnapshots(ctx: GameRoom): void {
+    const research=snapshotResearchSink(ctx);
+    const delivery=research??createSnapshotDelivery();delivery.beginTick?.(ctx.tick);
     const structuresSnap = Array.from(ctx.structures.values()).map((s) => ({
       id: s.id,
       team: s.team,
@@ -146,7 +150,6 @@ export function broadcastSnapshots(ctx: GameRoom): void {
         Array.from(m.viWStacksBy.entries()).map(([k, v]) => [k, v.count])
       ),
     }));
-    const minionBaseJson=minionsSnap.map(m=>JSON.stringify(m));
 
     const relicsSnap = ctx.relics.map((r) => ({
       id: r.id,
@@ -171,48 +174,34 @@ export function broadcastSnapshots(ctx: GameRoom): void {
       level:p.level,kills:p.kills,deaths:p.deaths,assists:p.assists,turretKills:p.turretKills,turretAssists:p.turretAssists,
       growthPoints:growthPoints(p),cs:p.cs,cannonCs:p.cannonCs,damageDealt:Math.round(p.damageDealt),
     }));
-    const scoreboardKey=scoreboard.map(r=>`${r.id}:${r.username}:${r.championId}:${r.team}:${r.level}:${r.kills}:${r.deaths}:${r.assists}:${r.turretKills}:${r.turretAssists}:${r.growthPoints}:${r.cs}:${r.cannonCs}:${r.damageDealt}`).join('|');
-    const scoreboardJson=cachedScoreboardJson(ctx,scoreboard,scoreboardKey);
-    const structuresJson=JSON.stringify(structuresSnap);
-    const relicsJson=JSON.stringify(relicsSnap);
     const playersNeeded = Math.max(1, Math.ceil(joinedPlayers.filter(p=>!p.trainingDummy&&p.ws.readyState===WebSocket.OPEN).length / 2));
     const effectsByTeam = {blue:visibleEffectsForTeam(ctx,'blue'),red:visibleEffectsForTeam(ctx,'red')};
     const abilitiesByTeam={blue:abilitySnapshot(ctx,'blue'),red:abilitySnapshot(ctx,'red')};
-    const projectilesJsonByTeam={
-      blue:JSON.stringify([...projectilesByTeam.blue,...abilitiesByTeam.blue.projectiles]),
-      red:JSON.stringify([...projectilesByTeam.red,...abilitiesByTeam.red.projectiles]),
-    };
-    const zonesJsonByTeam={blue:JSON.stringify(abilitiesByTeam.blue.zones),red:JSON.stringify(abilitiesByTeam.red.zones)};
-    const effectsJsonByTeam={blue:JSON.stringify(effectsByTeam.blue),red:JSON.stringify(effectsByTeam.red)};
+    const teamProjectiles={blue:[...projectilesByTeam.blue,...abilitiesByTeam.blue.projectiles],red:[...projectilesByTeam.red,...abilitiesByTeam.red.projectiles]};
+    delivery.commonCollections?.([minionsSnap,structuresSnap,relicsSnap,scoreboard,teamProjectiles.blue,teamProjectiles.red,abilitiesByTeam.blue.zones,abilitiesByTeam.red.zones]);
     const teamRoster={blue:joinedPlayers.filter(p=>p.alive&&p.team==='blue'),red:joinedPlayers.filter(p=>p.alive&&p.team==='red')};
-    // Build each player's full DTO once for self-view, and a trimmed JSON
-    // representation once for remote viewers without private marks/stacks.
+    const markLookup=makeSnapshotMarkLookup(ctx,teamRoster);
+    // Build one full self-view DTO and one trimmed remote DTO per player.
     const fullPlayers=new Map<string,SnapshotPlayer>();
-    const remotePlayers=new Map<string,{dto:SnapshotPlayer;json:string}>();
+    const remotePlayers=new Map<string,SnapshotPlayer>();
 
     for (const viewer of ctx.players.values()) {
       if (!viewer.joined||viewer.ws.readyState !== WebSocket.OPEN) continue;
-      // Avoid even building personalised stale state for a congested client.
-      // WS is ordered/reliable on a live connection. Critical one-shot events
-      // have their own packet when the disposable state frame is skipped.
-      if(!canSendSnapshot(viewer.ws)){
-        const visibleEffects=effectsByTeam[viewer.team];
-        if(visibleEffects.length)sendPacket(viewer.ws,{type:'battle_effects',tick:ctx.tick,effects:visibleEffects});
-        continue;
-      }
-      const viewerTeam = viewer.team;
-      const teamPlayers=teamRoster[viewerTeam];
+      const viewerTeam=viewer.team;
       const unsentEnds=pendingProjectileEnds(ctx,viewer.ws,ends);
       const visibleEnds=unsentEnds.map(pr=>projectileForTeam(pr,viewerTeam,ended));
-      const marked=(id:string)=>{const target=ctx.getUnit(id);if(!target?.alive)return {};const kinds=new Set<string>();
-        if(teamPlayers.some(p=>hasSummonerMark(p,id)))kinds.add('snowball');
-        if(teamPlayers.some(p=>hasLeeQMark(p,id)))kinds.add('leesin');
-        if(viewer.alive&&((viewer.heroMarks.get(id)??0)>ctx.time||(viewer.heroTarget===id&&(viewer.heroState.challengeRemaining??0)>0)))kinds.add(viewer.championId==='leesin'?'leesin_e':viewer.championId);
-        if(teamPlayers.some(p=>p.championId==='leona'&&(p.heroMarks.get(id)??0)>ctx.time))kinds.add('leona');
-        const list=[...kinds],braumStacks=braumStacksFor(target,viewerTeam,ctx.time);
-        return {...(list.length?{heroMark:list[0],heroMarks:list}:{}),...(braumStacks?{braumStacks,braumMaxStacks:BRAUM_PASSIVE_MAX_STACKS}:{})};};
-
-      const visiblePlayersJson: string[] = [];
+      // Research observer sees the original complete DTO for historical replay.
+      // The live path queues critical events even when state is skipped.
+      if(!research){
+        if(!sendSnapshotEvents(viewer.ws,ctx.tick,effectsByTeam[viewerTeam],visibleEnds))continue;
+        markProjectileEndsSent(ctx,viewer.ws,unsentEnds);
+      }
+      if(!canSendSnapshot(viewer.ws)){
+        if(research&&effectsByTeam[viewerTeam].length)sendPacket(viewer.ws,{type:'battle_effects',tick:ctx.tick,effects:effectsByTeam[viewerTeam]});
+        continue;
+      }
+      const marked=(id:string)=>markLookup(viewer,id);
+      const visiblePlayersDto: SnapshotPlayer[] = [];
       for (const p of joinedPlayers) {
         // Respect Vayne R+Q invisibility & bush stealth strictly on the server!
         const visible = ctx.matchState==='ended' || p.id === viewer.id || ctx.isEnemyVisibleToTeam(p, viewerTeam,true);
@@ -350,38 +339,51 @@ export function broadcastSnapshots(ctx: GameRoom): void {
         };
         fullPlayers.set(p.id,full);
         const dto=remotePlayerSnapshot(full,p.trainingDummy?undefined:remoteSummonerSnapshot(p));
-        remote={dto,json:JSON.stringify(dto)};
+        remote=dto;
         remotePlayers.set(p.id,remote);
         }
         const marks=marked(p.id);
         const vw=p.vayneWStacksBy.get(viewer.id)??0;
         const viw=p.viWStacksBy.get(viewer.id)?.count??0;
         if(isSelf){
-          visiblePlayersJson.push(JSON.stringify({...full,...marks,vayneWStacks:vw,viWStacks:viw}));
+          const dto={...full,...marks,vayneWStacks:vw,viWStacks:viw};
+          visiblePlayersDto.push(dto);
         }else if(!marks.heroMark&&!marks.braumStacks&&vw===0&&viw===0){
-          visiblePlayersJson.push(remote!.json);
+          visiblePlayersDto.push(remote!);
         }else{
-          visiblePlayersJson.push(JSON.stringify({...remote!.dto,...marks,vayneWStacks:vw,viWStacks:viw}));
+          const dto={...remote!,...marks,vayneWStacks:vw,viWStacks:viw};
+          visiblePlayersDto.push(dto);
         }
       }
 
-      const minionsJson=minionsSnap.map((m,i)=>{
-        const live=ctx.minions.get(m.id);
-        const marks=marked(m.id);
+      let viewerMinions=minionsSnap;
+      let viewerOverlayIndices:number[]|undefined;
+      // Common DTO array can remain the exact same object for every viewer
+      // without overlays. Copy lazily on the first personalized row.
+      for(let i=0;i<minionsSnap.length;i++){
+        const m=minionsSnap[i],live=ctx.minions.get(m.id),marks=marked(m.id);
         const exec=!!live&&isMinionExecutable(viewer,live);
-        if(!marks.heroMark&&!marks.braumStacks&&!exec)return minionBaseJson[i];
-        return JSON.stringify({...m,...marks,...(exec?{lastHit:true}:{})});
-      });
-
+        if(!marks.heroMark&&!marks.braumStacks&&!exec)continue;
+        if(viewerMinions===minionsSnap)viewerMinions=minionsSnap.slice();
+        if(delivery.collectionView)(viewerOverlayIndices??=[]).push(i);
+        viewerMinions[i]={...m,...marks,...(exec?{lastHit:true}:{})};
+      }
       const prediction={
         allowed:ctx.matchState==='playing'&&viewer.alive&&!viewer.dash&&!viewer.knockback&&!viewer.charm&&viewer.ccHardRemaining<=0&&viewer.rootRemaining<=0&&
           !castBlocksWalking(viewer)&&heroKitFor(viewer.championId)?.canMove?.(viewer)!==false&&
           heroKitFor(viewer.championId)?.canReceiveOrders?.(viewer)!==false,
         target:!viewer.attackTargetId&&!viewer.pendingCast&&viewer.moveTarget?{...viewer.moveTarget}:null,
       };
-      const trainingPart=viewer.devTraining?`,"training":${JSON.stringify({...viewer.devTraining,dummies:joinedPlayers.filter(p=>p.trainingDummy?.ownerId===viewer.id).length})}`:'';
-      const endsPart=visibleEnds.length?`,"projectileEnds":${JSON.stringify(visibleEnds)}`:'';
-      const json=`{"type":"snapshot","inputAck":${ctx.inputs.ack(viewer.id)},"prediction":${JSON.stringify(prediction)}${trainingPart},"tick":${ctx.tick},"time":${Number(ctx.time.toFixed(1))},"matchState":${JSON.stringify(ctx.matchState)},"winner":${JSON.stringify(ctx.winner)},"blueKills":${ctx.blueKills},"redKills":${ctx.redKills},"rematchVotes":${ctx.rematchVotes.size},"playersNeeded":${playersNeeded},"players":[${visiblePlayersJson.join(',')}],"scoreboard":${scoreboardJson},"minions":[${minionsJson.join(',')}],"structures":${structuresJson},"projectiles":${projectilesJsonByTeam[viewerTeam]}${endsPart},"zones":${zonesJsonByTeam[viewerTeam]},"relics":${relicsJson},"effects":${effectsJsonByTeam[viewerTeam]}}`;
-      if(sendRawPacket(viewer.ws,json,'snapshot'))markProjectileEndsSent(ctx,viewer.ws,unsentEnds);
+      {
+        if(viewerOverlayIndices)delivery.collectionView?.(viewerMinions,minionsSnap,viewerOverlayIndices);
+        const dto:SnapshotMessage={type:'snapshot',inputAck:ctx.inputs.ack(viewer.id),prediction,
+          ...(viewer.devTraining?{training:{...viewer.devTraining,dummies:joinedPlayers.filter(p=>p.trainingDummy?.ownerId===viewer.id).length}}:{}),
+          tick:ctx.tick,time:Number(ctx.time.toFixed(1)),matchState:ctx.matchState,winner:ctx.winner,
+          blueKills:ctx.blueKills,redKills:ctx.redKills,rematchVotes:ctx.rematchVotes.size,playersNeeded,
+          players:visiblePlayersDto,scoreboard,minions:viewerMinions,structures:structuresSnap,
+          projectiles:teamProjectiles[viewerTeam],...(research&&visibleEnds.length?{projectileEnds:visibleEnds}:{}),
+          zones:abilitiesByTeam[viewerTeam].zones,relics:relicsSnap,effects:research?effectsByTeam[viewerTeam]:[]};
+        if(delivery.send(viewer.ws,dto)&&research)markProjectileEndsSent(ctx,viewer.ws,unsentEnds);
+      }
     }
   }

@@ -1,3 +1,4 @@
+import {decodeObservedFrame} from './snapshotWire.mjs';
 // Real training player, tower click, projectile confirmation and Q duration.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -11,7 +12,7 @@ const page=await browser.newPage({viewport:{width:1280,height:800},deviceScaleFa
 let snap;const errors=[],sent=[];
 page.on('pageerror',e=>errors.push(String(e)));
 page.on('websocket',ws=>{
-  ws.on('framereceived',f=>{try{const m=JSON.parse(f.payload);if(m.type==='snapshot')snap=m;}catch{}});
+  ws.on('framereceived',f=>{try{const m=decodeObservedFrame(ws,f.payload);if(m.type==='snapshot')snap=m;}catch{}});
   ws.on('framesent',f=>{try{sent.push(JSON.parse(f.payload));}catch{}});
 });
 const me=()=>snap?.players.find(p=>p.championId==='ashe'&&!p.trainingDummy);

@@ -1,3 +1,4 @@
+import {decodeObservedFrame} from './snapshotWire.mjs';
 import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
@@ -17,7 +18,7 @@ for(const hero of heroes)for(const dir of dirs){
  p.on('pageerror',e=>errors.push(String(e)));
  p.on('websocket',ws=>{
  ws.on('framesent',f=>{try{let m=JSON.parse(f.payload);if(m.type==='cast')casts.push(m);}catch{}});
- ws.on('framereceived',f=>{try{let m=JSON.parse(f.payload);if(m.type==='snapshot'){latest=m;snapshots.push(m);if(snapshots.length>600)snapshots.shift();}if(m.effects)events.push(...m.effects);}catch{}});
+ ws.on('framereceived',f=>{try{let m=decodeObservedFrame(ws,f.payload);if(m.type==='snapshot'){latest=m;snapshots.push(m);if(snapshots.length>600)snapshots.shift();}if(m.effects)events.push(...m.effects);}catch{}});
  });
  const me=()=>latest?.players.find(q=>q.championId===hero&&!q.trainingDummy),target=()=>latest?.players.find(q=>q.trainingDummy);
  const until=async(fn,label)=>{for(let i=0;i<200;i++){if(await fn())return;await p.waitForTimeout(20);}throw Error(label)};

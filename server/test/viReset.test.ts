@@ -1,3 +1,4 @@
+import {decodeTestFrame} from './snapshotWire.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import type {WebSocket} from 'ws';
@@ -207,7 +208,7 @@ test('Vi V2 E impact retains an authoritative visual cue after empowerment is co
   const room=new GameRoom(),p=join(room,'vi','blue',3000),target=join(room,'vayne','red',3055);
   const seen:{phase?:string;cue?:boolean;armed:boolean}[]=[];
   p.ws.send=((raw:string)=>{
-    const data=JSON.parse(raw);
+    const data=decodeTestFrame(p.ws,raw);
     if(data.type!=='snapshot')return;
     const s=data.players.find((x:{id:string})=>x.id===p.id);
     if(s)seen.push({phase:s.attackPhase,cue:s.viEAttack,armed:s.viEEmpowered});

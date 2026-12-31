@@ -19,7 +19,7 @@ export interface RoomState {
   revision:number;maxMembers:number;training?:boolean;
 }
 export type LobbyClientMessage=
-  |{type:'hello';resumeToken?:string;recoverToken?:string}
+  |{type:'hello';snapshotProtocol:number;resumeToken?:string;recoverToken?:string}
   |{type:'guest_name';username:string}
   |{type:'room_create';name?:string;training?:boolean}
   |{type:'room_join';roomId:string}
@@ -28,7 +28,7 @@ export type LobbyClientMessage=
   |{type:'room_ready';ready:boolean}
   |{type:'room_start'}|{type:'room_enter'}|{type:'room_list_request'};
 export type LobbyServerMessage=
-  |{type:'lobby_welcome';version:string;guestId:string;resumeToken:string;resumed:boolean;username:string;rooms:RoomSummary[];onlinePlayers:OnlinePlayer[];room:RoomState|null;champions:ReturnType<typeof getChampionCatalog>;mapConfig:ReturnType<typeof getMapConfig>;availableColors:ThemeColorDef[];devToolsEnabled:boolean}
+  |{type:'lobby_welcome';snapshotProtocol:number;version:string;guestId:string;resumeToken:string;resumed:boolean;username:string;rooms:RoomSummary[];onlinePlayers:OnlinePlayer[];room:RoomState|null;champions:ReturnType<typeof getChampionCatalog>;mapConfig:ReturnType<typeof getMapConfig>;availableColors:ThemeColorDef[];devToolsEnabled:boolean}
   |{type:'room_list';rooms:RoomSummary[]}
   |{type:'online_players';players:OnlinePlayer[]}
   |{type:'room_state';room:RoomState|null}

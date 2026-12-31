@@ -1,3 +1,4 @@
+import {decodeObservedFrame} from './snapshotWire.mjs';
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
@@ -8,7 +9,7 @@ const reports=[];await mkdir(out,{recursive:true});
 const page=await browser.newPage({viewport:{width:1440,height:900},deviceScaleFactor:mode==='webgl'?2:1});
 await page.addInitScript(()=>{window.__aimTrace=[];window.__jinxActors=[];window.__jinxGuides=[]});
 let latest;const casts=[],errors=[];
-page.on('pageerror',e=>errors.push(String(e)));page.on('websocket',ws=>{ws.on('framereceived',f=>{try{let m=JSON.parse(f.payload);if(m.type==='snapshot')latest=m;}catch{}});ws.on('framesent',f=>{try{let m=JSON.parse(f.payload);if(m.type==='cast')casts.push(m);}catch{}})});
+page.on('pageerror',e=>errors.push(String(e)));page.on('websocket',ws=>{ws.on('framereceived',f=>{try{let m=decodeObservedFrame(ws,f.payload);if(m.type==='snapshot')latest=m;}catch{}});ws.on('framesent',f=>{try{let m=JSON.parse(f.payload);if(m.type==='cast')casts.push(m);}catch{}})});
 const me=()=>latest?.players.find(p=>p.championId==='jinx'&&!p.trainingDummy);
 const until=async(fn,label)=>{for(let i=0;i<250;i++){if(await fn())return;await page.waitForTimeout(20);}throw Error(label)};
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);

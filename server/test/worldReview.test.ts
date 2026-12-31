@@ -1,3 +1,4 @@
+import {decodeTestFrame} from './snapshotWire.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import type {WebSocket} from 'ws';
@@ -13,7 +14,7 @@ import {handleDevCommand} from '../src/training.js';
 import type {ChampionId} from '../src/champions.js';
 import type {Team,SnapshotMessage} from '../src/protocol.js';
 function player(room:GameRoom,championId:ChampionId,team:Team,x:number,y=LANE_Y,dev=false,snapshots?:SnapshotMessage[]){
-  const ws={readyState:1,send(raw:string){const msg=JSON.parse(raw);if(msg.type==='snapshot')snapshots?.push(msg);}} as unknown as WebSocket;
+  const ws={readyState:1,send(raw:string){const msg=decodeTestFrame(this,raw);if(msg.type==='snapshot')snapshots?.push(msg);}} as unknown as WebSocket;
   const id=room.handleConnect(ws,dev);
   room.handleMessage(id,JSON.stringify({type:'join',username:championId,championId,team}));
   const p=room.players.get(id)!;p.level=6;p.ranks={Q:1,W:1,E:1,R:1};p.x=x;p.y=y;computeStats(p,room);p.hp=p.stats.maxHp;p.mp=p.stats.maxMp;return p;

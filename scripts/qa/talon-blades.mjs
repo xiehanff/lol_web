@@ -1,3 +1,4 @@
+import {decodeObservedFrame} from './snapshotWire.mjs';
 // Actual browser training W/R blade continuity, authored atlas and both backends.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -201,7 +202,7 @@ try{
   const page=await browser.newPage({viewport:{width:1600,height:1000},deviceScaleFactor:mode==='webgl'?2:1});
   let snapshot,disconnects=0;const packets=[],casts=[],errors=[];
   page.on('pageerror',e=>errors.push(String(e)));
-  page.on('websocket',ws=>{ws.on('close',()=>disconnects++);ws.on('framereceived',f=>{try{const m=JSON.parse(f.payload);if(m.type==='snapshot'){snapshot=m;packets.push(m);}}catch{}});ws.on('framesent',f=>{try{const m=JSON.parse(f.payload);if(m.type==='cast')casts.push(m);}catch{}});});
+  page.on('websocket',ws=>{ws.on('close',()=>disconnects++);ws.on('framereceived',f=>{try{const m=decodeObservedFrame(ws,f.payload);if(m.type==='snapshot'){snapshot=m;packets.push(m);}}catch{}});ws.on('framesent',f=>{try{const m=JSON.parse(f.payload);if(m.type==='cast')casts.push(m);}catch{}});});
   await page.addInitScript(()=>{window.__talonBladeQA={frames:[],current:null,camera:null};});
   const me=()=>snapshot?.players.find(p=>p.championId==='talon'&&!p.trainingDummy);
   const until=async(fn,label)=>{for(let i=0;i<500;i++){if(await fn())return;await page.waitForTimeout(20);}throw Error(tag+' '+label);};

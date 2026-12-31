@@ -1,3 +1,5 @@
+import {SNAPSHOT_PROTOCOL_VERSION} from '../../shared/network/snapshotDelta.mjs';
+import {SnapshotStream} from '../../shared/network/snapshotStream.mjs';
 import {ClientPerformance} from './clientPerformance.ts';
 import type {BattleClientMessage,ClientOutboundMessage} from './clientMessages';
 import type {
@@ -85,6 +87,8 @@ export class NetworkClient {
     let lastBattleProgress=Date.now();
     let lastTick:number|undefined;
     let inBattle=false;
+    const stream=new SnapshotStream<SnapshotMessage,ServerMessage>();
+    let resyncAt=-Infinity;
 
     const lost = (code?:number,reason?:string) => {
       if (this.ws !== ws) return;
@@ -108,20 +112,24 @@ export class NetworkClient {
       lastLobbyProgress=Date.now();
       const resumeToken=this.resumeToken();
       const recoverToken=resumeToken?undefined:this.backupToken();
-      this.send({type:'hello',...(resumeToken?{resumeToken}:recoverToken?{recoverToken}:{})});
+      this.send({type:'hello',snapshotProtocol:SNAPSHOT_PROTOCOL_VERSION,...(resumeToken?{resumeToken}:recoverToken?{recoverToken}:{})});
       this.send({type:'ping',t:Date.now()});
     };
     ws.onmessage = (ev) => {
       if(this.ws!==ws)return;
       const receivedAt=performance.now();
-      let msg:ServerMessage;
-      try {msg=JSON.parse(String(ev.data)) as ServerMessage;}
+      let msg:ServerMessage|undefined;
+      try {msg=stream.receive(JSON.parse(String(ev.data)));}
       catch(error){console.warn('Invalid server packet',error);return;}
+      const resync=stream.decoder.takeKeyframeRequest();
+      if(resync){resyncAt=Date.now();this.send({type:'snapshot_resync',...resync});}
+      if(!msg)return;
       if(msg.type==='pong'){
         lastLobbyProgress=Date.now();
         const ms=Math.max(1,Date.now()-msg.t);this.performance.observePing(ms);this.handlers.onPing(ms);return;
       }
       if(msg.type==='lobby_welcome'){
+        if(msg.snapshotProtocol!==SNAPSHOT_PROTOCOL_VERSION){this.closeSocket(4003,'snapshot protocol mismatch');this.handlers.onStatus('disconnected');return;}
         lastLobbyProgress=Date.now();inBattle=false;lastTick=undefined;this.performance.stop();
         this.saveResumeToken(msg.resumeToken);
         this.handlers.onMessage(msg);established();return;
@@ -145,6 +153,7 @@ export class NetworkClient {
     };
     ws.onclose=(event)=>{
       if(this.ws!==ws)return;
+      if(event?.code===1013&&event.reason==='snapshot protocol mismatch'){this.closeSocket();this.handlers.onStatus('disconnected');return;}
       if(event?.code===4001){
         // A duplicated tab resumed this identity. Never fight over a token.
         this.clearResumeToken();
@@ -162,6 +171,7 @@ export class NetworkClient {
     this.pingTimer=window.setInterval(()=>{
       if(this.ws!==ws)return;
       if(inBattle){
+        if(stream.decoder.needKeyframe&&Date.now()-resyncAt>=1000){resyncAt=Date.now();this.send({type:'snapshot_resync',epoch:stream.decoder.requestEpoch,lastTick:Number.isFinite(stream.decoder.lastTick)?stream.decoder.lastTick:null});}
         const report=this.performance.take(performance.now(),typeof document!=='undefined'&&document.hidden,typeof document==='undefined'||document.hasFocus());
         if(report)this.send(report);
         if(this.ws!==ws)return;

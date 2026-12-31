@@ -1,3 +1,4 @@
+import {decodeObservedFrame} from './snapshotWire.mjs';
 // Real training client and real structure damage; dummy deaths cannot trigger Jinx P.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -10,7 +11,7 @@ const page=await browser.newPage({viewport:{width:1440,height:900},deviceScaleFa
 await page.addInitScript(()=>{window.__aimTrace=[];window.__jinxActors=[];window.__jinxGuides=[]});
 let latest;const errors=[];
 page.on('pageerror',e=>errors.push(String(e)));
-page.on('websocket',ws=>ws.on('framereceived',f=>{try{let m=JSON.parse(f.payload);if(m.type==='snapshot')latest=m;}catch{}}));
+page.on('websocket',ws=>ws.on('framereceived',f=>{try{let m=decodeObservedFrame(ws,f.payload);if(m.type==='snapshot')latest=m;}catch{}}));
 const me=()=>latest?.players.find(p=>p.championId==='jinx'&&!p.trainingDummy);
 const until=async(fn,label)=>{for(let i=0;i<500;i++){if(await fn())return;await page.waitForTimeout(20);}throw Error(label)};
 try{

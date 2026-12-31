@@ -1,3 +1,4 @@
+import {decodeTestFrame} from './snapshotWire.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import type {WebSocket} from 'ws';
@@ -12,7 +13,7 @@ import cfg from '../src/config/leesin.json' with {type:'json'};
 
 function join(room:GameRoom,championId:ChampionId,team:'blue'|'red',x:number){
  let snapshot:SnapshotMessage|undefined;
- const id=room.handleConnect({readyState:1,send(raw:unknown){const m=JSON.parse(String(raw));if(m.type==='snapshot')snapshot=m;}} as unknown as WebSocket);
+ const id=room.handleConnect({readyState:1,send(raw:unknown){const m=decodeTestFrame(this,raw);if(m.type==='snapshot')snapshot=m;}} as unknown as WebSocket);
  room.handleMessage(id,JSON.stringify({type:'join',username:id,championId,team}));
  const p=room.players.get(id)!;p.x=x;p.y=LANE_Y;p.mp=p.stats.maxMp;
  return {p,snap:()=>snapshot};
@@ -35,7 +36,7 @@ test('Lee Q mark and snowball icon coexist for allies, Q2 respects actual range 
  p.x=t.x-cfg.skills.Q.params.recastRange-t.radius-5;p.y=t.y;
  castQ(room,p.id,t.x,t.y);assert.equal(p.dash,null);assert.equal(p.mp,mp);
  p.x+=10;castQ(room,p.id,t.x,t.y);assert.equal(p.dash?.targetId,t.id);
- broadcastSnapshots(room);
+ room.tick++;broadcastSnapshots(room);
  assert.deepEqual(snap()?.players.find(x=>x.id===t.id)?.heroMarks,['snowball']);
  assert.equal(room.buildSkillState(p,'Q').markedCast,undefined);
 });

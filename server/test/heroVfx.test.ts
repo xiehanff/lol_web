@@ -1,3 +1,4 @@
+import {decodeTestFrame} from './snapshotWire.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import type {WebSocket} from 'ws';
@@ -14,7 +15,7 @@ const cases:ReadonlyArray<readonly [ChampionId,SkillKey]>=
 test('themed cone effects carry the authoritative hero skill ID and geometry through actual snapshots',()=>{
  for(const [hero,skill] of cases){
    const room=new GameRoom(),messages:unknown[]=[];
-   const id=room.handleConnect({readyState:1,send(raw:string){messages.push(JSON.parse(raw));}} as unknown as WebSocket);
+   const id=room.handleConnect({readyState:1,send(raw:string){messages.push(decodeTestFrame(this,raw));}} as unknown as WebSocket);
    room.handleMessage(id,JSON.stringify({type:'join',username:hero,championId:hero,team:'blue'}));
    const p=room.players.get(id)!;p.x=3000;p.y=LANE_Y;p.level=6;p.ranks={Q:1,W:1,E:1,R:1};
    computeStats(p,room);p.mp=p.stats.maxMp;

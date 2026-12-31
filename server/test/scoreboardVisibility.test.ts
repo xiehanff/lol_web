@@ -1,3 +1,4 @@
+import {decodeTestFrame} from './snapshotWire.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import type {WebSocket} from 'ws';
@@ -5,7 +6,7 @@ import {GameRoom} from '../src/gameRoom.js';
 import {BUSHES,DT,LANE_Y} from '../src/constants.js';
 import type {SnapshotMessage} from '../src/protocol.js';
 function join(room:GameRoom,team:'blue'|'red',sent:SnapshotMessage[]){
-  const ws={readyState:1,send(raw:string){const m=JSON.parse(raw);if(m.type==='snapshot')sent.push(m);}} as unknown as WebSocket;
+  const ws={readyState:1,send(raw:string){const m=decodeTestFrame(this,raw);if(m.type==='snapshot')sent.push(m);}} as unknown as WebSocket;
   const id=room.handleConnect(ws);
   room.handleMessage(id,JSON.stringify({type:'join',username:team,championId:'vayne',team}));
   return room.players.get(id)!;

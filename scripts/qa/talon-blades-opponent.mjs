@@ -1,3 +1,4 @@
+import {decodeObservedFrame} from './snapshotWire.mjs';
 // Real opposing browsers in a loopback DEV-authorized ordinary room. Never
 // starts a server or uses training dummies/changes authority state directly.
 import assert from 'node:assert/strict';
@@ -37,7 +38,7 @@ async function client(name,mode){
     ws.on('close',()=>disconnects.push(Date.now()));
     ws.on('framesent',f=>{try{sent.push(JSON.parse(f.payload));}catch{}});
     ws.on('framereceived',f=>{try{
-      const m=JSON.parse(f.payload);
+      const m=decodeObservedFrame(ws,f.payload);
       if(m.type==='snapshot'){latest=m;packets.push(m);}
       if(m.type==='welcome'){playerId=m.playerId;map=m.mapConfig??map;}
       if(m.type==='lobby_welcome'||m.type==='lobby_update'){lobby=m;map=m.mapConfig??map;}

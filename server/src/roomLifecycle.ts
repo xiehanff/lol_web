@@ -1,3 +1,4 @@
+import {resetSnapshotBattle} from './snapshotDelivery.js';
 import {clearAsSlows,clearResistances,clearSlows} from './timedEffects.js';
 import {normalizeSummoners,resetSummoners} from './summonerSpells.js';
 import { WebSocket } from 'ws';
@@ -39,6 +40,7 @@ export function resetWorld(ctx: GameRoom): void {
     clearAbilityRuntime(ctx);clearProjectileTimeline(ctx);
     ctx.inputs.reset();
     for(const [id,p] of ctx.players)if(p.trainingDummy)ctx.players.delete(id);
+    for(const p of ctx.players.values())resetSnapshotBattle(p.ws);
     ctx.time = 0;
     ctx.tick = 0;
     ctx.minions.clear();
@@ -333,6 +335,7 @@ export function handleConnect(ctx:GameRoom,ws:WebSocket,devAllowed=false):string
   }
 
 export function sendBattleWelcome(ctx:GameRoom,player:PlayerEntity):void{
+  resetSnapshotBattle(player.ws);
   ctx.sendJson(player.ws,{
     type:'welcome',devToolsEnabled:!!player.devTraining,playerId:player.id,
     assignedColor:player.themeColor,availableColors:THEME_COLORS,

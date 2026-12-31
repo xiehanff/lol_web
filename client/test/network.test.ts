@@ -31,8 +31,8 @@ test('socket close, snapshot stall, stale callback and manual reconnect share on
     const retry=[...timers.entries()][0];timers.delete(retry[0]);retry[1]();
     const second=Socket.instances[1];second.receive({type:'welcome'});
     assert.equal(n.connected,true);staleClose();assert.equal(n.connected,true);
-    second.receive({type:'snapshot',tick:1});
-    time=5000;second.receive({type:'snapshot',tick:2});
+    second.receive(['K',1,1,{type:'snapshot',tick:1}]);
+    time=5000;second.receive(['K',1,2,{type:'snapshot',tick:2}]);
     time=11000;[...timers.values()][0]();assert.equal(n.connected,true);
     time=14000;second.receive({type:'pong',t:14000});
     [...timers.values()][0]();assert.equal(n.connected,false);assert.equal(timers.size,1);
@@ -67,8 +67,8 @@ test('guest handshake resumes per URL, pongs sustain a waiting lobby, battle req
   const retry=()=>{const entry=[...timers.entries()][0];timers.delete(entry[0]);entry[1]();};
   try{
     net.connect(server);let ws=Socket.instances[0];ws.onopen();
-    assert.deepEqual(ws.sent[0],{type:'hello'});
-    ws.receive({type:'lobby_welcome',resumeToken:'guest-token',resumed:false,room:null});
+    assert.deepEqual(ws.sent[0],{type:'hello',snapshotProtocol:1});
+    ws.receive({type:'lobby_welcome',snapshotProtocol:1,resumeToken:'guest-token',resumed:false,room:null});
     for(let step=1;step<=6;step++){
       time=step*6000;ws.receive({type:'pong',t:time});wake();assert.equal(net.connected,true);
     }
@@ -77,23 +77,23 @@ test('guest handshake resumes per URL, pongs sustain a waiting lobby, battle req
     // Reconnect preserves identity only for the same server.
     ws.onclose({code:1006});assert.equal(net.connected,false);
     retry();ws=Socket.instances[1];ws.onopen();
-    assert.deepEqual(ws.sent[0],{type:'hello',resumeToken:'guest-token'});
-    ws.receive({type:'lobby_welcome',resumeToken:'guest-token',resumed:true,room:{status:'playing'}});
-    ws.receive({type:'welcome'});ws.receive({type:'joined'});ws.receive({type:'snapshot',tick:1});
-    time+=6000;ws.receive({type:'pong',t:time});ws.receive({type:'snapshot',tick:2});wake();assert.equal(net.connected,true);
+    assert.deepEqual(ws.sent[0],{type:'hello',snapshotProtocol:1,resumeToken:'guest-token'});
+    ws.receive({type:'lobby_welcome',snapshotProtocol:1,resumeToken:'guest-token',resumed:true,room:{status:'playing'}});
+    ws.receive({type:'welcome'});ws.receive({type:'joined'});ws.receive(['K',1,1,{type:'snapshot',tick:1}]);
+    time+=6000;ws.receive({type:'pong',t:time});ws.receive(['K',1,2,{type:'snapshot',tick:2}]);wake();assert.equal(net.connected,true);
     // Rematch moves back to waiting: watchdog must stop demanding gameplay ticks.
     ws.receive({type:'room_state',room:{status:'waiting'}});
     time+=9000;ws.receive({type:'pong',t:time});wake();assert.equal(net.connected,true);
     // New battle stalls even when heartbeat succeeds.
-    ws.receive({type:'welcome'});ws.receive({type:'joined'});ws.receive({type:'snapshot',tick:1});
+    ws.receive({type:'welcome'});ws.receive({type:'joined'});ws.receive(['K',1,1,{type:'snapshot',tick:1}]);
     time+=9001;ws.receive({type:'pong',t:time});wake();assert.equal(net.connected,false);
-    retry();ws=Socket.instances[2];ws.onopen();assert.deepEqual(ws.sent[0],{type:'hello',resumeToken:'guest-token'});
-    ws.receive({type:'lobby_welcome',resumeToken:'guest-token'});
+    retry();ws=Socket.instances[2];ws.onopen();assert.deepEqual(ws.sent[0],{type:'hello',snapshotProtocol:1,resumeToken:'guest-token'});
+    ws.receive({type:'lobby_welcome',snapshotProtocol:1,resumeToken:'guest-token'});
     // Replaced tab must not automatically reconnect with the stolen token.
     ws.onclose({code:4001});assert.equal(net.connected,false);assert.equal(replaced,1);assert.equal(timers.size,0);
-    net.connect(server);ws=Socket.instances[3];ws.onopen();assert.deepEqual(ws.sent[0],{type:'hello'});
-    ws.receive({type:'lobby_welcome',resumeToken:'other-token'});
-    net.connect('ws://other:3001');ws=Socket.instances[4];ws.onopen();assert.deepEqual(ws.sent[0],{type:'hello'});
+    net.connect(server);ws=Socket.instances[3];ws.onopen();assert.deepEqual(ws.sent[0],{type:'hello',snapshotProtocol:1});
+    ws.receive({type:'lobby_welcome',snapshotProtocol:1,resumeToken:'other-token'});
+    net.connect('ws://other:3001');ws=Socket.instances[4];ws.onopen();assert.deepEqual(ws.sent[0],{type:'hello',snapshotProtocol:1});
     net.disconnect();assert.equal(timers.size,0);
   }finally{
     net.disconnect();Object.assign(globalThis,{window:original.window,WebSocket:original.WebSocket,clearInterval:original.clearInterval,clearTimeout:original.clearTimeout});Date.now=original.now;
@@ -136,15 +136,15 @@ test('outbound congestion recovers immediately even if close handshake never fin
  Object.assign(globalThis,{window:{setTimeout:schedule,setInterval:schedule},WebSocket:Socket,clearTimeout:(i:number)=>timers.delete(i),clearInterval:(i:number)=>timers.delete(i)});
  const net=new NetworkClient({onStatus:s=>statuses.push(s),onMessage:()=>{},onPing:()=>{}});
  try{
-  net.connect('ws://test');const old=Socket.instances[0];old.onmessage({data:JSON.stringify({type:'lobby_welcome',resumeToken:'keep'})});
+  net.connect('ws://test');const old=Socket.instances[0];old.onmessage({data:JSON.stringify({type:'lobby_welcome',snapshotProtocol:1,resumeToken:'keep'})});
   const late=old.onclose;old.bufferedAmount=128*1024+1;
   net.send({type:'move',x:100,y:100});
   assert.equal(net.connected,false);assert.equal(old.closeCode,4002);assert.equal(timers.size,1);
   net.send({type:'stop'});late({code:4002});assert.equal(timers.size,1);assert.equal(old.sent.length,0);
   const retry=[...timers.entries()][0];timers.delete(retry[0]);retry[1]();
-  const fresh=Socket.instances[1];fresh.onopen();assert.deepEqual(fresh.sent[0],{type:'hello',resumeToken:'keep'});
+  const fresh=Socket.instances[1];fresh.onopen();assert.deepEqual(fresh.sent[0],{type:'hello',snapshotProtocol:1,resumeToken:'keep'});
   assert.equal(fresh.sent.some(v=>v.type==='move'||v.type==='stop'),false);
-  fresh.onmessage({data:JSON.stringify({type:'lobby_welcome',resumeToken:'keep'})});
+  fresh.onmessage({data:JSON.stringify({type:'lobby_welcome',snapshotProtocol:1,resumeToken:'keep'})});
   assert.equal(net.connected,true);late({code:4002});assert.equal(net.connected,true);
   assert.deepEqual(statuses,['connecting','connected','disconnected','connecting','connected']);
  }finally{net.disconnect();Object.assign(globalThis,saved);}
@@ -164,14 +164,14 @@ test('new tab offers offline battle backup, while same-tab reconnect uses privat
  const handler={onStatus:()=>{},onMessage:()=>{},onPing:()=>{}};
  const a=new NetworkClient(handler),b=new NetworkClient(handler),c=new NetworkClient(handler);
  try{
-  a.connect('ws://test');let ws=Socket.instance;ws.onopen();assert.deepEqual(ws.sent[0],{type:'hello'});
-  ws.receive({type:'lobby_welcome',resumeToken:'battle'});ws.receive({type:'joined'});
+  a.connect('ws://test');let ws=Socket.instance;ws.onopen();assert.deepEqual(ws.sent[0],{type:'hello',snapshotProtocol:1});
+  ws.receive({type:'lobby_welcome',snapshotProtocol:1,resumeToken:'battle'});ws.receive({type:'joined'});
   a.disconnect();session.clear();
-  b.connect('ws://test');ws=Socket.instance;ws.onopen();assert.deepEqual(ws.sent[0],{type:'hello',recoverToken:'battle'});
-  ws.receive({type:'lobby_welcome',resumeToken:'new-visitor'});
+  b.connect('ws://test');ws=Socket.instance;ws.onopen();assert.deepEqual(ws.sent[0],{type:'hello',snapshotProtocol:1,recoverToken:'battle'});
+  ws.receive({type:'lobby_welcome',snapshotProtocol:1,resumeToken:'new-visitor'});
   b.disconnect();session.clear();
-  c.connect('ws://test');ws=Socket.instance;ws.onopen();assert.deepEqual(ws.sent[0],{type:'hello',recoverToken:'battle'});
-  ws.receive({type:'lobby_welcome',resumeToken:'battle'});
-  c.connect('ws://test');ws=Socket.instance;ws.onopen();assert.deepEqual(ws.sent[0],{type:'hello',resumeToken:'battle'});
+  c.connect('ws://test');ws=Socket.instance;ws.onopen();assert.deepEqual(ws.sent[0],{type:'hello',snapshotProtocol:1,recoverToken:'battle'});
+  ws.receive({type:'lobby_welcome',snapshotProtocol:1,resumeToken:'battle'});
+  c.connect('ws://test');ws=Socket.instance;ws.onopen();assert.deepEqual(ws.sent[0],{type:'hello',snapshotProtocol:1,resumeToken:'battle'});
  }finally{a.disconnect();b.disconnect();c.disconnect();Object.assign(globalThis,original);}
 });

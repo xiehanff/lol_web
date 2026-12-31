@@ -1,3 +1,4 @@
+import {decodeObservedFrame} from './snapshotWire.mjs';
 import {createRequire} from 'node:module';
 import {mkdir,writeFile} from 'node:fs/promises';
 import assert from 'node:assert/strict';
@@ -7,7 +8,7 @@ const url=process.env.QA_URL??'http://127.0.0.1:5302',out=process.env.QA_OUTPUT?
 try{for(const [hero,dir] of cases){
  const angle={right:0,down:Math.PI/2,up:-Math.PI/2}[dir],dx=Math.cos(angle),dy=Math.sin(angle);
  const page=await b.newPage({viewport:{width:1440,height:1060}});let latest;const errors=[],events=[];
- page.on('pageerror',e=>errors.push(String(e)));page.on('websocket',ws=>ws.on('framereceived',f=>{try{const m=JSON.parse(f.payload);if(m.type==='snapshot')latest=m;if(m.effects)events.push(...m.effects);}catch{}}));
+ page.on('pageerror',e=>errors.push(String(e)));page.on('websocket',ws=>ws.on('framereceived',f=>{try{const m=decodeObservedFrame(ws,f.payload);if(m.type==='snapshot')latest=m;if(m.effects)events.push(...m.effects);}catch{}}));
  const me=()=>latest?.players.find(p=>p.championId===hero&&!p.trainingDummy),d=()=>latest?.players.find(p=>p.trainingDummy);
  const until=async(fn,name)=>{for(let i=0;i<220;i++){if(await fn())return;await page.waitForTimeout(25);}throw Error(name)};
  const world=async(x,y)=>{const f=await page.evaluate(()=>window.__battleFrames.at(-1));return {x:(x-f.originX)*f.zoom,y:(y-f.originY)*f.zoom}};

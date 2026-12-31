@@ -1,3 +1,4 @@
+import {decodeObservedFrame} from './snapshotWire.mjs';
 // Reproducible actual-training-browser QA. Does not launch/stop live server.
 // PLAYWRIGHT_MODULE may point to a preinstalled Playwright module; otherwise
 // use a local playwright dependency. Run against a private loopback art lab.
@@ -27,7 +28,7 @@ try{
    page.on('websocket',ws=>{
     ws.on('close',()=>disconnects.push(performance.now()));
     ws.on('framesent',f=>{try{const m=JSON.parse(f.payload);if(m.type==='cast')casts.push(m);}catch{}});
-    ws.on('framereceived',f=>{try{const m=JSON.parse(f.payload);if(m.type==='snapshot'){
+    ws.on('framereceived',f=>{try{const m=decodeObservedFrame(ws,f.payload);if(m.type==='snapshot'){
      latest=m;snapshots.push(m);if(snapshots.length>250)snapshots.shift();
     }if(m.type==='battle_effects'||m.type==='snapshot'){for(const e of m.effects??[])if(e.visual==='missfortune_r')events.push(e);}}catch{}});
    });

@@ -1,3 +1,4 @@
+import {decodeTestFrame} from './snapshotWire.js';
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import type {WebSocket} from 'ws';
@@ -20,7 +21,7 @@ import config from '../src/config/braum.json' with {type:'json'};
 const {P:{params:P},Q:{params:Q},W:{params:W},E:{params:E},R:{params:R}}=config.skills;
 function join(room:GameRoom,id:ChampionId,team:Team,x:number,y=LANE_Y){
   let snap:SnapshotMessage|undefined;
-  const pid=room.handleConnect({readyState:1,send(raw:string){const m=JSON.parse(raw);if(m.type==='snapshot')snap=m;}} as unknown as WebSocket);
+  const pid=room.handleConnect({readyState:1,send(raw:string){const m=decodeTestFrame(this,raw);if(m.type==='snapshot')snap=m;}} as unknown as WebSocket);
   room.handleMessage(pid,JSON.stringify({type:'join',username:id,championId:id,team}));
   const p=room.players.get(pid)!;
   p.level=6;p.ranks={Q:1,W:1,E:1,R:1};p.x=x;p.y=y;computeStats(p,room);p.hp=p.stats.maxHp;p.mp=p.stats.maxMp;
@@ -308,8 +309,8 @@ test('Braum E intercept recomputes target-sensitive MF and Ashe damage against B
 test('Hidden hero effects are filtered from enemy snapshots and congested battle_effects packets (H4)',()=>{
   const room=new GameRoom(),bush=BUSHES[0];
   const blueSent:any[]=[],redSent:any[]=[];
-  const redWs={readyState:1,bufferedAmount:0,send(raw:string){redSent.push(JSON.parse(raw));}} as unknown as WebSocket;
-  const blueWs={readyState:1,bufferedAmount:0,send(raw:string){blueSent.push(JSON.parse(raw));}} as unknown as WebSocket;
+  const redWs={readyState:1,bufferedAmount:0,send(raw:string){redSent.push(decodeTestFrame(this,raw));}} as unknown as WebSocket;
+  const blueWs={readyState:1,bufferedAmount:0,send(raw:string){blueSent.push(decodeTestFrame(this,raw));}} as unknown as WebSocket;
   const bId=room.handleConnect(blueWs),rId=room.handleConnect(redWs);
   room.handleMessage(bId,JSON.stringify({type:'join',username:'b',championId:'braum',team:'blue'}));
   room.handleMessage(rId,JSON.stringify({type:'join',username:'r',championId:'lux',team:'red'}));

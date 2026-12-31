@@ -1,3 +1,4 @@
+import {decodeTestFrame} from './snapshotWire.js';
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {WORLD_W} from '../src/constants.js';
@@ -24,14 +25,14 @@ async function until(check:()=>boolean,description:string){
 class Client {
   readonly messages:Message[]=[];
   ws:WebSocket;
-  constructor(url:string){this.ws=new WebSocket(url);this.ws.on('message',data=>this.messages.push(JSON.parse(data.toString())));}
+  constructor(url:string){this.ws=new WebSocket(url);this.ws.on('message',data=>this.messages.push(decodeTestFrame(this.ws,data)));}
   async open(){if(this.ws.readyState!==WebSocket.OPEN)await once(this.ws,'open');}
   send(data:object){const from=this.messages.length;this.ws.send(JSON.stringify(data));return from;}
   async next(type:string,from=0,where:(m:Message)=>boolean=()=>true){
     await until(()=>this.messages.slice(from).some(m=>m.type===type&&where(m)),type);
     return this.messages.slice(from).find(m=>m.type===type&&where(m))!;
   }
-  async hello(resumeToken?:string){await this.open();return this.next('lobby_welcome',this.send({type:'hello',resumeToken}));}
+  async hello(resumeToken?:string){await this.open();return this.next('lobby_welcome',this.send({type:'hello',snapshotProtocol:1,resumeToken}));}
   async state(from=0,where:(r:RoomState|null)=>boolean=()=>true){return (await this.next('room_state',from,m=>where(m.room))).room as RoomState|null;}
   async close(){if(this.ws.readyState===WebSocket.CLOSED)return;const done=once(this.ws,'close');this.ws.close();await done;}
 }
@@ -135,7 +136,7 @@ test('waiting room host disconnect destroys room immediately; nonhost grace and 
 });
 test('direct GameRoom malformed packet cannot throw or expose battle snapshot to unjoined spectator',()=>{
   const room=new GameRoom();const packets:Message[]=[];
-  const observer=room.handleConnect({readyState:1,send(raw:string){packets.push(JSON.parse(raw));}} as WebSocket);
+  const observer=room.handleConnect({readyState:1,send(raw:string){packets.push(decodeTestFrame(this,raw));}} as WebSocket);
   assert.doesNotThrow(()=>room.handleMessage(observer,JSON.stringify({type:'join',username:{toString:null},championId:'vayne',team:'blue'})));
   assert.equal(room.players.get(observer)!.joined,false);
   const combat=room.handleConnect({readyState:1,send(){}} as unknown as WebSocket);
@@ -195,11 +196,11 @@ test('a disconnected participant survives the old 90-second limit and fresh tab 
  // The explicit resume path still works after a long disconnect; browser backup is
  // tested via a separate transport so it may not replace the active player.
  const addr=(restored.ws as any).url as string;const fresh=new Client(addr);t.after(()=>fresh.close());
- await fresh.open();const other=await fresh.next('lobby_welcome',fresh.send({type:'hello',recoverToken:wa.resumeToken}));
+ await fresh.open();const other=await fresh.next('lobby_welcome',fresh.send({type:'hello',snapshotProtocol:1,recoverToken:wa.resumeToken}));
  assert.notEqual(other.guestId,wa.guestId);assert.equal(restored.ws.readyState,WebSocket.OPEN);
  const offlineFrom=b.messages.length;await restored.close();await b.state(offlineFrom,r=>!!r&&!member(r,wa.guestId).connected);
  const another=new Client(addr);t.after(()=>another.close());await another.open();
- const backup=await another.next('lobby_welcome',another.send({type:'hello',recoverToken:wa.resumeToken}));
+ const backup=await another.next('lobby_welcome',another.send({type:'hello',snapshotProtocol:1,recoverToken:wa.resumeToken}));
  assert.equal(backup.guestId,wa.guestId);assert.equal((await another.next('joined')).playerId,p.id);
 });
 

@@ -1,3 +1,4 @@
+import {decodeObservedFrame} from './snapshotWire.mjs';
 // Real input, real authoritative room, both renderer paths. No direct cast injection.
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
@@ -14,7 +15,7 @@ for(const [dir,dx,dy] of [['right',1,0],['down',0,1],['up',0,-1],['left',-1,0]])
   let latest;const casts=[],errors=[],allShots=[],effects=[];
   page.on('pageerror',e=>errors.push(String(e)));
   page.on('websocket',ws=>{
-    ws.on('framereceived',f=>{try{let m=JSON.parse(f.payload);if(m.type==='snapshot'){latest=m;allShots.push(...m.projectiles);if(allShots.length>3000)allShots.splice(0,1000);}
+    ws.on('framereceived',f=>{try{let m=decodeObservedFrame(ws,f.payload);if(m.type==='snapshot'){latest=m;allShots.push(...m.projectiles);if(allShots.length>3000)allShots.splice(0,1000);}
       if(m.type==='effect')effects.push(m);}catch{}});
     ws.on('framesent',f=>{try{let m=JSON.parse(f.payload);if(m.type==='cast'||m.type==='attack')casts.push(m);}catch{}})
   });
