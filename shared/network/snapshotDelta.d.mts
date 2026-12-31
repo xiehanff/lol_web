@@ -1,4 +1,4 @@
-export const SNAPSHOT_PROTOCOL_VERSION: 1;
+export const SNAPSHOT_PROTOCOL_VERSION: 2;
 export interface SnapshotBase {type:'snapshot';tick:number}
 export type SnapshotPacket<T extends SnapshotBase> =
   ['K',number,number,T] | ['D',number,number,number,unknown];

@@ -101,6 +101,12 @@ export class NetworkClient {
       this.retryDelay = Math.min(5000, this.retryDelay * 2);
     };
     this.recover=lost;
+    const rejectProtocol=(message='游戏协议版本不一致，请刷新网页或联系房主更新服务端')=>{
+      if(this.ws!==ws)return;
+      this.closeSocket(4003,'snapshot protocol mismatch');
+      this.handlers.onStatus('disconnected');
+      this.handlers.onMessage({type:'lobby_error',code:'protocol_mismatch',message});
+    };
     const established=()=>{
       if(this.connected)return;
       this.connected=true;this.retryDelay=1000;
@@ -129,11 +135,12 @@ export class NetworkClient {
         const ms=Math.max(1,Date.now()-msg.t);this.performance.observePing(ms);this.handlers.onPing(ms);return;
       }
       if(msg.type==='lobby_welcome'){
-        if(msg.snapshotProtocol!==SNAPSHOT_PROTOCOL_VERSION){this.closeSocket(4003,'snapshot protocol mismatch');this.handlers.onStatus('disconnected');return;}
+        if(msg.snapshotProtocol!==SNAPSHOT_PROTOCOL_VERSION){rejectProtocol();return;}
         lastLobbyProgress=Date.now();inBattle=false;lastTick=undefined;this.performance.stop();
         this.saveResumeToken(msg.resumeToken);
         this.handlers.onMessage(msg);established();return;
       }
+      if(msg.type==='lobby_error'&&msg.code==='protocol_mismatch'){rejectProtocol(msg.message);return;}
       if(msg.type==='welcome'||msg.type==='joined'){
         // Battle initialization is separate from the guest handshake.
         lastBattleProgress=Date.now();
@@ -142,7 +149,7 @@ export class NetworkClient {
         this.handlers.onMessage(msg);established();return;
       }
       if(msg.type==='room_state'){
-        if(!msg.room||msg.room.status==='waiting'){inBattle=false;lastTick=undefined;lastLobbyProgress=Date.now();this.performance.stop();}
+        if(!msg.room||(msg.room.status==='waiting'||msg.room.status==='loading')){inBattle=false;lastTick=undefined;lastLobbyProgress=Date.now();this.performance.stop();}
       }
       if(msg.type==='snapshot'){
         inBattle=true;
@@ -153,7 +160,7 @@ export class NetworkClient {
     };
     ws.onclose=(event)=>{
       if(this.ws!==ws)return;
-      if(event?.code===1013&&event.reason==='snapshot protocol mismatch'){this.closeSocket();this.handlers.onStatus('disconnected');return;}
+      if(event?.code===1013&&event.reason==='snapshot protocol mismatch'){rejectProtocol();return;}
       if(event?.code===4001){
         // A duplicated tab resumed this identity. Never fight over a token.
         this.clearResumeToken();

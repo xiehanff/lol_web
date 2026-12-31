@@ -47,7 +47,7 @@ function listMarkup(v:LobbyViewModel):string {
     ${presenceMarkup(v)}
     ${quickStartGuideMarkup(!!v.guideOpen)}
     <div class="training-entry"><div><strong>单人训练模式</strong><small>自由升级、无冷却、放置假人，不加入公开房间。</small></div><button class="pixel-btn gold" type="button" data-action="training" ${controlsDisabled(blocked)}>进入训练</button></div>
-    <div class="room-list-heading"><div><h2>战斗房间 <span>${v.rooms.length}</span></h2><p>选择等待中的房间一起准备，或加入正在对战的房间。</p></div>
+    <div class="room-list-heading"><div><h2>战斗房间 <span>${v.rooms.length}</span></h2><p>加入等待中的房间；加载或战斗中的房间仅原玩家可重连。</p></div>
       <button class="pixel-btn secondary" data-action="refresh" type="button" ${controlsDisabled(blocked)}>刷新</button></div>
     <div class="room-list">
     ${v.rooms.length?v.rooms.map(room=>`
@@ -56,7 +56,7 @@ function listMarkup(v:LobbyViewModel):string {
         <span class="room-state-pill ${room.status}">${roomStatusLabels[room.status]}</span>
         <div class="room-count"><strong>${room.memberCount}/${room.maxMembers}</strong><small>在线 ${room.connectedCount} · 对战 ${room.playingCount}</small></div>
         <button class="pixel-btn ${room.status==='playing'?'gold':'secondary'}" data-action="join" data-room-id="${escapeHtml(room.id)}" type="button" ${controlsDisabled(blocked||!joinableRoom(room))}>
-          ${room.status==='playing'&&room.canResume?'继续对战':room.status==='ended'?'已结束':room.memberCount>=room.maxMembers?'已满':room.status==='playing'?'加入对战':'加入房间'}
+          ${room.status==='playing'&&room.canResume?'继续对战':room.status==='ended'?'已结束':room.memberCount>=room.maxMembers?'已满':room.status==='playing'||room.status==='loading'?'已锁定':'加入房间'}
         </button>
       </div>`).join(''):'<div class="room-empty">还没有战斗房间。创建一个房间，邀请朋友从列表加入。</div>'}
     </div>
@@ -77,7 +77,7 @@ function teamMembers(v:LobbyViewModel,room:RoomState,team:Team):string {
         <div class="room-member-info"><strong>${escapeHtml(member.username)}${member.guestId===v.guestId?'<small>（我）</small>':''}</strong>
           <small>${escapeHtml(champion?.name??member.championId)}${member.guestId===room.hostId?' · 房主':''}</small></div>
         <div class="room-member-spells">${member.summoners.map(id=>SUMMONER_CHOICES[id]?`<span title="${SUMMONER_CHOICES[id].name}">${spellIcon(id)}</span>`:'').join('')}</div>
-        <span class="room-ready ${member.connected&&(member.ready||member.playerId)?'yes':''}">${!member.connected?'离线':member.playerId?'对战中':room.status==='playing'?'选择中':member.ready?'已准备':'未准备'}</span>
+        <span class="room-ready ${member.connected&&(member.ready||member.playerId)?'yes':''}">${!member.connected?'离线':member.playerId?'对战中':room.status==='loading'?(member.loaded?'已加载':'加载中'):member.ready?'已准备':'未准备'}</span>
       </div>`;
     }).join('')||'<div class="room-team-empty">等待玩家加入</div>'}
   </section>`;
@@ -117,10 +117,10 @@ function roomMarkup(v:LobbyViewModel,room:RoomState):string{
       ${a.me?draftMarkup(v,a.me,a.canConfig&&!blocked):'<div class="room-empty">正在同步房间成员…</div>'}
       <div class="room-start-footer">
         ${a.waiting&&room.training?`<div><strong>单人训练</strong><p>选择英雄与召唤师技能后直接开始，无需准备。</p></div><button class="pixel-btn gold" data-action="start" data-auto-fullscreen type="button" ${controlsDisabled(blocked||!a.canStart)}>开始训练</button>`:
-        a.waiting?`<div><strong>${a.allReady?'所有玩家已准备':a.me?.ready?'等待其他玩家准备':'选择配置后点击准备'}</strong><p>只有房主可以在所有玩家准备完成后开局。</p></div>
+        a.waiting?`<div><strong>${a.allReady?'所有玩家已准备':a.me?.ready?'等待其他玩家准备':'选择配置后点击准备'}</strong><p>房主开始后，所有人加载完成才会进入对局。</p></div>
           <div class="room-action-buttons"><button class="pixel-btn ${a.me?.ready?'secondary':'gold'}" data-action="ready" ${a.me?.ready?'':'data-auto-fullscreen'} type="button" ${controlsDisabled(blocked||!a.canReady)}>${a.me?.ready?'取消准备':'准备'}</button>
           ${a.host?`<button class="pixel-btn gold" data-action="start" data-auto-fullscreen type="button" ${controlsDisabled(blocked||!a.canStart)}>开始对战</button>`:''}</div>`:
-          a.late?`<div><strong>房间正在对战</strong><p>你可以先选边和英雄，再加入当前战斗。</p></div><button class="pixel-btn gold" data-action="enter" data-auto-fullscreen type="button" ${controlsDisabled(blocked||!a.canEnter)}>确认进入战斗</button>`:
+          room.status==='loading'?'<div><strong>正在加载资源</strong><p>等待全员完成后同步开局。</p></div>':
           '<div><strong>正在同步对战信息</strong><p>请等待服务器恢复你的战斗连接。</p></div>'}
       </div>
     </section>`;

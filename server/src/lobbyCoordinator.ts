@@ -18,12 +18,13 @@ import type {LobbyClientMessage,LobbyServerMessage,RoomMember,RoomState,RoomStat
 
 const MAX_ROOMS=64,MAX_GUESTS=512,MAX_MEMBERS=10;
 export const MEMBER_GRACE_MS=90_000;
+const LOADING_TIMEOUT_MS=5*60_000;
 const GUEST_GRACE_MS=15*60_000,HELLO_GRACE_MS=10_000,PING_MS=10_000,PONG_TIMEOUT_MS=25_000;
 const detachedSocket={readyState:WebSocket.CLOSED,send(){}} as unknown as WebSocket;
 interface Session {guestId:string;resumeToken:string;username:string;ws:WebSocket|null;devAllowed:boolean;roomId?:string;disconnectedAt?:number;}
 interface Peer {ws:WebSocket;devAllowed:boolean;session?:Session;openedAt:number;lastPong:number;nextPing:number;credits:number;creditAt:number;lastPerfAt?:number;}
-interface RoomRecord {id:string;name:string;hostId:string;training?:boolean;members:Map<string,RoomMember>;game?:GameRoom;revision:number;lastStatus:RoomStatus;}
-const status=(r:RoomRecord):RoomStatus=>r.game?.matchState??'waiting';
+interface RoomRecord {id:string;name:string;hostId:string;training?:boolean;members:Map<string,RoomMember>;game?:GameRoom;revision:number;lastStatus:RoomStatus;loadingId?:string;loadingStartedAt?:number;}
+const status=(r:RoomRecord):RoomStatus=>r.loadingId?'loading':r.game?.matchState??'waiting';
 const cleanName=(name:string,max:number)=>[...name.replace(/[\u0000-\u001f\u007f-\u009f\u200e\u200f\u202a-\u202e\u2066-\u2069]/g,'').trim()].slice(0,max).join('');
 const token=()=>randomBytes(24).toString('base64url');
 
@@ -58,7 +59,7 @@ export class LobbyCoordinator {
     s.ws=null;s.disconnectedAt=this.now();
     const r=this.roomOf(s),m=r?.members.get(s.guestId);
     if(r&&m){
-      m.connected=false;
+      m.connected=false;if(r.loadingId)m.loaded=false;
       this.suspendPlayer(r,m,ws,code);
       if(r.hostId===s.guestId)this.hostDeparted(r,'host_offline');
       else if(!this.tryRematch(r))this.publishRoom(r);
@@ -193,7 +194,7 @@ export class LobbyCoordinator {
         const p=r.game.players.get(reserved.playerId)!;
         sendBattleWelcome(r.game,p);sendBattleJoined(r.game,p);return;
       }
-      if(status(r)==='ended'){this.fail(s,'wrong_state','本局已结束，请等待重新备战',msg.type);return;}
+      if(status(r)!=='waiting'){this.fail(s,'wrong_state','房间已锁定，仅原对局玩家可重连',msg.type);return;}
       if(r.members.size>=MAX_MEMBERS){this.fail(s,'room_full','房间已满',msg.type);return;}
       this.join(s,r);return;
     }
@@ -201,7 +202,7 @@ export class LobbyCoordinator {
     const r=this.roomOf(s),m=r?.members.get(s.guestId);
     if(!r||!m){this.fail(s,'not_in_room','尚未加入房间',msg.type);return;}
     if(msg.type==='room_config'){
-      if(m.playerId||status(r)==='ended'){this.fail(s,'wrong_state','战斗配置已锁定',msg.type);return;}
+      if(m.playerId||status(r)!=='waiting'){this.fail(s,'wrong_state','战斗配置已锁定',msg.type);return;}
       // Old clients may still send preferredColorId; it no longer affects the room.
       const nextTeam=msg.team==='auto'?this.pickTeam(r,m):msg.team??m.team;
       const nextChamp=msg.championId??m.championId,nextSummoners=msg.summoners??m.summoners;
@@ -218,17 +219,30 @@ export class LobbyCoordinator {
       if(r.hostId!==s.guestId){this.fail(s,'not_host','仅房主可以开局',msg.type);return;}
       if(status(r)!=='waiting'){this.fail(s,'wrong_state','房间已开局',msg.type);return;}
       if(r.training?(r.members.size!==1||!m.connected):![...r.members.values()].every(x=>x.ready&&x.connected)){this.fail(s,'not_ready','需要全员在线并准备',msg.type);return;}
-      this.startBattle(r);return;
+      r.loadingId=randomUUID();r.loadingStartedAt=this.now();r.lastStatus='loading';
+      for(const member of r.members.values())member.loaded=false;
+      this.publishRoom(r);return;
     }
-    if(msg.type==='room_enter'){
-      if(r.training){this.fail(s,'wrong_state','训练房间只能由本人开局',msg.type);return;}
-      if(m.playerId){this.fail(s,'already_entered','已进入战斗',msg.type);return;}
-      if(status(r)!=='playing'||!r.game){this.fail(s,'wrong_state','仅进行中可加入战斗',msg.type);return;}
-      this.addBattlePlayer(r,m);this.publishRoom(r);
-      const p=r.game.players.get(m.playerId!)!;sendBattleWelcome(r.game,p);sendBattleJoined(r.game,p);return;
+    if(msg.type==='room_loaded'){
+      if(!r.loadingId||msg.loadingId!==r.loadingId)return; // stale or duplicate ack from a previous loading round
+      if(!m.connected||m.loaded)return;
+      m.loaded=true;
+      if([...r.members.values()].every(x=>x.connected&&x.loaded&&this.byGuest.get(x.guestId)?.ws?.readyState===WebSocket.OPEN)){
+        this.startBattle(r);
+      }else this.publishRoom(r,false);
+      return;
     }
   }
+  private cancelLoading(r:RoomRecord,message:string):void{
+    if(!r.loadingId)return;
+    r.loadingId=undefined;r.loadingStartedAt=undefined;r.lastStatus='waiting';
+    for(const member of r.members.values()){member.loaded=undefined;member.ready=false;}
+    this.publishRoom(r);
+    for(const m of r.members.values()){const s=this.byGuest.get(m.guestId);if(s?.roomId===r.id)this.fail(s,'loading_cancelled',message);}
+  }
+
   private startBattle(r:RoomRecord):void{
+    r.loadingId=undefined;r.loadingStartedAt=undefined;for(const m of r.members.values())m.loaded=undefined;
     const game=new GameRoom(r.training||this.devToolsEnabled,this.log,r.id);r.game=game;r.lastStatus='playing';
     for(const m of r.members.values())this.createBattlePlayer(game,m,!!r.training);
     game.resetWorld();
@@ -245,9 +259,6 @@ export class LobbyCoordinator {
     p.joined=true;p.username=m.username;p.championId=m.championId;p.championName=CHAMPIONS[m.championId].name;p.team=m.team;p.summoners=[...m.summoners];
     if(training||this.devToolsEnabled&&s.devAllowed)p.devTraining={noCooldown:false,infiniteResource:false};
     game.players.set(id,p);m.playerId=id;return p;
-  }
-  private addBattlePlayer(r:RoomRecord,m:RoomMember):void{
-    const game=r.game!;game.resetPlayerForMatch(this.createBattlePlayer(game,m));
   }
   private hasCombatSeat(r:RoomRecord|undefined,guestId:string):boolean{
     const playerId=r?.members.get(guestId)?.playerId;
@@ -293,7 +304,7 @@ export class LobbyCoordinator {
     if(p.dash)p.dash.resumeAttackTargetId=undefined;
   }
   private resumeMember(s:Session,r:RoomRecord,m:RoomMember):void{
-    m.connected=true;m.username=s.username;
+    m.connected=true;m.username=s.username;if(r.loadingId)m.loaded=false;
     const p=m.playerId?r.game?.players.get(m.playerId):undefined;
     if(p&&s.ws){
       const replaced=p.ws!==detachedSocket&&p.ws!==s.ws;
@@ -355,6 +366,7 @@ export class LobbyCoordinator {
       }
       if(wasHost)this.hostDeparted(r,'host_left');
       else if(!r.members.size)this.closeRoom(r,'empty');
+      else if(r.loadingId)this.cancelLoading(r,'有玩家退出加载，请重新准备。');
       else if(!this.tryRematch(r))this.publishRoom(r);
       if(r.training&&notify)this.send(s,{type:'room_list',rooms:this.roomList(s.guestId)});
     }
@@ -383,6 +395,7 @@ export class LobbyCoordinator {
       if(!r.members.get(r.hostId)?.connected||this.byGuest.get(r.hostId)?.roomId!==r.id){
         this.hostDeparted(r,'host_offline');continue;
       }
+      if(r.loadingId&&now-(r.loadingStartedAt??now)>=LOADING_TIMEOUT_MS){this.cancelLoading(r,'资源加载超时，请重新准备。');continue;}
       const current=status(r);
       if(current!==r.lastStatus){
         if(current==='ended')for(const m of r.members.values()){
@@ -415,7 +428,7 @@ export class LobbyCoordinator {
       playingCount:this.onlineCombatMembers(r).length,maxMembers:MAX_MEMBERS,canResume:!!(guestId&&r.game?.matchState==='playing'&&r.members.get(guestId)?.playerId)}));
   }
   private roomOf(s:Session):RoomRecord|undefined{return s.roomId?this.rooms.get(s.roomId):undefined;}
-  private state(r:RoomRecord):RoomState{return {id:r.id,name:r.name,status:status(r),hostId:r.hostId,revision:r.revision,maxMembers:r.training?1:MAX_MEMBERS,training:r.training||undefined,
+  private state(r:RoomRecord):RoomState{return {id:r.id,name:r.name,status:status(r),hostId:r.hostId,revision:r.revision,maxMembers:r.training?1:MAX_MEMBERS,training:r.training||undefined,loadingId:r.loadingId,
     members:[...r.members.values()].map(m=>({...m,summoners:[...m.summoners]}))};}
   private publishRoom(r:RoomRecord,listChanged=true):void{
     r.revision++;const payload=JSON.stringify({type:'room_state',room:this.state(r)});

@@ -1,22 +1,21 @@
 import {decodeAtlas,type DecodedAtlas} from './decodedAtlas';
+import {artUrl,loadAssetImage} from './assetLoading';
 import {paintBattleSprite,type BattleSprite} from './battleSprite';
 import type {HeroPose} from './heroArt';
 import {ART_DIRECTIONS,viFrameColumn,type ArtDirection} from './heroArtFrames';
 import {heroDetailAtlas,DETAIL_DENSITY} from './heroDetailAtlas';
 import {HERO_V2_ATLAS_DENSITY} from './heroV2Manifest';
 const LOGICAL_CELL=64,CELL=LOGICAL_CELL*HERO_V2_ATLAS_DENSITY;
-const atlasUrl='/art/vi-v2/atlas.png?rev=walk-1&density='+HERO_V2_ATLAS_DENSITY;
+const atlasUrl=artUrl('/art/vi-v2/atlas.png','walk-1');
 let atlas:DecodedAtlas|undefined,pending:Promise<boolean>|undefined;
 export function viV2Ready():boolean{return !!atlas;}
 export function loadViV2Art():Promise<boolean>{
   if(atlas)return Promise.resolve(true);
   if(pending)return pending;
-  pending=new Promise<boolean>(resolve=>{
-    const im=new Image();
-    im.onload=()=>{if(im.naturalWidth!==12*CELL||im.naturalHeight!==4*CELL){resolve(false);return;}void decodeAtlas(im).then(value=>{atlas=value;resolve(true);},()=>resolve(false));};
-    im.onerror=()=>resolve(false);
-    im.src=atlasUrl;
-  }).then(ok=>{if(!ok)pending=undefined;return ok;});
+  pending=loadAssetImage(atlasUrl,12*CELL,4*CELL).then(async image=>{
+    if(!image)return false;
+    try{atlas=await decodeAtlas(image);return true;}catch{return false;}
+  }).finally(()=>{pending=undefined;});
   return pending;
 }
 export function battleViFrame(pose:HeroPose,direction:ArtDirection,scale:number,detail=true):BattleSprite|null{

@@ -27,7 +27,8 @@ export function isLobbyPacket(m:Packet):m is Packet&LobbyClientMessage{
     case 'room_config':return (m.team===undefined||team(m.team))&&(m.championId===undefined||isChampionId(m.championId))&&
       (m.summoners===undefined||summoners(m.summoners))&&optionalStr(m.preferredColorId);
     case 'room_ready':return typeof m.ready==='boolean';
-    case 'room_start':case 'room_enter':case 'room_leave':case 'room_list_request':return true;
+    case 'room_loaded':return str(m.loadingId,128);
+    case 'room_start':case 'room_leave':case 'room_list_request':return true;
     default:return false;
   }
 }

@@ -456,15 +456,16 @@ export interface RoomMember {
   /** @deprecated Fixed team colors; ignored by server. */ preferredColorId?:string;
   ready:boolean;
   connected:boolean;
+  loaded?:boolean;
   playerId?:string;
 }
 export interface RoomSummary {
-  id:string;name:string;status:'waiting'|'playing'|'ended';hostId:string;
+  id:string;name:string;status:'waiting'|'loading'|'playing'|'ended';hostId:string;
   memberCount:number;connectedCount:number;playingCount:number;maxMembers:number;canResume?:boolean;
 }
 export interface RoomState {
   id:string;name:string;status:RoomSummary['status'];hostId:string;
-  members:RoomMember[];revision:number;maxMembers:number;training?:boolean;
+  members:RoomMember[];revision:number;maxMembers:number;training?:boolean;loadingId?:string;
 }
 export interface LobbyWelcomeMessage {
   type:'lobby_welcome';snapshotProtocol:number;version?:string;guestId:string;resumeToken:string;resumed:boolean;username:string;
@@ -486,5 +487,5 @@ export type LobbyClientMessage=
   |{type:'room_config';team?:Team|'auto';championId?:ChampionId;summoners?:[SummonerId,SummonerId];/** @deprecated Fixed team colors; ignored by server. */ preferredColorId?:string}
   |{type:'room_ready';ready:boolean}
   |{type:'room_start'}
-  |{type:'room_enter'}
+  |{type:'room_loaded';loadingId:string}
   |{type:'room_list_request'};

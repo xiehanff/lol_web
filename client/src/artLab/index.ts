@@ -1,5 +1,6 @@
 /// <reference types="vite/client" />
 import './artLab.css';
+import {SNAPSHOT_PROTOCOL_VERSION} from '../../../shared/network/snapshotDelta.mjs';
 import type {ChampionId,ChampionMeta,LobbyWelcomeMessage,ThemeColorDef} from '../protocol';
 import {getChampionSprite} from '../sprites';
 import type {ArtDirection} from '../heroArtFrames';
@@ -131,11 +132,26 @@ if(!import.meta.env.DEV||import.meta.env.VITE_ART_LAB!=='1'){
   $('connection').textContent='请通过 pnpm art:lab 启动独立验收环境。';
 }else{
   const ws=new WebSocket('ws://'+location.host+'/art-lab-ws');
-  let loaded=false;
-  const timer=setTimeout(()=>{if(!loaded){$('connection').textContent='服务器连接超时，稍后刷新。';ws.close();}},5000);
-  ws.onopen=()=>ws.send(JSON.stringify({type:'hello'}));
-  ws.onmessage=event=>{
-    try{const msg=JSON.parse(event.data);if(msg.type!=='lobby_welcome')return;loaded=true;clearTimeout(timer);void Promise.all([loadViV2Art(),loadHeroV2Art()]).then(()=>initialize(msg));ws.close();}catch(e){$('connection').textContent='加载失败：'+String(e);ws.close();}
+  let settled=false;
+  const finish=(message?:string)=>{
+    if(settled)return;
+    settled=true;clearTimeout(timer);
+    if(message)$('connection').textContent=message;
+    ws.close();
   };
-  ws.onerror=()=>{$('connection').textContent='独立服务器不可用，请确认 pnpm art:lab 已运行并刷新。';};
+  const timer=setTimeout(()=>finish('服务器连接超时，稍后刷新。'),5000);
+  ws.onopen=()=>ws.send(JSON.stringify({type:'hello',snapshotProtocol:SNAPSHOT_PROTOCOL_VERSION}));
+  ws.onmessage=event=>{
+    if(settled)return;
+    try{
+      const msg=JSON.parse(event.data);
+      if(msg.type==='lobby_error'){finish(msg.message);return;}
+      if(msg.type!=='lobby_welcome')return;
+      if(msg.snapshotProtocol!==SNAPSHOT_PROTOCOL_VERSION){finish('游戏协议版本不一致，请刷新网页或重新启动验收环境。');return;}
+      finish();
+      void Promise.all([loadViV2Art(),loadHeroV2Art()]).then(()=>initialize(msg)).catch(e=>{$('connection').textContent='加载失败：'+String(e);});
+    }catch(e){finish('加载失败：'+String(e));}
+  };
+  ws.onerror=()=>finish('独立服务器不可用，请确认 pnpm art:lab 已运行并刷新。');
+  ws.onclose=()=>finish('独立服务器已断开，请重新启动验收环境。');
 }

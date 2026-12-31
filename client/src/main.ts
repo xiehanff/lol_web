@@ -1,13 +1,12 @@
 /// <reference types="vite/client" />
 import Phaser from 'phaser';
-import {loadViV2Art} from './viV2Sprite';
-import {loadHeroV2Art,syncHeroDetails} from './heroV2Sprites';
-import {loadWorldUnitArt} from './worldUnitArt';
-import {loadTalonBladeArt} from './talonEffects';
-import {loadPixelEffectArt} from './fx/pixelEffectLayer';
+import {syncHeroDetails} from './heroV2Sprites';
+import {loadLobbyRoster} from './lobbyRoster';
+import {battleAssetsReady,loadBattleAssets} from './battleAssets';
+import {LoadingScreen} from './loadingScreen';
 import {clearBattleSpriteWarmup} from './sprites';
 import {ArtLabSession} from './artLab/session';
-import type {ChampionId} from './protocol';
+import type {ChampionId,JoinedMessage,SnapshotMessage,RoomState,MapConfig} from './protocol';
 import { SoundEngine } from './audio';
 import { HudManager } from './hud';
 import { LobbyManager } from './hudLobby';
@@ -25,6 +24,7 @@ const unblockMenus=blockGamePageMenus(window);
 const disposeFullscreen=bindGameFullscreen(document);
 const readCanvasSize=()=>battleCanvasSize(window.innerWidth,window.innerHeight,window.devicePixelRatio);
 let rasterDensity=readCanvasSize().density;
+const loading=new LoadingScreen();
 
 class BattleScene extends Phaser.Scene {
   private battleRenderer!:GameRenderer;
@@ -59,18 +59,73 @@ function bootBattle(scene:Phaser.Scene){
   const defaultWsUrl=labHero?`ws://${location.host}/art-lab-ws`:NetworkClient.getDefaultUrl();
   let artLab:ArtLabSession|undefined;
   let input!:InputController,hud!:HudManager,training!:DevPanel,lobby!:LobbyManager;
-  let leavePending=false,detailRoster='';
+  let leavePending=false,detailRoster='',entryGeneration=0,initial=true;
+  let activeLoadingId:string|undefined,mapConfig:MapConfig|undefined;
+  let pendingJoin:JoinedMessage|undefined,waitingSnapshot:SnapshotMessage|undefined;
   const leaveDialog=new LeaveRoomDialog();
   let detailTimer:ReturnType<typeof setTimeout>|undefined;
-  const prepareRoster=(visible:ChampionId[]=[])=>{
+  const rosterIds=(visible:ChampionId[]=[])=>{
     const members=lobby.room?.members??[],self=members.find(m=>m.guestId===lobby.guestId);
-    const ids=[...new Set([...(self?[self.championId]:[]),...members.map(m=>m.championId),...visible])];
-    const signature=ids.join(',');if(signature===detailRoster)return;detailRoster=signature;clearTimeout(detailTimer);
+    return [...new Set([...(self?[self.championId]:[]),...members.map(m=>m.championId),...visible])];
+  };
+  const prepareRoster=(visible:ChampionId[]=[])=>{
+    const ids=rosterIds(visible);if(!battleAssetsReady(ids))return;
+    const signature=ids.join(',');
+    if(signature===detailRoster)return;detailRoster=signature;clearTimeout(detailTimer);
     detailTimer=setTimeout(()=>{void syncHeroDetails(ids);},120);
   };
-
+  const roomLoading=(room:RoomState)=>{
+    const id=room.loadingId;if(!id)return;
+    if(activeLoadingId===id){loading.roster(room.members);return;}
+    activeLoadingId=id;const generation=++entryGeneration;
+    const ids=rosterIds();
+    const valid=()=>generation===entryGeneration&&lobby.room?.loadingId===id&&lobby.room.status==='loading';
+    const run=async()=>{
+      if(!valid())return;
+      loading.show('正在加载对战资源','正在准备本局英雄、地图单位和技能特效');
+      loading.roster(lobby.room!.members);
+      loading.allowLeave(()=>net.send({type:'room_leave'}));
+      if(mapConfig)renderer.prepareMap(mapConfig);
+      const report=await loadBattleAssets(ids,p=>{if(valid())loading.progress(p);});
+      if(!valid())return;
+      if(report.failed.length){
+        loading.fail('资源加载失败：'+report.failed.join('、')+'。请重试。',()=>void run());return;
+      }
+      loading.detail('正在准备本局英雄高清素材…');
+      clearTimeout(detailTimer);detailRoster=ids.join(',');await Promise.all([syncHeroDetails(ids),renderer.mapRenderer.waitUntilPrepared()]);
+      if(!valid())return;
+      renderer.fx.pixels.prepareLoadedArt();renderer.fx.talonBlades.prepareLoadedArt();
+      loading.detail('资源已就绪，等待其他玩家…');
+      net.send({type:'room_loaded',loadingId:id});
+    };
+    void run();
+  };
   const resetBattle=()=>{
+    entryGeneration++;activeLoadingId=undefined;pendingJoin=undefined;waitingSnapshot=undefined;
+    if(!initial)loading.hide();
     leaveDialog.cancel();leavePending=false;detailRoster='';clearTimeout(detailTimer);clearBattleSpriteWarmup();training.reset();input.resetSession();renderer.resetSession();void syncHeroDetails([]);hud.leaveGame();lobby.show();
+  };
+  const applySnapshot=(msg:SnapshotMessage)=>{
+    renderer.onSnapshot(msg);input.syncSnapshot(msg.inputAck);
+    const me=renderer.getLocalPlayer();
+    prepareRoster(msg.players.filter(p=>!p.trainingDummy).map(p=>p.championId));
+    hud.updateGameHud(msg,me);training.update(msg,me);
+  };
+  const enterBattle=(msg:JoinedMessage)=>{
+    pendingJoin=undefined;activeLoadingId=undefined;renderer.localPlayerId=msg.playerId;renderer.localTeam=msg.team;
+    input.inGame=true;renderer.camLocked=true;hud.setCamLocked(true);
+    lobby.hide();hud.enterGame();training.enter();loading.hide();
+    if(waitingSnapshot){const snapshot=waitingSnapshot;waitingSnapshot=undefined;applySnapshot(snapshot);}
+  };
+  const finishJoining=async()=>{
+    const msg=pendingJoin,generation=entryGeneration;if(!msg)return;
+    loading.show('正在加载对局','等待所有必要资源解码完成');
+    const ids=rosterIds();loading.allowLeave(()=>net.send({type:'room_leave'}));
+    const report=await loadBattleAssets(ids,p=>{if(generation===entryGeneration)loading.progress(p);});
+    if(generation!==entryGeneration||pendingJoin!==msg)return;
+    if(report.failed.length){loading.fail('资源下载失败：'+report.failed.join('、')+'。点击重试。',()=>void finishJoining());return;}
+    loading.detail('正在准备本局英雄高清素材…');await Promise.all([syncHeroDetails(ids),renderer.mapRenderer.waitUntilPrepared()]);
+    if(generation===entryGeneration&&pendingJoin===msg){renderer.fx.pixels.prepareLoadedArt();renderer.fx.talonBlades.prepareLoadedArt();enterBattle(msg);}
   };
   const net=new NetworkClient({
     onStatus(status){
@@ -79,6 +134,7 @@ function bootBattle(scene:Phaser.Scene){
         resetBattle();hud.setPing(0);
       }
       lobby.setStatus(status);
+      if(status==='disconnected'&&initial){initial=false;loading.hide();}
     },
     onBattleInput(data,seq){if(input.inGame)renderer.localPrediction.input(data,seq,renderer.getLocalPlayer());},
     onSessionReplaced:()=>lobby.sessionReplaced(),
@@ -86,7 +142,7 @@ function bootBattle(scene:Phaser.Scene){
     onMessage(msg){
       try{switch(msg.type){
         case 'lobby_welcome':
-          lobby.welcome(msg);hud.setCatalog(msg.champions);renderer.prepareMap(msg.mapConfig);prepareRoster();return;
+          lobby.welcome(msg);hud.setCatalog(msg.champions);mapConfig=msg.mapConfig;initial=false;loading.hide();if(msg.room?.status==='loading')roomLoading(msg.room);return;
         case 'guest_updated':
           lobby.setUsername(msg.username);return;
         case 'online_players':
@@ -101,14 +157,15 @@ function bootBattle(scene:Phaser.Scene){
           // Only a subsequent server welcome/joined may enable gameplay again.
           const member=msg.room?.members.find(m=>m.guestId===lobby.guestId);
           if(!msg.room||msg.room.status==='waiting'||!member?.playerId&&input.inGame){
-            if(input.inGame||renderer.localPlayerId!==null||leavePending)resetBattle();
+            if(input.inGame||renderer.localPlayerId!==null||leavePending||activeLoadingId||pendingJoin)resetBattle();
             else lobby.show();
           }
-          prepareRoster();return;
+          if(msg.room?.status==='loading')roomLoading(msg.room);
+          return;
         }
         case 'lobby_error':
           leavePending=false;
-          if(input.inGame)hud.showNotice(msg.message);else lobby.showError(msg.message);
+          if(input.inGame)hud.showNotice(msg.message);else lobby.showError(msg.message,msg.code==='protocol_mismatch');
           return;
         case 'welcome':
           training.authorize(msg.devToolsEnabled===true,lobby.room?.training===true);
@@ -118,21 +175,19 @@ function bootBattle(scene:Phaser.Scene){
           // Legacy battle-local roster is not the guest/room list.
           return;
         case 'joined':
-          renderer.localPlayerId=msg.playerId;renderer.localTeam=msg.team;
-          input.inGame=true;renderer.camLocked=true;hud.setCamLocked(true);
-          lobby.hide();hud.enterGame();training.enter();return;
+          // During an automatic resume the server may already be playing;
+          // don't expose the battle or enable inputs until our textures exist.
+          if(battleAssetsReady(rosterIds()))enterBattle(msg);
+          else{pendingJoin=msg;void finishJoining();}
+          return;
         case 'kill_feed':
           if(input.inGame)hud.addKillFeed(msg);
           return;
         case 'battle_effects':
           if(input.inGame){renderer.consumeEffects(msg.effects);renderer.consumeProjectileEnds(msg.projectileEnds??[]);}return;
         case 'snapshot':{
-          // A late room-list packet can never unlock battle inputs/rendering.
-          if(!input.inGame)return;
-          renderer.onSnapshot(msg);input.syncSnapshot(msg.inputAck);
-          const me=renderer.getLocalPlayer();
-          prepareRoster(msg.players.filter(p=>!p.trainingDummy).map(p=>p.championId));
-          hud.updateGameHud(msg,me);training.update(msg,me);return;
+          if(!input.inGame){if(pendingJoin)waitingSnapshot=msg;return;}
+          applySnapshot(msg);return;
         }
       }}finally{artLab?.receive(msg);}
     },
@@ -184,11 +239,12 @@ function bootBattle(scene:Phaser.Scene){
   return {renderer,input,net,hud};
 }
 
-void Promise.all([loadViV2Art(),loadHeroV2Art(),loadWorldUnitArt(),loadPixelEffectArt(),loadTalonBladeArt()]).then(([viOk,rosterOk,worldOk,pixelOk,bladeOk])=>{
-  if(!bladeOk)console.warn('Talon blade atlas unavailable; retrying on battle initialization.');
-  if(!pixelOk)console.warn('Pixel VFX atlas unavailable; retaining original effects.');
-  if(!worldOk)console.warn('World unit V2 artwork unavailable; using missing-asset markers.');
-  if(!viOk||!rosterOk)console.warn('Some V2 sprites are unavailable; using temporary missing texture markers.');
+async function boot(){
+  loading.show('正在加载游戏','正在准备大厅英雄预览');
+  if(!await loadLobbyRoster()){
+    loading.fail('大厅资源加载失败，请检查网络后重试。',()=>void boot());return;
+  }
+  loading.detail('正在连接服务器…');
   const rendererMode=new URLSearchParams(location.search).get('renderer');
   // Phaser requires an explicit renderer when an existing canvas is supplied.
   const probe=rendererMode!=='canvas'&&rendererMode!=='webgl'?document.createElement('canvas').getContext('webgl',{failIfMajorPerformanceCaveat:true}):null;
@@ -230,4 +286,5 @@ void Promise.all([loadViV2Art(),loadHeroV2Art(),loadWorldUnitArt(),loadPixelEffe
     window.removeEventListener('resize',resize);document.removeEventListener('fullscreenchange',resize);game.events.off(Phaser.Core.Events.PRE_STEP,beforeFrame);
     game.canvas.removeEventListener('webglcontextlost',contextLost);game.canvas.removeEventListener('webglcontextrestored',contextRestored);unblockMenus();disposeFullscreen();
   });
-});
+}
+void boot();

@@ -3,9 +3,29 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <style>
+      html,body{margin:0;background:#071222;color:#dbeafe}
+      #loading-screen{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:radial-gradient(ellipse,#152a45,#071222 70%);font-family:system-ui,sans-serif}
+      #loading-screen[hidden],#loading-retry[hidden],#loading-cancel[hidden]{display:none}
+      .loading-panel{width:min(440px,82vw);border:1px solid #466486;padding:32px 24px;text-align:center;background:#0c192bcc;box-shadow:0 12px 50px #0008}
+      .loading-brand{font-size:11px;letter-spacing:4px;color:#e5b963}.loading-panel h1{font-size:24px;margin:18px 0 12px}
+      #loading-description{font-size:13px;color:#9fb5cf;min-height:38px;line-height:1.5}
+      #loading-progress{width:100%;height:10px;accent-color:#e8bb68}
+      #loading-players{font-size:12px;color:#a9bfd8;line-height:1.6;margin-top:12px}
+      #loading-retry,#loading-cancel{margin-top:20px;padding:10px 26px;border:1px solid #e8bb68;background:#2b3849;color:#fff;cursor:pointer}
+    </style>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" /><title>嚎哭深渊 · 像素大乱斗</title>
   </head>
   <body>
+    <div id="loading-screen" role="status" aria-live="polite">
+      <div class="loading-panel"><div class="loading-brand">LOL WEB · 嚎哭深渊</div>
+        <h1 id="loading-heading">正在加载游戏</h1><p id="loading-description">正在准备大厅资源，请稍候…</p>
+        <progress id="loading-progress" aria-label="加载进度"></progress><br>
+        <p id="loading-players"></p>
+        <button id="loading-cancel" type="button" hidden>退出房间</button>
+        <button id="loading-retry" type="button" hidden>重试加载</button>
+      </div>
+    </div>
     <canvas id="game-canvas"></canvas>
     <div id="hud-root"></div>
     <script type="module" src="/src/main.ts"></script>

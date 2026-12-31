@@ -1,11 +1,10 @@
 // Version 1 snapshot codec. Input is an already fog-filtered, immutable snapshot
 // DTO. Object undefined is treated as missing, as in JSON.stringify.
-export const SNAPSHOT_PROTOCOL_VERSION=1;
+export const SNAPSHOT_PROTOCOL_VERSION=2;
 const COLLECTIONS=['players','scoreboard','minions','structures','projectiles','zones','relics'];
 const EVENT_KEYS=['effects','projectileEnds'];
 const COLLECTION_SET=new Set(COLLECTIONS);
 const rootSkip=new Set([...COLLECTIONS,...EVENT_KEYS,'tick']);
-const own=(obj,k)=>Object.hasOwn(obj,k);
 const object=v=>v!==null&&typeof v==='object'&&!Array.isArray(v);
 const dict=()=>Object.create(null);
 const emptyPatch=()=>[dict(),[]];
@@ -276,8 +275,9 @@ export function diffSnapshot(before,after,cache){
       else patch[0][key]=after[key];
     }
   }
-  // Frame-local lists must never be implicitly retained.
+  // Nonempty frame-local events must never be implicitly retained.
   for(const key of EVENT_KEYS){
+    if(Array.isArray(before[key])&&!before[key].length&&Array.isArray(after[key])&&!after[key].length)continue;
     if(after[key]!==undefined)patch[0][key]=after[key];
     else if(before[key]!==undefined)patch[1].push(key);
   }
@@ -318,7 +318,7 @@ export class SnapshotReceiver{
     this.needKeyframe=true;
   }
   /** Reliable client sends this once immediately; retry on timeout, or
-   * fall back to the negotiated full JSON format. Old packets never trigger it. */
+   * recover on the next keyframe. Old packets never trigger it. */
   takeKeyframeRequest(){
     if(!this.needKeyframe||this.requestSent)return undefined;
     this.requestSent=true;return {epoch:this.requestEpoch,lastTick:Number.isFinite(this.lastTick)?this.lastTick:null};

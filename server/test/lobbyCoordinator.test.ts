@@ -25,14 +25,20 @@ async function until(check:()=>boolean,description:string){
 class Client {
   readonly messages:Message[]=[];
   ws:WebSocket;
-  constructor(url:string){this.ws=new WebSocket(url);this.ws.on('message',data=>this.messages.push(decodeTestFrame(this.ws,data)));}
+  private loadedId='';
+  constructor(url:string,autoLoad=true){this.ws=new WebSocket(url);this.ws.on('message',data=>{
+    const msg=decodeTestFrame(this.ws,data);this.messages.push(msg);
+    const room=msg.room;if(autoLoad&&room?.status==='loading'&&room.loadingId!==this.loadedId){
+      this.loadedId=room.loadingId;this.send({type:'room_loaded',loadingId:room.loadingId});
+    }
+  });}
   async open(){if(this.ws.readyState!==WebSocket.OPEN)await once(this.ws,'open');}
   send(data:object){const from=this.messages.length;this.ws.send(JSON.stringify(data));return from;}
   async next(type:string,from=0,where:(m:Message)=>boolean=()=>true){
     await until(()=>this.messages.slice(from).some(m=>m.type===type&&where(m)),type);
     return this.messages.slice(from).find(m=>m.type===type&&where(m))!;
   }
-  async hello(resumeToken?:string){await this.open();return this.next('lobby_welcome',this.send({type:'hello',snapshotProtocol:1,resumeToken}));}
+  async hello(resumeToken?:string){await this.open();return this.next('lobby_welcome',this.send({type:'hello',snapshotProtocol:2,resumeToken}));}
   async state(from=0,where:(r:RoomState|null)=>boolean=()=>true){return (await this.next('room_state',from,m=>where(m.room))).room as RoomState|null;}
   async close(){if(this.ws.readyState===WebSocket.CLOSED)return;const done=once(this.ws,'close');this.ws.close();await done;}
 }
@@ -43,7 +49,7 @@ async function fixture(t:{after(fn:()=>Promise<void>|void):void},now=Date.now,ar
   await once(wss,'listening');
   const url='ws://127.0.0.1:'+(wss.address() as {port:number}).port;
   const clients:Client[]=[];
-  const client=async(resumeToken?:string)=>{const c=new Client(url);clients.push(c);const welcome=await c.hello(resumeToken);return {c,welcome};};
+  const client=async(resumeToken?:string,autoLoad=true)=>{const c=new Client(url,autoLoad);clients.push(c);const welcome=await c.hello(resumeToken);return {c,welcome};};
   t.after(async()=>{lobby.stop();for(const c of clients)c.ws.terminate();await new Promise<void>(resolve=>wss.close(()=>resolve()));});
   return {lobby,client};
 }
@@ -51,7 +57,7 @@ function member(r:RoomState,id:string){return r.members.find(m=>m.guestId===id)!
 async function ready(client:Client,guestId:string){
   return client.state(client.send({type:'room_ready',ready:true}),r=>!!r&&member(r,guestId).ready);
 }
-test('real sockets: independent rooms, all-ready host start, late join, stealth privacy, reconnect, rematch',async t=>{
+test('real sockets: independent rooms, all-ready host start, locked room, stealth privacy, reconnect, rematch',async t=>{
   const {lobby,client}=await fixture(t);
   const {c:a,welcome:wa}=await client();const {c:b,welcome:wb}=await client();
   const {c:c,welcome:wc}=await client();const {c:d,welcome:wd}=await client();
@@ -84,12 +90,9 @@ test('real sockets: independent rooms, all-ready host start, late join, stealth 
   const bSnap=(await b.next('snapshot',bFrame)) as SnapshotMessage;
   assert.equal(bSnap.players.some(p=>p.id===ja.playerId),false);
   assert.equal(d.messages.some(m=>m.type==='snapshot'),false);
-  const late=(await d.state(d.send({type:'room_join',roomId:ra.id}),r=>r?.status==='playing'))!;
-  assert.equal(member(late,wd.guestId).playerId,undefined);
-  await d.state(d.send({type:'room_config',team:'red',championId:'ashe'}),r=>!!r&&member(r,wd.guestId).championId==='ashe');
-  const jd=await d.next('joined',d.send({type:'room_enter'}));assert.ok(jd.playerId);
+  assert.equal((await d.next('lobby_error',d.send({type:'room_join',roomId:ra.id}))).code,'wrong_state');
   assert.equal(p.level,12);assert.equal(p.cs,32);assert.equal(p.kills,8);
-  assert.equal(game.players.size,3);
+  assert.equal(game.players.size,2);
   const disconnectFrame=b.messages.length;await a.close();await b.state(disconnectFrame,r=>!!r&&!member(r,wa.guestId).connected);
   assert.equal(game.players.get(ja.playerId),p);
   const {c:a2,welcome:wa2}=await client(wa.resumeToken);
@@ -171,7 +174,7 @@ test('voluntary departure preserves the exact hero, reserves its place and rejoi
  // Simulate an otherwise full room: returning reservation cannot be blocked.
  for(let i=0;i<8;i++)record.members.set('seat'+i,{...record.members.get(wb.guestId)!,guestId:'seat'+i,connected:false,playerId:undefined});
  const {c:outsider}=await client();
- assert.equal((await outsider.next('lobby_error',outsider.send({type:'room_join',roomId:room.id}))).code,'room_full');
+ assert.equal((await outsider.next('lobby_error',outsider.send({type:'room_join',roomId:room.id}))).code,'wrong_state');
  const resumed=await a.next('joined',a.send({type:'room_join',roomId:room.id}));
  assert.equal(resumed.playerId,p.id);assert.equal(game.players.get(p.id),p);
  assert.deepEqual({level:p.level,xp:p.xp,cs:p.cs,kills:p.kills,rank:p.ranks.Q,hp:p.hp,mp:p.mp,cd:p.cooldowns.Q,champion:p.championId,skillPoints:p.skillPoints,growth:p.heroMatchState.testGrowth,stats:{...p.stats}},before);
@@ -196,11 +199,11 @@ test('a disconnected participant survives the old 90-second limit and fresh tab 
  // The explicit resume path still works after a long disconnect; browser backup is
  // tested via a separate transport so it may not replace the active player.
  const addr=(restored.ws as any).url as string;const fresh=new Client(addr);t.after(()=>fresh.close());
- await fresh.open();const other=await fresh.next('lobby_welcome',fresh.send({type:'hello',snapshotProtocol:1,recoverToken:wa.resumeToken}));
+ await fresh.open();const other=await fresh.next('lobby_welcome',fresh.send({type:'hello',snapshotProtocol:2,recoverToken:wa.resumeToken}));
  assert.notEqual(other.guestId,wa.guestId);assert.equal(restored.ws.readyState,WebSocket.OPEN);
  const offlineFrom=b.messages.length;await restored.close();await b.state(offlineFrom,r=>!!r&&!member(r,wa.guestId).connected);
  const another=new Client(addr);t.after(()=>another.close());await another.open();
- const backup=await another.next('lobby_welcome',another.send({type:'hello',snapshotProtocol:1,recoverToken:wa.resumeToken}));
+ const backup=await another.next('lobby_welcome',another.send({type:'hello',snapshotProtocol:2,recoverToken:wa.resumeToken}));
  assert.equal(backup.guestId,wa.guestId);assert.equal((await another.next('joined')).playerId,p.id);
 });
 
@@ -238,14 +241,13 @@ test('host transport replacement preserves room; real disconnect migrates withou
  const game=lobby.rooms.get(room.id)!.game!;
  const oldClose=once(host.ws,'close');const {c:replacement}=await client(wh.resumeToken);await oldClose;await replacement.next('joined');
  assert.equal(lobby.rooms.get(room.id)?.game,game);
- await draft.state(draft.send({type:'room_join',roomId:room.id}),r=>r?.id===room.id);
+ assert.equal((await draft.next('lobby_error',draft.send({type:'room_join',roomId:room.id}))).code,'wrong_state');
  const offset=guest.messages.length,tick=game.tick;await replacement.close();
  await guest.state(offset,r=>r?.hostId===wg.guestId);
  assert.equal(lobby.rooms.get(room.id)?.game,game);
  await guest.next('snapshot',offset,m=>m.tick>tick);
- // A connected late-joiner selecting a champion is not an online combat player.
- const d=draft.messages.length;await guest.close();await draft.state(d,r=>r===null);
- assert.equal((await draft.next('lobby_error',d)).code,'host_offline');assert.equal(lobby.rooms.has(room.id),false);
+ // An unrelated visitor does not keep the match alive.
+ await guest.close();await until(()=>!lobby.rooms.has(room.id),'last combat player closes room');
  const stopped=game.tick;await new Promise(r=>setTimeout(r,100));assert.equal(game.tick,stopped);
  const recovered=await client(wh.resumeToken);assert.equal(recovered.welcome.room,null);
 });
@@ -350,30 +352,28 @@ test('room-internal config/ready/name changes do not broadcast room_list to lobb
  assert.equal(bystander.messages.slice(tMark).filter(m=>m.type==='room_list').length,0);
 });
 
-test('offline late joiners without combat seat expire after grace period (M4)',async t=>{
- let now=0;const {lobby,client}=await fixture(t,()=>now);
- const {c:host,welcome:wh}=await client();
- const room=(await host.state(host.send({type:'room_create'})))!;
- await ready(host,wh.guestId);
- const start=host.send({type:'room_start'});await host.next('joined',start);
- const record=lobby.rooms.get(room.id)!;record.game!.stop();
- const lateClients=[];
- for(let i=0;i<9;i++){
-   const {c}=await client();lateClients.push(c);
-   await c.state(c.send({type:'room_join',roomId:room.id}),s=>s?.id===room.id);
- }
- assert.equal(record.members.size,10);
- for(const c of lateClients)await c.close();
- // Client close can precede the server-side close event; advance the fake
- // clock only after every disconnected member has been registered.
- await until(()=>[...record.members.values()].filter(m=>m.connected).length===1,'all late joiners detached');
- now=MEMBER_GRACE_MS+1;
- for(const peer of (lobby as any).peers.values())lobby.pong(peer.ws);
- lobby.sweep();
- assert.equal(record.members.size,1);
- const {c:fresh}=await client();
- const joined=await fresh.state(fresh.send({type:'room_join',roomId:room.id}),s=>s?.id===room.id);
- assert.equal(joined?.id,room.id);
+test('locked loading round waits for every connected player, rejects newcomers and stale ack',async t=>{
+ const {lobby,client}=await fixture(t);
+ const {c:host,welcome:wh}=await client(undefined,false),{c:guest,welcome:wg}=await client(undefined,false),{c:visitor}=await client();
+ const r=(await host.state(host.send({type:'room_create'})))!;
+ await guest.state(guest.send({type:'room_join',roomId:r.id}),s=>s?.id===r.id);
+ await ready(host,wh.guestId);await ready(guest,wg.guestId);
+ const loading=(await host.state(host.send({type:'room_start'}),s=>s?.status==='loading'))!;
+ assert.equal(loading.members.every(m=>m.ready&&!m.loaded),true);assert.equal(lobby.rooms.get(r.id)!.game,undefined);
+ const loadingId=loading.loadingId!;
+ host.send({type:'room_loaded',loadingId:'old'});await host.next('pong',host.send({type:'ping',t:1}));
+ assert.equal(lobby.rooms.get(r.id)!.members.get(wh.guestId)!.loaded,false);
+ await host.state(host.send({type:'room_loaded',loadingId}),s=>!!s&&member(s,wh.guestId).loaded===true);
+ assert.equal(lobby.rooms.get(r.id)!.game,undefined);
+ assert.equal((await visitor.next('lobby_error',visitor.send({type:'room_join',roomId:r.id}))).code,'wrong_state');
+ assert.equal((await guest.next('lobby_error',guest.send({type:'room_config',championId:'vi'}))).code,'wrong_state');
+ const disconnected=host.messages.length;await guest.close();
+ await host.state(disconnected,s=>!!s&&!member(s,wg.guestId).connected);
+ const {c:resumed,welcome}=await client(wg.resumeToken,false);assert.equal(welcome.room.loadingId,loadingId);
+ assert.equal(member(welcome.room,wg.guestId).loaded,false);assert.equal(lobby.rooms.get(r.id)!.game,undefined);
+ resumed.send({type:'room_loaded',loadingId});await host.next('joined');await resumed.next('joined');
+ assert.equal(lobby.rooms.get(r.id)!.game!.players.size,2);
+ assert.equal((await visitor.next('lobby_error',visitor.send({type:'room_join',roomId:r.id}))).code,'wrong_state');
 });
 
 test('ended room triggers rematch automatically when disconnect drops required threshold (M5)',async t=>{
@@ -471,4 +471,21 @@ test('online roster tracks established sessions, nicknames, disconnects, and res
   await replaced;
   assert.equal(replacement.onlinePlayers.length,2);
   assert.equal(replacement.onlinePlayers.filter((p:any)=>p.guestId===wb.guestId).length,1);
+});
+
+test('loading departure or timeout cancels the round and invalidates old acknowledgements',async t=>{
+ let now=0;const {lobby,client}=await fixture(t,()=>now);
+ const {c:host,welcome:wh}=await client(undefined,false),{c:guest,welcome:wg}=await client(undefined,false);
+ const r=(await host.state(host.send({type:'room_create'})))!;
+ await guest.state(guest.send({type:'room_join',roomId:r.id}),s=>s?.id===r.id);
+ await ready(host,wh.guestId);await ready(guest,wg.guestId);
+ const first=(await host.state(host.send({type:'room_start'}),s=>s?.status==='loading'))!;
+ await guest.state(guest.send({type:'room_leave'}),s=>s===null);
+ const waiting=(await host.state(0,s=>s?.status==='waiting'&&s.revision>first.revision))!;
+ assert.equal(waiting.members[0].ready,false);assert.equal(lobby.rooms.get(r.id)!.game,undefined);
+ await ready(host,wh.guestId);const second=(await host.state(host.send({type:'room_start'}),s=>s?.status==='loading'))!;
+ host.send({type:'room_loaded',loadingId:first.loadingId});await host.next('pong',host.send({type:'ping',t:1}));
+ assert.equal(lobby.rooms.get(r.id)!.game,undefined);
+ now=300001;for(const peer of (lobby as any).peers.values())lobby.pong(peer.ws);lobby.sweep();
+ await host.state(0,s=>s?.status==='waiting'&&s.revision>second.revision);assert.equal(lobby.rooms.get(r.id)!.game,undefined);
 });

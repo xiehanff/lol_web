@@ -1,3 +1,4 @@
+import {ASSET_TIMEOUT_MS} from '../src/assetLoading.ts';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {syncDetailAtlases,heroDetailAtlas,setHeroDetailTextureLimit,type DetailSpec} from '../src/heroDetailAtlas.ts';
@@ -109,7 +110,7 @@ test('decode timeout does not release the active slot before the bitmap promise 
     images[0].finish(vi);images[1].finish(ahri);await drain();
     const nextSpec:DetailSpec={...vi,id:'garen'};
     const done=syncDetailAtlases([nextSpec]);
-    t.mock.timers.tick(20000);
+    t.mock.timers.tick(ASSET_TIMEOUT_MS);
     await drain();
     assert.equal(images.length,2);
     decoded[0].done();await drain();

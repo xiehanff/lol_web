@@ -1,6 +1,7 @@
 /** Deterministic 10-hero stress fixture, not a real match or balance test.
  * Usage: pnpm --dir server exec tsx scripts/fx-replay.ts ../client/test/.fx-replay.json */
 import {writeFileSync} from 'node:fs';
+import {decodeTestFrame} from '../test/snapshotWire.js';
 import type {WebSocket} from 'ws';
 import {GameRoom} from '../src/gameRoom.js';
 import {getMapConfig,DT,LANE_Y} from '../src/constants.js';
@@ -16,8 +17,8 @@ const room=new GameRoom(),frames:SnapshotMessage[]=[],players:PlayerEntity[]=[];
 const picks:ChampionId[]=['lux','morgana','braum','ashe','xinzhao'];
 for(const team of ['blue','red'] as const)for(const championId of picks){
   const capture=players.length===0;
-  const ws={readyState:1,send(data:string){
-    if(capture){const m=JSON.parse(String(data));if(m.type==='snapshot')frames.push(m);}
+  const ws={readyState:1,bufferedAmount:0,send(data:string){
+    if(capture){const m=decodeTestFrame(this,data);if(m.type==='snapshot')frames.push(m);}
   }} as unknown as WebSocket;
   const id=room.handleConnect(ws);
   room.handleMessage(id,JSON.stringify({type:'join',username:championId,championId,team}));
@@ -39,5 +40,6 @@ for(let tick=0;tick<450;tick++){
   }
   room.step(DT);
 }
+if(frames.length!==450||!frames.some(f=>f.effects.length))throw Error('Incomplete FX replay: '+frames.length+' frames');
 writeFileSync(file,JSON.stringify({map:getMapConfig(),playerId:players[0].id,frames}));
 console.log('FX replay:',frames.length,'frames,',players.length,'heroes →',file);

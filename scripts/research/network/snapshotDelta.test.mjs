@@ -199,3 +199,20 @@ test('whole common array direct compare skips per-row cache, while sparse overla
  }
  assert.equal(c.directCommonRows,2);assert.equal(c.overlayRowsCompared,1);assert.equal(c.mapsBuilt,0);
 });
+
+test('equal empty event arrays are omitted but nonempty and removed events never persist',()=>{
+  const sender=new SnapshotSender(),receiver=new SnapshotReceiver();
+  const frames=[
+    snap(1,[],{projectileEnds:[]}),snap(2,[],{projectileEnds:[]}),
+    snap(3,[],{effects:[{id:1}],projectileEnds:[{id:'proj_1'}]}),
+    snap(4,[],{effects:[{id:1}],projectileEnds:[{id:'proj_1'}]}),
+    snap(5,[],{projectileEnds:[]}),snap(6,[]),
+  ];
+  for(const frame of frames){
+    const pending=sender.prepare(frame);
+    if(frame.tick===2){assert.equal('effects' in pending.packet[4][0][0],false);assert.equal('projectileEnds' in pending.packet[4][0][0],false);}
+    if(frame.tick===4){assert.deepEqual(pending.packet[4][0][0].effects,[{id:1}]);}
+    assert.deepEqual(receiver.receive(JSON.parse(JSON.stringify(pending.packet))),frame);
+    pending.commit();
+  }
+});

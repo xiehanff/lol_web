@@ -5,6 +5,7 @@ import {eventPixelCues,zonePixelCue,projectilePixelCue,pixelDirection,replacesLe
 import {rendererTextureLimit,fitsTexture} from '../textureCapability';
 import {safeFxDt} from './fxTiming';
 import source from './pixelEffectAtlas.json';
+import {artUrl,loadAssetImage} from '../assetLoading';
 
 // Keep transient effects below native blood bars (10001) and labels (10002).
 // Ground cues belong above terrain/ground paint, below actors and bushes.
@@ -19,13 +20,8 @@ let image:HTMLImageElement|undefined,loading:Promise<boolean>|undefined;
 export function loadPixelEffectArt():Promise<boolean>{
   if(image)return Promise.resolve(true);
   if(loading)return loading;
-  loading=new Promise<boolean>(resolve=>{
-    const im=new Image();let done=false;
-    const finish=(ok:boolean)=>{if(done)return;done=true;clearTimeout(timer);im.onload=im.onerror=null;if(ok)image=im;resolve(ok);};
-    const timer=setTimeout(()=>{finish(false);im.removeAttribute?.('src');},8000);
-    im.onload=()=>finish(im.naturalWidth===source.width&&im.naturalHeight===source.height);
-    im.onerror=()=>finish(false);im.src='/art/pixel-vfx/atlas.png?rev='+source.revision;
-  }).then(ok=>{if(!ok)loading=undefined;return ok;});
+  loading=loadAssetImage(artUrl('/art/pixel-vfx/atlas.png',source.revision),source.width,source.height)
+    .then(value=>{image=value;return !!value;}).finally(()=>{loading=undefined;});
   return loading;
 }
 /** Retains only active sprites and a bounded reusable pool. No effect loops
@@ -47,8 +43,9 @@ export class PixelEffectLayer{
   private readonly supported:boolean;
   constructor(private readonly scene:Phaser.Scene){
     this.supported=fitsTexture(source.width,source.height,rendererTextureLimit(scene.game?.renderer as Phaser.Renderer.WebGL.WebGLRenderer|undefined));
-    this.ensureReady();
+    this.prepareLoadedArt();
   }
+  prepareLoadedArt():void{if(image)this.ensureReady();}
   private ensureReady():void{
     if(this.destroyed||!this.supported||this.ready||this.pending||performance.now()<this.nextRetry)return;
     this.nextRetry=performance.now()+5000;

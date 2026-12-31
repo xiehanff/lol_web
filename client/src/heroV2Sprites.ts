@@ -1,12 +1,13 @@
 import {prepareYiBladeGlow,drawYiBladeGlow} from './yiBladeGlow';
 /// <reference types="vite/client" />
 import {swainDemonSpriteScale} from './swainUltimateForm';
-import {decodeAtlas,releaseAtlas,type DecodedAtlas} from './decodedAtlas';
+import {decodeAtlas,type DecodedAtlas} from './decodedAtlas';
+import {artUrl,loadAssetImage,loadAssetJobs} from './assetLoading';
 import type {ChampionId,ThemeColorDef} from './protocol';
 import type {HeroPose} from './heroArt';
 import {ART_DIRECTIONS,type ArtDirection} from './heroArtFrames';
 import {spinAtlasFrame} from './swordSpinArt';
-import {validHeroV2Manifest,heroV2Column,heroV2SpriteSize,heroV2NativeCell,HERO_V2_ATLAS_DENSITY,type HeroV2Manifest} from './heroV2Manifest';
+import {validHeroV2Manifest,heroV2Column,heroV2SpriteSize,heroV2NativeCell,type HeroV2Manifest} from './heroV2Manifest';
 import type {BattleSprite} from './battleSprite';
 import {DETAIL_DENSITY,heroDetailAtlas,syncDetailAtlases,type DetailSpec} from './heroDetailAtlas';
 const manifests=new Map<ChampionId,HeroV2Manifest>();
@@ -27,18 +28,16 @@ export function heroV2Ready(id:ChampionId):boolean{return atlases.has(id);}
 function load(id:ChampionId,m:HeroV2Manifest):Promise<boolean>{
   if(atlases.has(id))return Promise.resolve(true);
   const old=loads.get(id);if(old)return old;
-  const p=new Promise<boolean>(resolve=>{
-    const im=new Image();
-    const finish=(value?:DecodedAtlas)=>{if(finished){if(value)releaseAtlas(value);return;}finished=true;clearTimeout(timer);im.onload=im.onerror=null;if(value)atlases.set(id,value);resolve(!!value);};
-    let finished=false;
-    const timer=setTimeout(()=>finish(),15000);
-    im.onload=()=>{if(im.naturalWidth!==m.columns*heroV2NativeCell(m)||im.naturalHeight!==4*heroV2NativeCell(m)){finish();return;}void decodeAtlas(im).then(finish,()=>finish());};
-    im.onerror=()=>finish();im.src='/art/'+id+'-v2/atlas.png?rev='+encodeURIComponent(m.revision)+'&density='+HERO_V2_ATLAS_DENSITY;
+  const cell=heroV2NativeCell(m);
+  const p=loadAssetImage(artUrl('/art/'+id+'-v2/atlas.png',m.revision),m.columns*cell,4*cell).then(async image=>{
+    if(!image)return false;
+    try{atlases.set(id,await decodeAtlas(image));return true;}catch{return false;}
   });
   const retryable=p.then(ok=>{if(!ok){loads.delete(id);retryAt.set(id,performance.now()+5000);}else retryAt.delete(id);return ok;});
   loads.set(id,retryable);return retryable;
 }
-export async function loadHeroV2Art(){return (await Promise.all([...manifests].map(([id,m])=>load(id,m)))).every(Boolean);}
+export function heroArtJobs(){return [...manifests].map(([id,m])=>({label:id,load:()=>load(id,m)}));}
+export async function loadHeroV2Art(){return !(await loadAssetJobs(heroArtJobs())).failed.length;}
 /** Select the exact authored frame at its native resolution. */
 function retryMissing(id:ChampionId,m:HeroV2Manifest|undefined):void{
   if(m&&!atlases.has(id)&&!loads.has(id)&&performance.now()>=(retryAt.get(id)??0))void load(id,m);

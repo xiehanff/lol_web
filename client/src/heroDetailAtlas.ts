@@ -1,5 +1,6 @@
 import {decodeAtlas,releaseAtlas,type DecodedAtlas} from './decodedAtlas';
 import {fitsTexture} from './textureCapability';
+import {artUrl,ASSET_TIMEOUT_MS} from './assetLoading';
 import type {ChampionId} from './protocol';
 export const DETAIL_DENSITY=4;
 const MAX_DECODED_BYTES=160*1024*1024;
@@ -88,7 +89,7 @@ function load(job:Job):Promise<DecodedAtlas|undefined>{
       // Cancel a pending download. Once decode begins, retain its reservation
       // until it actually settles; a timeout cannot cancel createImageBitmap.
       if(!decoding){finish();im.removeAttribute('src');}
-    },20000);
+    },ASSET_TIMEOUT_MS);
     job.cancelDownload=()=>{job.cancelled=true;finish();im.removeAttribute('src');};
     im.onload=()=>{
       im.onload=im.onerror=null;
@@ -97,6 +98,6 @@ function load(job:Job):Promise<DecodedAtlas|undefined>{
       void decodeAtlas(im).then(finish,()=>finish());
     };
     im.onerror=()=>finish();
-    im.src='/art/'+spec.id+'-v2/detail.webp?rev='+encodeURIComponent(spec.revision)+'&density='+DETAIL_DENSITY;
+    im.src=artUrl('/art/'+spec.id+'-v2/detail.webp',spec.revision);
   });
 }

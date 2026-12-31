@@ -10,6 +10,8 @@ export class MapRenderer {
   private mapKey='';
   private readonly warmup=new IdleWarmup();
   private readonly bushArt=new BushArt();
+  private prepared:Promise<void>=Promise.resolve();
+  private finishPreparation?:()=>void;
   private snowflakes: { x: number; y: number; s: number; vx: number; vy: number; a: number }[] = [];
 
   constructor() {
@@ -31,9 +33,12 @@ export class MapRenderer {
     const key=JSON.stringify(map);if(key===this.mapKey)return;
     this.mapKey=key;
     for(const flake of this.snowflakes){flake.x=Math.random()*map.worldW;flake.y=Math.random()*map.worldH;}
-    this.warmup.replace([...this.tiles.prepare(map),...this.bushArt.prepare(map)]);
+    this.finishPreparation?.();
+    this.prepared=new Promise<void>(resolve=>{this.finishPreparation=resolve;});
+    this.warmup.replace([...this.tiles.prepare(map),...this.bushArt.prepare(map),()=>{this.finishPreparation?.();this.finishPreparation=undefined;}]);
   }
-  dispose():void{this.warmup.replace([]);this.tiles.dispose();}
+  waitUntilPrepared():Promise<void>{return this.prepared;}
+  dispose():void{this.warmup.replace([]);this.finishPreparation?.();this.finishPreparation=undefined;this.tiles.dispose();}
   terrainSprites(map:MapConfig,x:number,y:number,width:number,height:number){
     this.prepare(map);return this.tiles.visibleSprites(map,{x,y,width,height});
   }

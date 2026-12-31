@@ -22,15 +22,15 @@ const statePackets=(s:ReturnType<typeof mock>)=>s.packets.filter(Array.isArray);
 test('new protocol required; older or unknown version cannot establish session',()=>{
   const lobby=new LobbyCoordinator();
   try{
-    for(const snapshotProtocol of [undefined,0,2,'1']){
+    for(const snapshotProtocol of [undefined,0,1,3,'2']){
       const raw=mock(),ws=raw as unknown as WebSocket;lobby.attach(ws);
       lobby.message(ws,JSON.stringify({type:'hello',snapshotProtocol}));
       assert.equal(lobby.playerCount,0);
       assert.equal(raw.packets[0].code,'protocol_mismatch');assert.deepEqual(raw.closes,[1013]);
     }
     const raw=mock(),ws=raw as unknown as WebSocket;lobby.attach(ws);
-    lobby.message(ws,JSON.stringify({type:'hello',snapshotProtocol:1}));
-    assert.equal(raw.packets.at(-1).snapshotProtocol,1);assert.equal(lobby.playerCount,1);
+    lobby.message(ws,JSON.stringify({type:'hello',snapshotProtocol:2}));
+    assert.equal(raw.packets.at(-1).snapshotProtocol,2);assert.equal(lobby.playerCount,1);
   }finally{lobby.stop();}
 });
 test('skipped state never advances baseline; terminal and effect still reliable; resync forces only requested peer',()=>{

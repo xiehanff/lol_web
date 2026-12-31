@@ -28,7 +28,7 @@ export class SnapshotStream {
       return ends.length?{...state,projectileEnds:ends}:state;
     }
     if(!wire||typeof wire!=='object')return;
-    if(wire.type==='lobby_welcome'||wire.type==='welcome'||wire.type==='room_state'&&(!wire.room||wire.room.status==='waiting'))this.reset();
+    if(wire.type==='lobby_welcome'||wire.type==='welcome'||wire.type==='room_state'&&(!wire.room||(wire.room.status==='waiting'||wire.room.status==='loading')))this.reset();
     if(wire.type==='snapshot')return; // not a supported wire format
     if(wire.type==='battle_effects'){
       if(!Number.isSafeInteger(wire.epoch)||wire.epoch<this.decoder.epoch||wire.epoch<this.eventEpoch||!Number.isSafeInteger(wire.tick))return;

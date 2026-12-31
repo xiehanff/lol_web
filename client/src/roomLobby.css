@@ -97,3 +97,5 @@
 .repository-link{display:inline-flex;align-items:center;gap:6px;text-decoration:none;white-space:nowrap;}
 .repository-link svg{width:16px;height:16px;flex-shrink:0;}
 .repository-link:focus-visible{outline:2px solid var(--accent);outline-offset:3px;}
+
+.room-state-pill.loading{background:#3c3420;border-color:#b89a55;color:#ffe1a1;}

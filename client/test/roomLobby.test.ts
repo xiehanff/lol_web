@@ -31,21 +31,18 @@ test('only waiting room host may start, all connected members and host must be r
   const solo=room('waiting',[member('host',true)]);
   assert.equal(roomActions(solo,'host').canStart,true);
 });
-test('players joining a running room can configure and explicitly enter; entered cannot reconfigure',()=>{
-  const running=room('playing',[member('host',true,{playerId:'p1'}),member('friend')]);
-  assert.equal(roomActions(running,'host').canEnter,false);
-  assert.equal(roomActions(running,'host').canConfig,false);
-  assert.equal(roomActions(running,'friend').canEnter,true);
-  assert.equal(roomActions(running,'friend').canConfig,true);
-  assert.equal(roomActions(running,'friend').canReady,false);
-  running.members[1].playerId='p2';
-  assert.equal(roomActions(running,'friend').canEnter,false);
-  assert.equal(roomActions(running,'friend').canConfig,false);
-  assert.equal(joinableRoom(summary('playing')),true);
+test('loading and playing rooms lock configuration and new members',()=>{
+  for(const status of ['loading','playing'] as const){
+    const r=room(status,[member('host',true,{playerId:'p1'}),member('friend')]);
+    assert.equal(roomActions(r,'friend').canConfig,false);
+    assert.equal(roomActions(r,'friend').canReady,false);
+    assert.equal(roomActions(r,'host').canStart,false);
+    assert.equal(joinableRoom(summary(status)),false);
+  }
   assert.equal(joinableRoom(summary('waiting',10)),false);
   assert.equal(joinableRoom(summary('ended')),false);
 });
-test('guest room markup exposes real list and safe text; host and late entry buttons match state',()=>{
+test('guest room markup exposes real list and safe text; host and locked entry buttons match state',()=>{
   const guest=model();
   guest.rooms=[{...summary('waiting'),name:'<img src=x onerror=alert(1)>'},summary('playing'),summary('ended')];
   guest.nameDraft='"><img src=x>';
@@ -53,7 +50,7 @@ test('guest room markup exposes real list and safe text; host and late entry but
   assert.ok(!listing.includes('<img src=x'));
   assert.match(listing,/&lt;img src=x/);
   assert.match(listing,/data-action="create"/);
-  assert.match(listing,/加入对战/);
+  assert.match(listing,/已锁定/);
   const waiting=room('waiting',[member('host',false),member('friend',true)]);
   const html=lobbyMarkup(model(waiting));
   assert.match(html,/room-team blue/);assert.match(html,/room-team red/);
@@ -63,7 +60,7 @@ test('guest room markup exposes real list and safe text; host and late entry but
   assert.doesNotMatch(lobbyMarkup(model(waiting,'friend')),/data-action="start"/);
   const late=room('playing',[member('host',true,{playerId:'p1'}),member('friend')]);
   const lateHtml=lobbyMarkup(model(late,'friend'));
-  assert.match(lateHtml,/data-action="enter"/);
+  assert.doesNotMatch(lateHtml,/data-action="enter"/);
   assert.doesNotMatch(lateHtml,/data-action="ready"/);
   assert.doesNotMatch(lateHtml,/data-action="start"/);
 });

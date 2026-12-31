@@ -21,7 +21,7 @@ async function until(fn,label,ms=12000){
 const wsUrl=url.replace('http','ws')+'/ws';
 const bots=[],errors=[];
 class Bot{
-  stream=new SnapshotStream();messages=[];latest=null;id=null;seq=0;frames=0;events=0;keys=0;disconnects=0;
+  stream=new SnapshotStream();messages=[];latest=null;id=null;seq=0;frames=0;events=0;keys=0;disconnects=0;loadedId=null;
   constructor(){
     this.ws=new WebSocket(wsUrl);
     this.ws.on('error',e=>errors.push(String(e)));
@@ -33,7 +33,7 @@ class Bot{
         const msg=this.stream.receive(wire);
         if(!msg){if(this.stream.decoder.needKeyframe)errors.push('bot unexpected resync');return;}
         if(msg.type==='snapshot')this.latest=msg;
-        else{this.messages.push(msg);if(msg.type==='welcome')this.id=msg.playerId;if(msg.type==='battle_effects')this.events+=msg.effects.length;}
+        else{this.messages.push(msg);if(msg.type==='room_state'&&msg.room?.status==='loading'&&msg.room.loadingId!==this.loadedId){this.loadedId=msg.room.loadingId;this.send({type:'room_loaded',loadingId:this.loadedId});}if(msg.type==='welcome')this.id=msg.playerId;if(msg.type==='battle_effects')this.events+=msg.effects.length;}
       }catch(e){errors.push(String(e));}
     });
   }
@@ -42,7 +42,7 @@ class Bot{
   message(type,find=()=>true){return this.messages.find(m=>m.type===type&&find(m));}
   async join(roomId,championId,team){
     await until(()=>this.ws.readyState===WebSocket.OPEN,'bot open');
-    this.send({type:'hello',snapshotProtocol:1});
+    this.send({type:'hello',snapshotProtocol:2});
     const w=await until(()=>this.message('lobby_welcome'),'bot welcome');
     this.send({type:'room_join',roomId});
     await until(()=>this.message('room_state',m=>m.room?.id===roomId),'bot room');

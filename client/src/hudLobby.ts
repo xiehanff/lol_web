@@ -1,8 +1,7 @@
 import type {
   ChampionId,ChampionMeta,LobbyClientMessage,LobbyWelcomeMessage,OnlinePlayer,RoomState,RoomSummary,SummonerId,Team,ThemeColorDef,
 } from './protocol';
-import {getChampionSprite} from './sprites';
-import {IdleWarmup} from './idleWarmup';
+import {paintLobbyPortrait} from './lobbyRoster';
 import {isSummonerSlot,selectSummoner} from './summonerUi';
 import {roomActions,joinableRoom} from './roomLobbyState';
 import {lobbyMarkup,type LobbyViewModel} from './roomLobbyView';
@@ -29,7 +28,6 @@ export class LobbyManager implements LobbyViewModel{
   error='';
   pending:string|null=null;
   private visible=true;
-  private readonly previewWarmup=new IdleWarmup(4,50);
   private readonly paintedPreviews=new WeakMap<HTMLCanvasElement,string>();
   private submittedName:string|null=null;
   private expected:LobbyClientMessage|null=null;
@@ -103,8 +101,7 @@ export class LobbyManager implements LobbyViewModel{
       const readyDone=expected?.type==='room_ready'&&self?.ready===expected.ready;
       const complete=(this.pending==='room_leave'&&!room)||
         (['room_join','room_create'].includes(this.pending)&&!!room)||
-        (this.pending==='room_start'&&room?.status==='playing')||
-        (this.pending==='room_enter'&&!!self?.playerId)||configDone||readyDone;
+        (this.pending==='room_start'&&!!room&&room.status!=='waiting')||configDone||readyDone;
       if(complete){this.pending=null;this.expected=null;this.error='';}
     }
     this.render(changedRoom);
@@ -117,11 +114,11 @@ export class LobbyManager implements LobbyViewModel{
     if(render)this.render();
   }
 
-  showError(message:string):void{this.pending=null;this.expected=null;this.submittedName=null;this.error=message;this.render();}
+  showError(message:string,stopReconnect=false):void{if(stopReconnect)this.reconnectNotice=false;this.pending=null;this.expected=null;this.submittedName=null;this.error=message;this.render();}
   sessionReplaced():void{this.guestId=null;this.room=null;this.rooms=[];this.onlinePlayers=undefined;this.pending=null;this.reconnectNotice=false;this.showError('该游客会话已在另一个窗口恢复。点击重连可作为新游客进入。');}
-  hide():void{this.visible=false;this.previewWarmup.replace([]);this.element.style.display='none';}
+  hide():void{this.visible=false;this.element.style.display='none';}
   show():void{this.visible=true;this.element.style.display='';this.render();}
-  destroy():void{this.previewWarmup.replace([]);this.element.remove();}
+  destroy():void{this.element.remove();}
 
   private render(resetScroll=false):void{
     if(!this.visible)return;
@@ -131,27 +128,12 @@ export class LobbyManager implements LobbyViewModel{
       if(input&&input.value!==value)input.value=value;
     }
     if(resetScroll)this.focusRosterIfNeeded();
-    const me=this.room?.members.find(m=>m.guestId===this.guestId);
-    const color=this.colors.find(c=>c.id==='azure')??this.colors[0];
-    if(!color)return;
-    const pending:(()=>void)[]=[];
-    for(const cv of this.element.querySelectorAll<HTMLCanvasElement>('canvas[data-preview]')){
-      const id=cv.dataset.preview as ChampionId,key=id;
-      if(this.paintedPreviews.get(cv)===key)continue;
-      const paint=()=>{
-        if(!this.visible||!cv.isConnected||this.paintedPreviews.get(cv)===key)return;
-        const canvas=cv.getContext('2d');if(!canvas)return;
-        canvas.imageSmoothingEnabled=false;canvas.clearRect(0,0,cv.width,cv.height);
-        const sp=getChampionSprite(id,color,'idle',false,2);
-        canvas.drawImage(sp,(cv.width-sp.width)/2,(cv.height-sp.height)/2+2);
-        this.paintedPreviews.set(cv,key);
-      };
-      // Selected hero first, then a small batch per idle slice. Room-state
-      // WebSocket events no longer repaint the entire roster synchronously.
-      if(id===me?.championId)pending.unshift(paint);else pending.push(paint);
+    for(const canvas of this.element.querySelectorAll<HTMLCanvasElement>('canvas[data-preview]')){
+      const id=canvas.dataset.preview as ChampionId;
+      if(this.paintedPreviews.get(canvas)!==id&&paintLobbyPortrait(canvas,id))this.paintedPreviews.set(canvas,id);
     }
-    this.previewWarmup.replace(pending);
   }
+
   /** The page, not the hero grid, owns scrolling. On short screens bring
    * the roster into view without moving its heading above the viewport. */
   private focusRosterIfNeeded():void{
@@ -218,7 +200,6 @@ export class LobbyManager implements LobbyViewModel{
       return;
     }
     if(action==='start'){if(a.canStart)this.command({type:'room_start'},true);return;}
-    if(action==='enter'){if(a.canEnter)this.command({type:'room_enter'},true);return;}
     if(action==='role'){this.roleFilter=button.dataset.role??'全部';this.render();return;}
     if(!a.canConfig||!a.me)return;
     if(action==='team'){

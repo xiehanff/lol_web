@@ -1,4 +1,5 @@
-import {decodeAtlas,releaseAtlas,type DecodedAtlas} from './decodedAtlas';
+import {decodeAtlas,type DecodedAtlas} from './decodedAtlas';
+import {artUrl,loadAssetImage} from './assetLoading';
 import type {MinionKind,Team} from './protocol';
 
 const ROOT='/art/world-units-v2';
@@ -11,22 +12,10 @@ let inhibitorAtlas:DecodedAtlas|undefined;
 let loadPromise:Promise<boolean>|undefined;
 const minionFrames=new Map<string,HTMLCanvasElement>();
 
-function loadAtlas(url:string,cell:number):Promise<DecodedAtlas|undefined>{
-  return new Promise(resolve=>{
-    const image=new Image();
-    let settled=false;
-    const finish=(value:DecodedAtlas|undefined)=>{
-      if(settled){if(value)releaseAtlas(value);return;}
-      settled=true;clearTimeout(timer);image.onload=image.onerror=null;resolve(value);
-    };
-    const timer=setTimeout(()=>finish(undefined),10000);
-    image.onload=()=>{
-      if(image.naturalWidth!==cell*3||image.naturalHeight!==cell*2){finish(undefined);return;}
-      void decodeAtlas(image).then(finish,()=>finish(undefined));
-    };
-    image.onerror=()=>finish(undefined);
-    image.src=url;
-  });
+async function loadAtlas(url:string,cell:number):Promise<DecodedAtlas|undefined>{
+  const image=await loadAssetImage(artUrl(url,'1'),cell*3,cell*2);
+  if(!image)return;
+  try{return await decodeAtlas(image);}catch{return;}
 }
 
 function makeMinion(team:Team,kind:WorldMinionKind,flip:boolean):HTMLCanvasElement{
@@ -52,18 +41,22 @@ function makeMinion(team:Team,kind:WorldMinionKind,flip:boolean):HTMLCanvasEleme
 const frameKey=(team:Team,kind:WorldMinionKind,flip:boolean)=>team+':'+kind+':'+Number(flip);
 
 /** Pre-decode and prepare the sixteen fixed minion canvases before battle. */
+export function worldUnitArtReady():boolean{return !!minionAtlas&&!!structureAtlas&&!!inhibitorAtlas;}
 export function loadWorldUnitArt():Promise<boolean>{
+  if(worldUnitArtReady())return Promise.resolve(true);
   return loadPromise??=Promise.all([
-    loadAtlas(ROOT+'/minions.webp?v=1',MINION_CELL),
-    loadAtlas(ROOT+'/structures.webp?v=1',STRUCTURE_CELL),
-    loadAtlas(ROOT+'/inhibitors-super.webp?v=1',STRUCTURE_CELL),
+    minionAtlas??loadAtlas(ROOT+'/minions.webp',MINION_CELL),
+    structureAtlas??loadAtlas(ROOT+'/structures.webp',STRUCTURE_CELL),
+    inhibitorAtlas??loadAtlas(ROOT+'/inhibitors-super.webp',STRUCTURE_CELL),
   ]).then(([minions,structures,inhibitors])=>{
-    minionAtlas=minions;structureAtlas=structures;inhibitorAtlas=inhibitors;minionFrames.clear();
+    minionAtlas=minions;structureAtlas=structures;inhibitorAtlas=inhibitors;
+    minionFrames.clear();
+    if(!worldUnitArtReady())return false;
     for(const team of ['blue','red'] as const)for(const kind of MINION_KINDS)for(const flip of [false,true]){
       minionFrames.set(frameKey(team,kind,flip),makeMinion(team,kind,flip));
     }
-    return !!minions&&!!structures&&!!inhibitors;
-  });
+    return true;
+  }).finally(()=>{loadPromise=undefined;});
 }
 
 export function getWorldMinionSprite(team:Team,kind:WorldMinionKind,flip:boolean):HTMLCanvasElement{

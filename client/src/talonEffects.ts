@@ -1,5 +1,6 @@
 import type {SnapshotProjectile,SnapshotZone} from './protocol';
 import {PROJECTILE_HEIGHT} from '../../server/src/projectilePlane';
+import {artUrl,loadAssetImage} from './assetLoading';
 
 export const TALON_BLADE_CELL=256;
 export const TALON_BLADE_KEY='talon-blades-v2:3';
@@ -15,16 +16,8 @@ export function getTalonBladeArt(){return art;}
 export function loadTalonBladeArt():Promise<boolean>{
   if(art)return Promise.resolve(true);
   if(loading)return loading;
-  loading=new Promise<boolean>(resolve=>{
-    const im=new Image();let done=false;
-    const finish=(ok:boolean)=>{
-      if(done)return;done=true;clearTimeout(timer);im.onload=im.onerror=null;
-      if(ok)art=im;resolve(ok);
-    };
-    const timer=setTimeout(()=>finish(false),8000);
-    im.onload=()=>finish(im.naturalWidth===TALON_BLADE_CELL*2&&im.naturalHeight===TALON_BLADE_CELL);
-    im.onerror=()=>finish(false);im.src='/art/talon-blades/atlas.png?rev=3';
-  }).then(ok=>{if(!ok)loading=undefined;return ok;});
+  loading=loadAssetImage(artUrl('/art/talon-blades/atlas.png','3'),TALON_BLADE_CELL*2,TALON_BLADE_CELL)
+    .then(value=>{art=value;return !!value;}).finally(()=>{loading=undefined;});
   return loading;
 }
 function blade(frame:TalonBladeFrame,x:number,y:number,angle:number):TalonBladePose|undefined{

@@ -24,8 +24,9 @@ export class TalonBladeLayer{
   constructor(private readonly scene:Phaser.Scene){
     this.supported=fitsTexture(TALON_BLADE_CELL*2,TALON_BLADE_CELL,
       rendererTextureLimit(scene.game?.renderer as Phaser.Renderer.WebGL.WebGLRenderer|undefined));
-    this.ensureReady();
+    this.prepareLoadedArt();
   }
+  prepareLoadedArt():void{if(getTalonBladeArt())this.ensureReady();}
   private ensureReady():void{
     if(this.destroyed||!this.supported||this.ready||this.pending||performance.now()<this.retryAt)return;
     const art=getTalonBladeArt();
@@ -67,6 +68,7 @@ export class TalonBladeLayer{
   }
   update(dt:number,bounds:FxBounds,projectiles:readonly SnapshotProjectile[],zones:readonly SnapshotZone[]):void{
     this.clock+=safeFxDt(dt);
+    if(!getTalonBladeArt()&&!projectiles.some(p=>p.visual?.startsWith('talon_'))&&!zones.some(z=>z.visual?.startsWith('talon_')))return;
     this.ensureReady();if(!this.ready)return;
     const poses=new Map<string,TalonBladePose>();
     for(const p of projectiles){
